@@ -1,6 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/utils/markdown_parser.dart';
 
+const _date = '20261212';
+const _logsPattern = r'^#{1,2}\s+.*(Journal|Logs?)';
+
+/// The four helpers below serve the characterisation groups at the end of
+/// this file: they render a whole parse as one readable line, so a test can
+/// show what every line of a day file was attributed to.
+
+/// One entry per event, as `hh:mm title|description`; `⏎` marks a newline the
+/// description carries.
+List<String> _eventsOf(String content) =>
+    MarkdownParser.parseEvents(_date, content)
+        .map((e) =>
+            '${e.formattedTime} ${e.displayTitle}|'
+            '${e.description.replaceAll('\n', '⏎')}')
+        .toList();
+
+/// One entry per todo, as `line index:text` in the whole file.
+List<String> _todosOf(String content) =>
+    MarkdownParser.parseTasks(content)
+        .map((t) => '${t.line}:${t.text}')
+        .toList();
+
+List<String> _notesOf(String content) => MarkdownParser.parseNotes(content);
+
+List<String> _logsOf(String content) =>
+    MarkdownParser.parseFreeText(content, logHeaderRegex: _logsPattern).logs;
+
 void main() {
   group('MarkdownParser.parseTasks', () {
     test('parses unchecked and checked todos', () {
@@ -238,6 +265,546 @@ idea: plain text
       final text = MarkdownParser.parseFreeText(content, logHeaderRegex: '(');
       expect(text.logs, isEmpty);
       expect(text.notes, hasLength(3));
+    });
+  });
+
+  // --- Characterisation groups -------------------------------------------
+  //
+  // What the parser does TODAY, including the corners that are plainly wrong,
+  // so that changing the rules for description blocks, todos and notes stays a
+  // deliberate act. Expectations were taken from the current implementation,
+  // not from the intended design, and each test name carries the verdict:
+  //
+  //   BUG:      text is silently attributed to something else than where the
+  //             user put it, or disappears from where it is rendered.
+  //   QUIRK:    defensible, but not what a reader of the file would expect.
+  //   BASELINE: intended behaviour, pinned here to protect a refactor.
+  //
+  // One of these failing means behaviour changed on purpose: re-read the
+  // comment and update the expectation, never the implementation, to fix it.
+
+  group('what joins a description, and what does not', () {
+    test('BASELINE: indented lines join the description, however many', () {
+      final content = '- @10:00 a\n'
+          '${List.generate(6, (i) => '    l$i').join('\n')}';
+      expect(_eventsOf(content), ['10:00 a|l0⏎l1⏎l2⏎l3⏎l4⏎l5']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: at most 4 unindented lines keep a description alive', () {
+      final content = '- @10:00 a\n'
+          '${List.generate(6, (i) => 'l$i').join('\n')}';
+      expect(_eventsOf(content), ['10:00 a|l0⏎l1⏎l2⏎l3']);
+      expect(_notesOf(content), ['l4', 'l5']);
+    });
+
+    test('BUG: indented lines spend the same budget as unindented ones', () {
+      // The 4-line budget of _maxLooseDescriptionLines is a single counter
+      // that the unlimited "deeper" branch increments as well. Four indented
+      // lines therefore leave no room at all for unindented prose, even
+      // though the deeper branch never tests the limit itself.
+      const content = '''
+- @10:00 a
+    d0
+    d1
+    d2
+loose0
+loose1
+''';
+      expect(_eventsOf(content), ['10:00 a|d0⏎d1⏎d2⏎loose0']);
+      expect(_notesOf(content), ['loose1']);
+    });
+
+    test('BASELINE: the budget restarts at every event line', () {
+      const content = '''
+- @10:00 a
+l0
+l1
+l2
+l3
+- @11:00 b
+l4
+''';
+      expect(_eventsOf(content), ['10:00 a|l0⏎l1⏎l2⏎l3', '11:00 b|l4']);
+    });
+
+    test('QUIRK: a bullet at the event indent ends the block, joins the notes',
+        () {
+      const content = '- @10:00 a\n- plain sibling\n- @11:00 b';
+      expect(_eventsOf(content), ['10:00 a|', '11:00 b|']);
+      expect(_notesOf(content), ['plain sibling']);
+    });
+
+    test('QUIRK: prose at the event indent belongs to the event above it', () {
+      // `prose` reads like a sentence between two events, and 11:00 is the
+      // one that owns it, because the loose rule looks upwards.
+      const content = '''
+- @10:00 a
+    d1
+- @11:00 b
+prose
+- @12:00 c
+''';
+      expect(_eventsOf(content), ['10:00 a|d1', '11:00 b|prose', '12:00 c|']);
+      expect(_notesOf(content), isEmpty);
+    });
+  });
+
+  group('a block is a list of lines, not a tree', () {
+    test('BUG: an indented event ends the outer description and stands alone',
+        () {
+      // The example from the design discussion. The indented run reads as one
+      // note about the 10:00 event; the parser scatters it over three
+      // sections: one line stays with 10:00, 11:00 becomes a sibling event,
+      // the checkbox becomes a task and the last line becomes a note.
+      const content = '''
+- @10:00 lots of stuff
+    Additional text
+    - @11:00 this could be the end
+    - [ ] this is what I'll need to do
+    Additional text 2
+''';
+      expect(_eventsOf(content), [
+        '10:00 lots of stuff|Additional text',
+        '11:00 this could be the end|',
+      ]);
+      expect(_todosOf(content), ["3:this is what I'll need to do"]);
+      expect(_notesOf(content), ['Additional text 2']);
+    });
+
+    test('BUG: a nested event steals the rest of its parent block', () {
+      // `outer tail` is at the indent of the nested event, so it is a loose
+      // description line for 11:00 and not for 10:00. The outer event ends up
+      // with an empty description.
+      const content = '''
+- @10:00 outer
+    - @11:00 nested
+        nested desc
+    outer tail
+''';
+      expect(_eventsOf(content), [
+        '10:00 outer|',
+        '11:00 nested|nested desc⏎outer tail',
+      ]);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BUG: a nested todo splits one block three ways', () {
+      const content = '''
+- @10:00 a
+    keep
+    - [ ] deep todo
+    after todo
+''';
+      expect(_eventsOf(content), ['10:00 a|keep']);
+      expect(_todosOf(content), ['2:deep todo']);
+      expect(_notesOf(content), ['after todo']);
+    });
+
+    test('QUIRK: a deeper bullet joins the description, marker included', () {
+      // A sub-list is absorbed whole, and the `- ` survives into the
+      // description text the day view renders.
+      const content = '''
+- @10:00 a
+    - deep bullet
+    deep prose
+''';
+      expect(_eventsOf(content), ['10:00 a|- deep bullet⏎deep prose']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('QUIRK: a dedented line is still deeper than the event line', () {
+      const content = '''
+  - @10:00 indented event
+      desc
+    less indented
+  - @11:00 sibling
+''';
+      expect(_eventsOf(content), [
+        '10:00 indented event|desc⏎less indented',
+        '11:00 sibling|',
+      ]);
+    });
+
+    test('QUIRK: an indented header ends the block but is no chapter start',
+        () {
+      // `    # Logs` satisfies MarkdownParser.headerLine (leading whitespace
+      // allowed) but not the logs pattern (which starts with `^#{1,2}`), so
+      // the lines below it are notes and not logs.
+      const content = '''
+# Events
+- @10:00 a
+    prose
+    # Logs
+    more prose
+- @11:00 b
+''';
+      expect(_eventsOf(content), ['10:00 a|prose', '11:00 b|']);
+      expect(_logsOf(content), isEmpty);
+      expect(_notesOf(content), ['more prose']);
+    });
+
+    test('BASELINE: "#nospace" is not a header, so it is description text', () {
+      // DailyContentHelper ends a section on any trimmed line starting with
+      // `#`; the parser needs whitespace after it. The two disagree here.
+      const content = '- @10:00 a\n#nospace\n  after';
+      expect(_eventsOf(content), ['10:00 a|#nospace⏎after']);
+      expect(_notesOf(content), isEmpty);
+    });
+  });
+
+  group('paragraphs: one empty line ends everything', () {
+    test('BUG: no multi-paragraph descriptions', () {
+      const content = '''
+- @10:00 a
+    para one
+
+    para two
+- @12:00 b
+''';
+      expect(_eventsOf(content), ['10:00 a|para one', '12:00 b|']);
+      expect(_notesOf(content), ['para two']);
+    });
+
+    test('BUG: a whitespace-only line ends it just the same', () {
+      const content = '- @10:00 a\n    one\n    \t \n    two';
+      expect(_eventsOf(content), ['10:00 a|one']);
+      expect(_notesOf(content), ['two']);
+    });
+
+    test('BASELINE: blanks followed by an indented line do not resume it', () {
+      const content = '- @10:00 a\n\n\n    after blanks';
+      expect(_eventsOf(content), ['10:00 a|']);
+      expect(_notesOf(content), ['after blanks']);
+    });
+
+    test('BASELINE: a blank run before a header belongs to nobody', () {
+      const content = '- @10:00 a\n    desc\n\n\n# Next';
+      expect(_eventsOf(content), ['10:00 a|desc']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: CRLF files behave exactly like LF ones', () {
+      const content = '- @10:00 a\r\n    one\r\n\r\n    two\r\n- @11:00 b\r\n';
+      expect(_eventsOf(content), ['10:00 a|one', '11:00 b|']);
+      expect(_notesOf(content), ['two']);
+    });
+  });
+
+  group('the chapter a line sits in is invisible to the parser', () {
+    test('QUIRK: an event in the logs chapter eats the continuation lines', () {
+      // The only reason this is visible at all is that logs and notes are
+      // rendered from the same list the parser has to guess.
+      const content = '''
+# 📝 Logs
+- @10:30 a logged event
+      continuation
+- 09:00 a log bullet
+''';
+      expect(_eventsOf(content), ['10:30 a logged event|continuation']);
+      expect(_logsOf(content), ['09:00 a log bullet']);
+    });
+
+    test('QUIRK: the loose 4-line rule is live in every chapter', () {
+      const content = '''
+# 🗒️ Notes
+- @10:30 noted event
+loose one
+loose two
+- a note bullet
+''';
+      expect(_eventsOf(content), ['10:30 noted event|loose one⏎loose two']);
+      expect(_notesOf(content), ['a note bullet']);
+    });
+
+    test('QUIRK: todos and events are found in every chapter alike', () {
+      const content = '''
+# ✅ Todos
+- [ ] write the events
+- @10:00 a stray event
+    its description
+''';
+      expect(_todosOf(content), ['1:write the events']);
+      expect(_eventsOf(content), ['10:00 a stray event|its description']);
+    });
+
+    test('QUIRK: a todo continuation is not lost, it becomes a note', () {
+      const content = '''
+# ✅ Todos
+- [ ] first task
+    continued task line
+- [ ] second
+''';
+      expect(_todosOf(content), ['1:first task', '3:second']);
+      expect(_notesOf(content), ['continued task line']);
+    });
+
+    test('QUIRK: the logs chapter is only recognised at header level 1 or 2',
+        () {
+      // The default pattern is ^#{1,2}; a third level heading is a chapter
+      // for the reader and plain text for the parser.
+      const content = '### 📝 Logs\n- 08:00 woke\n# Notes\nidea';
+      expect(_logsOf(content), isEmpty);
+      expect(_notesOf(content), ['08:00 woke', 'idea']);
+    });
+  });
+
+  group('notes text', () {
+    test('QUIRK: only the first bullet marker is stripped', () {
+      const content = '- - double bullet\n*   spaced star';
+      expect(_notesOf(content), ['- double bullet', 'spaced star']);
+    });
+
+    test('BASELINE: an @HH:MM mention inside a description stays text', () {
+      const content = '- @10:00 a\n  see @11:30 note';
+      expect(_eventsOf(content), ['10:00 a|see @11:30 note']);
+    });
+  });
+
+  group('times', () {
+    test('BUG: an out-of-range time moves the event to another day', () {
+      // DateTime normalises instead of rejecting, so `@25:70` leaves the day
+      // it was written on, and the row shows 02:10, not what the user typed.
+      final parsed = MarkdownParser.parseEvents(_date, '- @25:70 late');
+      expect(parsed.single.time, DateTime(2026, 12, 13, 2, 10));
+      expect(_eventsOf('- @25:70 late'), ['02:10 late|']);
+    });
+
+    test('BUG: an out-of-range file date moves events to another month', () {
+      final parsed = MarkdownParser.parseEvents('20261301', '- @10:00 a');
+      expect(parsed.single.time, DateTime(2027, 1, 1, 10));
+    });
+
+    test('QUIRK: near-miss time formats stay in the notes', () {
+      const content = '''
+- @1:5 no match
+- @10:005 tail
+- @10:00x boundary
+''';
+      expect(_eventsOf(content), isEmpty);
+      expect(_notesOf(content), [
+        '@1:5 no match',
+        '@10:005 tail',
+        '@10:00x boundary',
+      ]);
+    });
+
+    test('BASELINE: two events at the same time are both kept', () {
+      const content = '- @10:00 first\n- @10:00 second';
+      expect(_eventsOf(content), ['10:00 first|', '10:00 second|']);
+    });
+
+    test('QUIRK: an event without a title survives with an empty one', () {
+      const content = '- @10:00\n  desc only';
+      expect(_eventsOf(content), ['10:00 |desc only']);
+    });
+
+    test('BASELINE: a line that is a todo and looks like an event is a todo',
+        () {
+      const content = '- [ ] call @10:00 now\n- @10:00 [ ] bracket';
+      expect(_todosOf(content), ['0:call @10:00 now']);
+      expect(_eventsOf(content), ['10:00 [ ] bracket|']);
+    });
+  });
+
+  group('indentation is counted in characters', () {
+    test('QUIRK: a tab is one indent level, so a tab block can overflow', () {
+      // The event sits at two spaces, every tab line is one character wide:
+      // none of them is "deeper", all of them run on the loose budget, and
+      // the fifth one falls out of the description into the notes.
+      final content = '  - @10:00 a\n'
+          '${List.generate(5, (i) => '\tt$i').join('\n')}';
+      expect(_eventsOf(content), ['10:00 a|t0⏎t1⏎t2⏎t3']);
+      expect(_notesOf(content), ['t4']);
+    });
+
+    test('BASELINE: a tab is deeper than nothing', () {
+      const content = '- @10:00 a\n\tdesc with tab\n  two spaces';
+      expect(_eventsOf(content), ['10:00 a|desc with tab⏎two spaces']);
+    });
+  });
+
+  group('MATRIX: one shape under an event, in every combination', () {
+    // Each row puts `inner` between an event and a marker event, so a rule
+    // that reaches too far shows up as the marker losing its own line. Every
+    // future description rule has to say what each row does.
+    final rows = <({
+      String name,
+      String inner,
+      List<String> events,
+      List<String> todos,
+      List<String> notes,
+    })>[
+      (
+        name: 'plain text at the event indent: description (loose rule)',
+        inner: 'plain',
+        events: ['10:00 a|plain', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'plain text indented: description',
+        inner: '    deep',
+        events: ['10:00 a|deep', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'plain text indented far more: description',
+        inner: '        deeper',
+        events: ['10:00 a|deeper', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'QUIRK: a bullet at the event indent: a note',
+        inner: '- bullet',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: ['bullet'],
+      ),
+      (
+        name: 'a bullet indented: description, marker kept',
+        inner: '    - bullet',
+        events: ['10:00 a|- bullet', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'a star bullet indented: description too',
+        inner: '    * star',
+        events: ['10:00 a|* star', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'a todo at the event indent: a task',
+        inner: '- [ ] task',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: ['1:task'],
+        notes: [],
+      ),
+      (
+        name: 'a todo indented: still a task, not a description',
+        inner: '    - [ ] task',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: ['1:task'],
+        notes: [],
+      ),
+      (
+        name: 'QUIRK: an empty checkbox is neither task, note nor description',
+        inner: '- [ ]',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'an event at the event indent: a second event',
+        inner: '- @11:00 inner',
+        events: ['10:00 a|', '11:00 inner|', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'an event indented: a second event, indentation forgotten',
+        inner: '    - @11:00 inner',
+        events: ['10:00 a|', '11:00 inner|', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'a header at the event indent: ends the block',
+        inner: '# Notes',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'a header indented: ends the block as well',
+        inner: '    # Notes',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'a tab-indented line: deeper than the event, so description',
+        inner: '\tprose',
+        events: ['10:00 a|prose', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'BUG: one empty line then text: the text is a note',
+        inner: '\n    prose',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: ['prose'],
+      ),
+      (
+        name: 'BUG: two empty lines then text: same, no paragraph lookahead',
+        inner: '\n\n    prose',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: ['prose'],
+      ),
+      (
+        name: 'BUG: a whitespace-only line then text: same',
+        inner: '   \n    prose',
+        events: ['10:00 a|', '23:59 marker|'],
+        todos: [],
+        notes: ['prose'],
+      ),
+    ];
+
+    for (final row in rows) {
+      test(row.name, () {
+        final content = '- @10:00 a\n${row.inner}\n- @23:59 marker\n';
+        expect(_eventsOf(content), row.events, reason: row.name);
+        expect(_todosOf(content), row.todos, reason: row.name);
+        expect(_notesOf(content), row.notes, reason: row.name);
+      });
+    }
+
+    test('BASELINE: there is no anchor indent, only "deeper than the event"',
+        () {
+      // Any indentation is fine as long as it beats the event line: a future
+      // "paragraph resumes at the anchor indent" rule has to pick one and
+      // would reject the second line here.
+      const content = '- @10:00 a\n    one\n        two\n  three';
+      expect(_eventsOf(content), ['10:00 a|one⏎two⏎three']);
+    });
+
+    test('BASELINE: the events chapter is not special in any way', () {
+      const block = '- @10:00 a\n    deep\nplain\n- @23:59 marker';
+      const expected = ['10:00 a|deep⏎plain', '23:59 marker|'];
+      for (final header in ['# 📅 Events', '# ✅ Todos', '# 📝 Logs', '']) {
+        final content = header.isEmpty ? block : '$header\n$block';
+        expect(_eventsOf(content), expected, reason: 'chapter "$header"');
+      }
+    });
+  });
+
+  group('eventBlockEnd, the index the writer inserts at', () {
+    test('BASELINE: it points just past the description', () {
+      final lines = ['- @10:00 a', '  desc', '- @11:00 b', '  d2'];
+      expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
+      expect(MarkdownParser.eventBlockEnd(lines, 2), 4);
+    });
+
+    test('BUG: it stops at the empty line of a paragraph', () {
+      // The parser keeps `para one` as the whole description, so writer and
+      // reader agree today. Any change that lets a block span an empty line
+      // has to change this too, or a new event lands inside the paragraph.
+      final lines = ['- @10:00 a', '    para one', '', '    para two'];
+      expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
+    });
+
+    test('QUIRK: it does not check that the index is an event line', () {
+      final lines = ['# Events', '- @10:00 a', '  desc'];
+      // A header index answers with the header's own next line ...
+      expect(MarkdownParser.eventBlockEnd(lines, 0), 1);
+      // ... and a description index answers with the end of the block above.
+      expect(MarkdownParser.eventBlockEnd(lines, 2), 3);
     });
   });
 }

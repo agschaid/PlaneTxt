@@ -6,6 +6,48 @@ import 'package:planetxt/utils/markdown_parser.dart';
 const todoHeader = r'^#{1,2}\s+.*Tasks?';
 const eventHeader = r'^#{1,2}\s+.*Events?';
 
+// The characterisation groups at the end use a `# ✅ Todos` section and the
+// logs chapter, so they need the two wider app-default patterns.
+const todosHeader = r'^#{1,2}\s+.*(Todos?|Tasks?)';
+const logsHeader = r'^#{1,2}\s+.*(Journal|Logs?)';
+
+const _date = '20261212';
+
+/// The helpers below serve the characterisation groups at the end of this
+/// file: they run one of the three insertion paths on a fixture and render a
+/// re-parse as one readable line, so a test can show what every line of the
+/// resulting file was attributed to.
+
+/// One entry per event, as `hh:mm title|description`; `⏎` marks a newline the
+/// description carries.
+List<String> _eventsOf(String content) =>
+    MarkdownParser.parseEvents(_date, content)
+        .map((e) =>
+            '${e.formattedTime} ${e.displayTitle}|'
+            '${e.description.replaceAll('\n', '⏎')}')
+        .toList();
+
+/// One entry per todo, as `line index:text` in the whole file.
+List<String> _todosOf(String content) =>
+    MarkdownParser.parseTasks(content)
+        .map((t) => '${t.line}:${t.text}')
+        .toList();
+
+List<String> _notesOf(String content) => MarkdownParser.parseNotes(content);
+
+/// The events section of [content] after a quick-add of `- @12:00 new`.
+String _addEvent(String content) => DailyContentHelper.insertAfterLastEvent(
+    content, '- @12:00 new', eventHeader);
+
+/// The events section of [content] after importing `- @14:00 imported`.
+String _importEvent(String content) =>
+    DailyContentHelper.insertEventsChronologically(
+        content, ['- @14:00 imported'], eventHeader);
+
+/// The tasks section of [content] after a quick-add of `- [ ] brand new`.
+String _addTodo(String content) => DailyContentHelper.insertAfterLastTodo(
+    content, '- [ ] brand new', todosHeader);
+
 void main() {
   group('DailyContentHelper.insertAfterLastTodo', () {
     test('inserts after the last todo in the section', () {
@@ -305,6 +347,241 @@ note''';
       final result = DailyContentHelper.insertEvents(
           '# Events\r\n- @08:00 a\r\n', [event(9, 'B', 'x')], eventHeader);
       expect(result.content, '# Events\r\n- @08:00 a\r\n- @09:00 B\r\n  x\r\n');
+    });
+  });
+
+  // --- Characterisation groups -------------------------------------------
+  //
+  // Where an insertion lands once a daily file holds indented multi-line
+  // blocks. Expectations describe today's behaviour, not the intended one,
+  // and the name carries the verdict: BUG (the file is silently rewritten to
+  // the user's disadvantage), QUIRK (surprising but defensible), BASELINE
+  // (intended, pinned to protect a refactor). Together with the
+  // characterisation groups of markdown_parser_test.dart these are the
+  // specification for making description blocks survive a read/write cycle.
+
+  group('inserting into an events section that holds an indented block', () {
+    // One human-readable note about the 10:00 event, whose third line happens
+    // to be an event and whose fourth happens to be a bullet.
+    const blockWithBullet = '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested event
+    - deep bullet ends it
+    deep prose follows
+''';
+
+    test('BUG: quick-add lands inside the block and adopts its tail', () {
+      // The writer stops at the first line that is not an event line, so the
+      // new event is written in the middle of the block. Its two deeper
+      // lines, which were notes before, become its description.
+      expect(_notesOf(blockWithBullet),
+          ['deep bullet ends it', 'deep prose follows']);
+      expect(
+        _addEvent(blockWithBullet),
+        '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested event
+- @12:00 new
+    - deep bullet ends it
+    deep prose follows
+''',
+      );
+      expect(_eventsOf(_addEvent(blockWithBullet)), [
+        '10:00 outer|Additional text',
+        '11:00 nested event|',
+        '12:00 new|- deep bullet ends it⏎deep prose follows',
+      ]);
+      expect(_notesOf(_addEvent(blockWithBullet)), isEmpty);
+    });
+
+    test('BUG: an import is written above the block and steals its description',
+        () {
+      // The path the ICS import uses. The section is bounded by the first non
+      // event line, so the imported event is placed right after `- @10:00`
+      // and the description below it belongs to the import afterwards: the
+      // outer event silently loses it.
+      expect(
+        _importEvent(blockWithBullet),
+        '''
+# 📅 Events
+- @10:00 outer
+- @14:00 imported
+    Additional text
+    - @11:00 nested event
+    - deep bullet ends it
+    deep prose follows
+''',
+      );
+      expect(_eventsOf(_importEvent(blockWithBullet)), [
+        '10:00 outer|',
+        '14:00 imported|Additional text',
+        '11:00 nested event|',
+      ]);
+      expect(_notesOf(_importEvent(blockWithBullet)),
+          ['deep bullet ends it', 'deep prose follows']);
+    });
+
+    test('QUIRK: the flat event list keeps file order, not time order', () {
+      // Nothing sorts the parsed events, so a view that relies on the parser
+      // shows 14:00 before 11:00.
+      expect(
+        _eventsOf(_importEvent(blockWithBullet)).map((e) => e.split(' ')[0]),
+        ['10:00', '14:00', '11:00'],
+      );
+    });
+
+    test('QUIRK: a block that ends on prose is skipped as a whole', () {
+      // Same shape, but the line under the nested event is absorbed as its
+      // description, so the walk finds the end of the block and inserts after
+      // it: the position of a new event depends on the shape of the text.
+      const blockWithProse = '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested event
+    deep prose after nested
+''';
+      expect(
+        _addEvent(blockWithProse),
+        '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested event
+    deep prose after nested
+- @12:00 new
+''',
+      );
+      expect(_eventsOf(_addEvent(blockWithProse)), [
+        '10:00 outer|Additional text',
+        '11:00 nested event|deep prose after nested',
+        '12:00 new|',
+      ]);
+    });
+
+    test('QUIRK: an indented header ends the section for the writer too', () {
+      const content = '''
+# 📅 Events
+- @10:00 a
+    prose
+    # Logs
+    more
+''';
+      expect(
+        _addEvent(content),
+        '''
+# 📅 Events
+- @10:00 a
+    prose
+- @12:00 new
+    # Logs
+    more
+''',
+      );
+      expect(_notesOf(_addEvent(content)), ['more']);
+    });
+
+    test('BASELINE: CRLF files keep their line endings and block ends', () {
+      final result = DailyContentHelper.insertAfterLastEvent(
+          '# 📅 Events\r\n- @10:00 a\r\n    desc\r\n', '- @12:00 new', eventHeader);
+      expect(result, '# 📅 Events\r\n- @10:00 a\r\n    desc\r\n- @12:00 new\r\n');
+    });
+  });
+
+  group('inserting into a tasks section that holds a continuation line', () {
+    const oneTask = '''
+# ✅ Todos
+- [ ] first task
+    continued task line
+''';
+    const twoTasks = '''
+# ✅ Todos
+- [ ] first task
+    continued task line
+- [ ] second task
+''';
+
+    test('BUG: a new todo is written between a task and its continuation', () {
+      expect(
+        _addTodo(oneTask),
+        '''
+# ✅ Todos
+- [ ] first task
+- [ ] brand new
+    continued task line
+''',
+      );
+      // The continuation now reads as belonging to the new todo, and is not
+      // rendered with either of them: it is free text, so it lands in notes.
+      expect(_todosOf(_addTodo(oneTask)), ['1:first task', '2:brand new']);
+      expect(_notesOf(_addTodo(oneTask)), ['continued task line']);
+    });
+
+    test('BUG: the same happens in the middle of a longer list', () {
+      expect(
+        _addTodo(twoTasks),
+        '''
+# ✅ Todos
+- [ ] first task
+- [ ] brand new
+    continued task line
+- [ ] second task
+''',
+      );
+    });
+
+    test('BUG: carrying a task away leaves its continuation behind', () {
+      // refillTodos/removeUndoneTodos match on the task text only, so the
+      // moved todo loses its block and the day keeps an orphan line that is
+      // now rendered as a note.
+      final result =
+          DailyContentHelper.removeUndoneTodos(oneTask, ['first task']);
+      expect(result, '''
+# ✅ Todos
+    continued task line
+''');
+      expect(_todosOf(result), isEmpty);
+    });
+
+    test('QUIRK: an indented sub-task is the last todo of the section', () {
+      // The new top-level todo is appended after the sub-task, at indent 0,
+      // so the section mixes both list levels at insertion time.
+      const nested = '''
+# ✅ Todos
+- [ ] outer task
+    - [ ] sub task
+''';
+      expect(_todosOf(nested), ['1:outer task', '2:sub task']);
+      expect(
+        _addTodo(nested),
+        '# ✅ Todos\n- [ ] outer task\n    - [ ] sub task\n- [ ] brand new',
+      );
+    });
+
+    test('BASELINE: toggling a todo only touches its checkbox', () {
+      const content = '# ✅ Todos\n- [x] done task\n    note about it\n';
+      final task = MarkdownParser.parseTasks(content).single;
+      expect(DailyContentHelper.setTodoDone(content, task, false),
+          content.replaceFirst('- [x]', '- [ ]'));
+    });
+
+    test('QUIRK: appending at the end of a section drops the final newline',
+        () {
+      const logs = '''
+# 📝 Logs
+- 08:00 woke up
+    felt great
+- 09:00 ran
+''';
+      expect(
+        DailyContentHelper.insertAtEndOfSection(
+            logs, '- 10:00 swam', logsHeader),
+        '# 📝 Logs\n- 08:00 woke up\n    felt great\n- 09:00 ran\n- 10:00 swam',
+      );
     });
   });
 }
