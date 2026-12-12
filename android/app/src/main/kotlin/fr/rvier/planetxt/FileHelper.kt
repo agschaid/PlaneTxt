@@ -73,7 +73,11 @@ object FileHelper {
 
         val trimmed = template.trim().removeSuffix(".md")
         val found = PLACEHOLDER.findAll(trimmed).map { it.value }.toList()
-        val usable = !trimmed.contains('/') && !trimmed.contains('\\') &&
+        // Mirrors the Dart DailyFileNaming: `/` files the day into folders,
+        // which need a plain name; a `..` part could escape the dailies.
+        val segments = trimmed.split('/')
+        val usable = !trimmed.contains('\\') &&
+            segments.all { it.isNotEmpty() && it != "." && it != ".." } &&
             listOf("YYYY", "MM", "DD").all { p -> found.count { it == p } == 1 }
         if (!usable) {
             Log.w(TAG, "Unusable daily file name template: $template")
@@ -83,7 +87,8 @@ object FileHelper {
     }
 
     /**
-     * Name of the file holding the day [date] (`yyyyMMdd`).
+     * Name of the file holding the day [date] (`yyyyMMdd`), `/`-separated
+     * when the template files the day into folders (e.g. `2026/11/31.md`).
      */
     fun dailyFileName(context: Context, date: String): String {
         val name = getDailyFileNameTemplate(context)
@@ -99,15 +104,17 @@ object FileHelper {
      */
     fun readDailyContentFromTree(context: Context, treeUri: Uri, date: String): String? {
         return try {
-            val dailiesId = findChildDocumentId(
+            var docId = findChildDocumentId(
                 context, treeUri,
                 DocumentsContract.getTreeDocumentId(treeUri),
                 DAILIES_DIR_NAME
             ) ?: return null
-            val fileId = findChildDocumentId(
-                context, treeUri, dailiesId, dailyFileName(context, date)
-            ) ?: return null
-            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, fileId)
+            // The template may hold `/`: walk one document per segment.
+            for (segment in dailyFileName(context, date).split('/')) {
+                docId = findChildDocumentId(context, treeUri, docId, segment)
+                    ?: return null
+            }
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
             context.contentResolver.openInputStream(docUri)?.use { input ->
                 BufferedReader(InputStreamReader(input)).readText()
             }

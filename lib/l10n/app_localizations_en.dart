@@ -112,7 +112,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsDailyFileNameDescription =>
-      'Name the file of each day. Use YYYY for the year, MM for the month and DD for the day; anything else is kept as written.';
+      'Name the file of each day. Use YYYY for the year, MM for the month and DD for the day; anything else is kept as written. A / files the day into folders, like YYYY/MM/DD.';
 
   @override
   String get prefsDailyFileNameLabel => 'Name Template';
@@ -964,7 +964,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorTemplatePathSeparator =>
-      'The template cannot hold a path separator.';
+      'The template cannot hold a backslash \\ character.';
+
+  @override
+  String get errorTemplateFolderName =>
+      'Every folder between the / of the template needs a plain name.';
 
   @override
   String get errorTemplateIllegalCharacters =>

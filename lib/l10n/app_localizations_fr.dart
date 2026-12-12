@@ -112,7 +112,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsDailyFileNameDescription =>
-      'Nommez le fichier de chaque jour. Utilisez YYYY pour l’année, MM pour le mois et DD pour le jour ; le reste est gardé tel quel.';
+      'Nommez le fichier de chaque jour. Utilisez YYYY pour l’année, MM pour le mois et DD pour le jour ; le reste est gardé tel quel. Un / range le jour dans des dossiers, par exemple YYYY/MM/DD.';
 
   @override
   String get prefsDailyFileNameLabel => 'Modèle de nom';
@@ -976,7 +976,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get errorTemplatePathSeparator =>
-      'Le modèle ne peut pas contenir de séparateur de chemin.';
+      'Le modèle ne peut pas contenir le caractère antislash \\.';
+
+  @override
+  String get errorTemplateFolderName =>
+      'Chaque dossier entre les / du modèle doit porter un nom simple.';
 
   @override
   String get errorTemplateIllegalCharacters =>

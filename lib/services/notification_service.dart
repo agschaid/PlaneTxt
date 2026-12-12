@@ -511,7 +511,8 @@ class NotificationService {
       } else {
         final store = StorageService().store;
         if (store != null) {
-          final entries = await store.list(StorageService.dailiesDirName);
+          final entries = await store.list(StorageService.dailiesDirName,
+              recursive: true);
           final dateByPath = <String, String>{};
           for (final entry in entries) {
             final date = DailyFileNaming.current.dateOf(entry.relPath);

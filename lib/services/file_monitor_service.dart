@@ -47,9 +47,11 @@ class FileMonitorService {
 
     // Prefer native file-system events (inotify & co) over polling; fall
     // back to a slow poll where watching isn't supported (SAF trees).
+    // A template with folders is watched too: events fire for the top
+    // directory only, so the poller must cover the days in subfolders.
     // Notification scheduling for existing events is deferred - call
     // [scheduleExistingEvents] from the caller once daily files are loaded.
-    if (!_startWatching()) {
+    if (!_startWatching() || DailyFileNaming.current.template.contains('/')) {
       _startPolling();
     }
   }
@@ -129,7 +131,8 @@ class FileMonitorService {
     if (store == null) return;
 
     try {
-      final entries = await store.list(StorageService.dailiesDirName);
+      final entries =
+          await store.list(StorageService.dailiesDirName, recursive: true);
 
       // Track which dates still have files
       final existingDates = <String>{};
@@ -221,7 +224,8 @@ class FileMonitorService {
       // Review existing notifications first to remove invalid ones
       await _notificationService.reviewNotifications();
 
-      final entries = await store.list(StorageService.dailiesDirName);
+      final entries = await store.list(StorageService.dailiesDirName,
+          recursive: true);
 
       final today = _todayString();
       int scheduledCount = 0;
@@ -271,7 +275,8 @@ class FileMonitorService {
       // is a full directory scan on SAF), so the change monitor won't treat
       // every existing file as "new" on its first poll.
       try {
-        final entries = await store.list(StorageService.dailiesDirName);
+        final entries = await store.list(StorageService.dailiesDirName,
+            recursive: true);
         for (final entry in entries) {
           final date = DailyFileNaming.current.dateOf(entry.relPath);
           if (date == null || entry.modified == null) continue;

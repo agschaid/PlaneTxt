@@ -200,4 +200,43 @@ void main() {
           {'dailies/20261011.sync-conflict-20261011-153045-ABCDEFG.md'});
     });
   });
+
+  group('DailyRepository with a template holding folders', () {
+    File nested(String relPath) =>
+        File('${tempDir.path}/Org/dailies/$relPath');
+
+    setUp(() => DailyFileNaming.useTemplate('YYYY/MM/DD'));
+
+    test('create writes the day into its folders', () async {
+      final created = await repository.create('20261131', '- [ ] nested');
+
+      expect(created.path, 'dailies/2026/11/31.md');
+      expect(nested('2026/11/31.md').readAsStringSync(), '- [ ] nested');
+    });
+
+    test('a scan finds the days in their folders', () async {
+      nested('2026/11/31.md').parent.createSync(recursive: true);
+      nested('2026/11/31.md').writeAsStringSync('- [ ] one');
+      nested('2026/12/09.md').parent.createSync(recursive: true);
+      nested('2026/12/09.md').writeAsStringSync('- [ ] two');
+
+      final files = await repository.loadAll();
+
+      expect(files.map((f) => f.date), ['20261209', '20261131']);
+      expect(files.map((f) => f.path),
+          containsAll(['dailies/2026/12/09.md', 'dailies/2026/11/31.md']));
+    });
+
+    test('a day written before the folders keeps its flat file', () async {
+      daily('20261011').writeAsStringSync('- [ ] flat');
+
+      expect(await repository.pathFor('20261011'), 'dailies/20261011.md');
+      final files = await repository.loadAll();
+      expect(files.single.content, '- [ ] flat');
+
+      await repository.save(files.single.copyWith(content: '- [ ] kept'));
+      expect(daily('20261011').readAsStringSync(), '- [ ] kept');
+      expect(nested('2026/10/11.md').existsSync(), isFalse);
+    });
+  });
 }

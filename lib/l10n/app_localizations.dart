@@ -293,7 +293,7 @@ abstract class AppLocalizations {
   /// Explanation in the daily file name dialog; YYYY, MM and DD are placeholders the user types as is
   ///
   /// In en, this message translates to:
-  /// **'Name the file of each day. Use YYYY for the year, MM for the month and DD for the day; anything else is kept as written.'**
+  /// **'Name the file of each day. Use YYYY for the year, MM for the month and DD for the day; anything else is kept as written. A / files the day into folders, like YYYY/MM/DD.'**
   String get prefsDailyFileNameDescription;
 
   /// Label of the text field holding the daily file name template
@@ -1652,11 +1652,17 @@ abstract class AppLocalizations {
   /// **'The template cannot be empty.'**
   String get errorTemplateEmpty;
 
-  /// Settings, daily file name template: error when it contains / or \
+  /// Settings, daily file name template: error when it contains a backslash
   ///
   /// In en, this message translates to:
-  /// **'The template cannot hold a path separator.'**
+  /// **'The template cannot hold a backslash \\ character.'**
   String get errorTemplatePathSeparator;
+
+  /// Settings, daily file name template: error when a / does not sit between two plain folder names (empty part, . or ..)
+  ///
+  /// In en, this message translates to:
+  /// **'Every folder between the / of the template needs a plain name.'**
+  String get errorTemplateFolderName;
 
   /// Settings, daily file name template: error when it contains a character forbidden in file names; keep the list of characters as is
   ///

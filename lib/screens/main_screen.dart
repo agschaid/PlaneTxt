@@ -255,8 +255,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final store = StorageService().store;
     if (store == null) return;
     try {
-      final hasFiles =
-          (await store.list(StorageService.dailiesDirName)).isNotEmpty ||
+      final hasFiles = (await store.list(StorageService.dailiesDirName,
+                  recursive: true))
+              .isNotEmpty ||
               (await store.list(StorageService.notesDirName, recursive: true))
                   .isNotEmpty;
       await prefs.setBool(AppConstants.storageChoiceOfferedKey, true);

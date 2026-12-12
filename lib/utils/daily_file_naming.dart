@@ -10,6 +10,11 @@ import 'package:planetxt/utils/logger.dart';
 /// extension is added when the template does not carry it - the stores only
 /// ever list markdown files.
 ///
+/// A `/` in the template names folders inside `dailies/`: `YYYY/MM/DD` puts
+/// the day at `dailies/2026/11/31.md`. Folder segments need a plain name -
+/// no empty, `.` or `..` part - and the day is still addressed by its
+/// `yyyyMMdd` key, never by where it sits.
+///
 /// A day is always addressed inside the app by its `yyyyMMdd` key, never by
 /// its file name: the template changes the file on disk, nothing else.
 /// Names following [defaultTemplate] stay recognised whatever the template
@@ -23,6 +28,10 @@ class DailyFileNaming {
 
   final RegExp _namePattern;
 
+  /// Number of `/`-separated segments the template spans; `dateOf` matches
+  /// the last that many segments of a path. 1 for every flat template.
+  final int _segments;
+
   /// Position of the year, month and day among [_namePattern]'s groups.
   final int _yearGroup;
   final int _monthGroup;
@@ -35,6 +44,7 @@ class DailyFileNaming {
   DailyFileNaming._(
     this.template,
     this._namePattern,
+    this._segments,
     this._yearGroup,
     this._monthGroup,
     this._dayGroup,
@@ -84,8 +94,16 @@ class DailyFileNaming {
     AppLocalizations strings() => l10n ?? deviceL10n;
     final normalized = normalize(template);
     if (normalized.isEmpty) return strings().errorTemplateEmpty;
-    if (normalized.contains('/') || normalized.contains('\\')) {
+    if (normalized.contains('\\')) {
       return strings().errorTemplatePathSeparator;
+    }
+    // `/` groups the day into folders; every segment needs a plain name.
+    if (normalized.contains('/')) {
+      for (final segment in normalized.split('/')) {
+        if (segment.isEmpty || segment == '.' || segment == '..') {
+          return strings().errorTemplateFolderName;
+        }
+      }
     }
     // A name that no synced filesystem would take, or that the stores use
     // for the temporary copy of a write in progress.
@@ -125,9 +143,14 @@ class DailyFileNaming {
   }
 
   /// The day (`yyyyMMdd`) whose file is named [pathOrName], or null when
-  /// that file is not a day's.
+  /// that file is not a day's. The template's segments are matched against
+  /// the last that many parts of the path, so a flat naming sees base
+  /// names and a folder template (`YYYY/MM/DD`) sees `2026/11/31.md`.
   String? dateOf(String pathOrName) {
-    final name = pathOrName.split('/').last;
+    final parts = pathOrName.split('/');
+    final name = parts.length > _segments
+        ? parts.sublist(parts.length - _segments).join('/')
+        : pathOrName;
     final match = _namePattern.firstMatch(name);
     if (match == null) return _fallback?.dateOf(name);
     return '${match.group(_yearGroup)}${match.group(_monthGroup)}'
@@ -164,6 +187,7 @@ class DailyFileNaming {
     return DailyFileNaming._(
       template,
       RegExp(pattern.toString()),
+      template.split('/').length,
       groups.indexOf('YYYY') + 1,
       groups.indexOf('MM') + 1,
       groups.indexOf('DD') + 1,

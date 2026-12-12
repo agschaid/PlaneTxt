@@ -17,6 +17,12 @@ class DailyRepository extends BaseRepository<DailyFile> {
   @override
   String get tag => '📅 DailyRepository';
 
+  /// The naming template may group the days into folders (`YYYY/MM/DD`);
+  /// always scan recursively, so a day keeps its file whatever the
+  /// template of the moment lays out.
+  @override
+  bool get recursive => true;
+
   @override
   String? matchEntry(StoreEntry entry) =>
       DailyFileNaming.current.dateOf(entry.relPath);
@@ -99,7 +105,7 @@ class DailyRepository extends BaseRepository<DailyFile> {
   Future<Map<String, String>?> _scannedPaths(FileStore store) async {
     if (_listedPaths != null) return _listedPaths;
     try {
-      onScanned(await store.list(scanDir));
+      onScanned(await store.list(scanDir, recursive: recursive));
     } catch (e) {
       Log.e('❌ DailyRepository: Cannot list $scanDir', error: e);
     }

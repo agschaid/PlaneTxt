@@ -69,8 +69,9 @@ void main() {
       expect(DailyFileNaming.validate('Agenda'), isNotNull);
       expect(DailyFileNaming.validate('YYYY-MM'), isNotNull);
       expect(DailyFileNaming.validate('YYYY-MM-DD-DD'), isNotNull);
-      expect(DailyFileNaming.validate('dailies/YYYY-MM-DD'), isNotNull);
+      expect(DailyFileNaming.validate('../YYYY-MM-DD'), isNotNull);
       expect(DailyFileNaming.validate('YYYY:MM:DD'), isNotNull);
+      expect(DailyFileNaming.validate('YYYY-MM-DD\\notes'), isNotNull);
       expect(DailyFileNaming.validate('.YYYY-MM-DD'), isNotNull);
       expect(DailyFileNaming.validate('YYYY-MM-DD'), isNull);
     });
@@ -92,6 +93,56 @@ void main() {
       expect(DailyFileNaming.nameFrom('Agenda', '20261020'), isNull);
       // Previewing one does not configure it.
       expect(DailyFileNaming.current.template, DailyFileNaming.defaultTemplate);
+    });
+  });
+
+  group('a template with folders', () {
+    test('files the day under plain folder names', () {
+      expect(DailyFileNaming.validate('YYYY/MM/DD'), isNull);
+      expect(DailyFileNaming.validate('YYYY-MM-DD'), isNull);
+      expect(DailyFileNaming.validate('agenda/YYYY/MM-DD'), isNull);
+      DailyFileNaming.useTemplate('YYYY/MM/DD');
+      expect(DailyFileNaming.current.fileName('20261131'), '2026/11/31.md');
+    });
+
+    test('is refused when a folder has no plain name', () {
+      for (final template in [
+        '/YYYY/MM/DD', // leading separator: empty first folder
+        'YYYY//DD', // empty middle folder
+        'YYYY/MM/', // trailing separator
+        '../YYYY-MM-DD', // escape the dailies
+        'YYYY/../DD',
+        './YYYY/MM-DD',
+      ]) {
+        expect(DailyFileNaming.validate(template), isNotNull, reason: template);
+      }
+    });
+
+    test('reads the day back from the last segments of a path', () {
+      DailyFileNaming.useTemplate('YYYY/MM/DD');
+      expect(DailyFileNaming.current.dateOf('2026/11/31.md'), '20261131');
+      expect(DailyFileNaming.current.dateOf('dailies/2026/11/31.md'),
+          '20261131');
+      expect(DailyFileNaming.current.dateOf('notes/2026/11-31.md'), isNull);
+      expect(
+          DailyFileNaming.current.dateOf('2026/11/31.sync-conflict-x.md'),
+          isNull);
+    });
+
+    test('still reads the days written before it', () {
+      DailyFileNaming.useTemplate('YYYY/MM/DD');
+      expect(DailyFileNaming.current.dateOf('dailies/20261020.md'), '20261020');
+    });
+
+    test('a flat template still reads the days of a folder one', () {
+      DailyFileNaming.useTemplate('YYYY/MM/DD');
+      DailyFileNaming.useTemplate('YYYYMMDD');
+      expect(DailyFileNaming.current.dateOf('dailies/20261020.md'), '20261020');
+    });
+
+    test('shows the folders it would give before it is saved', () {
+      expect(DailyFileNaming.nameFrom('YYYY/MM/DD', '20261131'),
+          '2026/11/31.md');
     });
   });
 }
