@@ -241,8 +241,7 @@ class DailyContentHelper {
         added++;
         final block = [
           '- @${event.formattedTime} ${event.title}',
-          for (final line in event.description.split('\n'))
-            if (line.trim().isNotEmpty) '  ${line.trim()}',
+          ...eventDescriptionLines(event.description),
         ];
         if (header < 0) {
           appended.addAll(block);
@@ -260,6 +259,25 @@ class DailyContentHelper {
 
   static String _eventKey(int minutes, String title) =>
       '$minutes ${title.trim()}';
+
+  /// [description] as the lines that go under an event's `- @HH:MM Title`
+  /// line: every line indented, so it stays inside the event's block, with the
+  /// empty lines between two paragraphs kept and the ones around them dropped —
+  /// the reader trims a description, so those would only add blank lines to the
+  /// file on each write.
+  static List<String> eventDescriptionLines(String description) {
+    final lines = [
+      for (final line in description.split('\n'))
+        if (line.trim().isEmpty) '' else '  ${line.trim()}',
+    ];
+    while (lines.isNotEmpty && lines.first.isEmpty) {
+      lines.removeAt(0);
+    }
+    while (lines.isNotEmpty && lines.last.isEmpty) {
+      lines.removeLast();
+    }
+    return lines;
+  }
 
   /// Index of the first line matching [pattern], -1 if none (or invalid).
   static int _firstMatchingLine(List<String> lines, String pattern) {

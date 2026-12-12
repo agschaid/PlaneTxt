@@ -122,12 +122,14 @@ class MarkdownParser {
         final hour = int.parse(m.group(1)!);
         final minute = int.parse(m.group(2)!);
         final title = m.group(3)!.trim();
+        // Every line is trimmed, so an empty one is exactly ``: a block may
+        // hold empty lines between its paragraphs, never around them.
         final description = [
           for (var j = i + 1;
               j < lines.length && kinds[j] == _LineKind.eventDescription;
               j++)
             lines[j].trim(),
-        ].join('\n');
+        ].join('\n').trim();
         events.add(CalendarEvent(
           title: title,
           time: DateTime(year, month, day, hour, minute),
@@ -159,9 +161,33 @@ class MarkdownParser {
 
   static int _indentOf(String line) => line.length - line.trimLeft().length;
 
+  /// Whether the description block [lines] had up to [from] goes on at [from]:
+  /// its first line that is not empty has to be text — not a header, a todo or
+  /// another event, which start something new wherever they sit — and indented
+  /// deeper than the item the block belongs to.
+  ///
+  /// The unindented lines the loose rule accepts are lazy continuation lines,
+  /// and markdown knows no lazy *paragraph*: an empty line followed by a line
+  /// that does not reach into the item ends the block. Only real indentation
+  /// bridges an empty line.
+  static bool _resumesBlock(List<String> lines, int from, int itemIndent) {
+    for (var i = from; i < lines.length; i++) {
+      final trimmed = lines[i].trim();
+      if (trimmed.isEmpty) continue;
+      return _indentOf(lines[i]) > itemIndent &&
+          !headerLine.hasMatch(trimmed) &&
+          !isTodoLine(trimmed) &&
+          !isEventLine(trimmed);
+    }
+    return false;
+  }
+
   /// What each of [lines] is. The lines after an event are its description
-  /// until a blank line, a header, a todo, another event, or a bullet at
-  /// the event's own level (a sibling item, not a description).
+  /// while they are indented deeper than it — over as many empty lines and
+  /// paragraphs as they like — until a header, a todo, another event, or a
+  /// bullet at the event's own level (a sibling item, not a description). Up
+  /// to [_maxLooseDescriptionLines] lines that are not indented at all are
+  /// description too, but they never carry the block across an empty line.
   static List<_LineKind> _classify(List<String> lines) {
     final kinds = List.filled(lines.length, _LineKind.text);
     var descriptionLines = -1; // -1: not right after an event
@@ -178,6 +204,15 @@ class MarkdownParser {
                   : isEventLine(trimmed)
                       ? _LineKind.event
                       : _LineKind.text;
+      if (kind == _LineKind.blank &&
+          descriptionLines >= 0 &&
+          _resumesBlock(lines, i + 1, eventIndent)) {
+        // The empty line between two paragraphs of one description: the block
+        // goes on below it, so it is part of the block. One that ends a
+        // description is caught by the same test and belongs to nobody.
+        kinds[i] = _LineKind.eventDescription;
+        continue;
+      }
       if (kind == _LineKind.text && descriptionLines >= 0) {
         final deeper = _indentOf(line) > eventIndent;
         if (deeper ||

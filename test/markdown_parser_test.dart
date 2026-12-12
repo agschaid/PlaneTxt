@@ -453,8 +453,10 @@ prose
     });
   });
 
-  group('paragraphs: one empty line ends everything', () {
-    test('BUG: no multi-paragraph descriptions', () {
+  group('paragraphs: an indented line carries a block over empty lines', () {
+    test('BASELINE: a description spans paragraphs, empty line and all', () {
+      // What a description is made of: while the lines reach deeper than the
+      // event, empty lines are part of its block, not the end of it.
       const content = '''
 - @10:00 a
     para one
@@ -462,20 +464,29 @@ prose
     para two
 - @12:00 b
 ''';
-      expect(_eventsOf(content), ['10:00 a|para one', '12:00 b|']);
-      expect(_notesOf(content), ['para two']);
+      expect(_eventsOf(content), ['10:00 a|para one⏎⏎para two', '12:00 b|']);
+      expect(_notesOf(content), isEmpty);
     });
 
-    test('BUG: a whitespace-only line ends it just the same', () {
+    test('BASELINE: a whitespace-only line bridges a paragraph like a blank',
+        () {
       const content = '- @10:00 a\n    one\n    \t \n    two';
-      expect(_eventsOf(content), ['10:00 a|one']);
-      expect(_notesOf(content), ['two']);
+      expect(_eventsOf(content), ['10:00 a|one⏎⏎two']);
+      expect(_notesOf(content), isEmpty);
     });
 
-    test('BASELINE: blanks followed by an indented line do not resume it', () {
+    test('BASELINE: a run of blanks is bridged the same way', () {
       const content = '- @10:00 a\n\n\n    after blanks';
-      expect(_eventsOf(content), ['10:00 a|']);
-      expect(_notesOf(content), ['after blanks']);
+      expect(_eventsOf(content), ['10:00 a|after blanks']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: an empty line is not bridged to an unindented line', () {
+      // The lines the loose rule accepts are lazy continuation lines, and
+      // markdown has no lazy paragraph: only real indentation crosses a blank.
+      const content = '- @10:00 a\n\nplain after blank\n- @23:59 marker';
+      expect(_eventsOf(content), ['10:00 a|', '23:59 marker|']);
+      expect(_notesOf(content), ['plain after blank']);
     });
 
     test('BASELINE: a blank run before a header belongs to nobody', () {
@@ -484,10 +495,21 @@ prose
       expect(_notesOf(content), isEmpty);
     });
 
+    test('BASELINE: nothing resumes a block but text', () {
+      // A header, a todo or an event below an empty line starts its own thing,
+      // however deep it is indented; the block above ends at the empty line.
+      expect(_eventsOf('- @10:00 a\n\n    - @11:00 b'), [
+        '10:00 a|',
+        '11:00 b|',
+      ]);
+      expect(_eventsOf('- @10:00 a\n\n    # header'), ['10:00 a|']);
+      expect(_todosOf('- @10:00 a\n\n    - [ ] task'), ['2:task']);
+    });
+
     test('BASELINE: CRLF files behave exactly like LF ones', () {
       const content = '- @10:00 a\r\n    one\r\n\r\n    two\r\n- @11:00 b\r\n';
-      expect(_eventsOf(content), ['10:00 a|one', '11:00 b|']);
-      expect(_notesOf(content), ['two']);
+      expect(_eventsOf(content), ['10:00 a|one⏎⏎two', '11:00 b|']);
+      expect(_notesOf(content), isEmpty);
     });
   });
 
@@ -734,25 +756,32 @@ loose two
         notes: [],
       ),
       (
-        name: 'BUG: one empty line then text: the text is a note',
+        name: 'BASELINE: one empty line then indented text: a second paragraph',
         inner: '\n    prose',
-        events: ['10:00 a|', '23:59 marker|'],
+        events: ['10:00 a|prose', '23:59 marker|'],
         todos: [],
-        notes: ['prose'],
+        notes: [],
       ),
       (
-        name: 'BUG: two empty lines then text: same, no paragraph lookahead',
+        name: 'BASELINE: two empty lines then text: still one block',
         inner: '\n\n    prose',
-        events: ['10:00 a|', '23:59 marker|'],
+        events: ['10:00 a|prose', '23:59 marker|'],
         todos: [],
-        notes: ['prose'],
+        notes: [],
       ),
       (
-        name: 'BUG: a whitespace-only line then text: same',
+        name: 'BASELINE: a whitespace-only line bridges a paragraph alike',
         inner: '   \n    prose',
+        events: ['10:00 a|prose', '23:59 marker|'],
+        todos: [],
+        notes: [],
+      ),
+      (
+        name: 'BASELINE: an empty line to unindented text: the block ends',
+        inner: '\nplain',
         events: ['10:00 a|', '23:59 marker|'],
         todos: [],
-        notes: ['prose'],
+        notes: ['plain'],
       ),
     ];
 
@@ -791,11 +820,15 @@ loose two
       expect(MarkdownParser.eventBlockEnd(lines, 2), 4);
     });
 
-    test('BUG: it stops at the empty line of a paragraph', () {
-      // The parser keeps `para one` as the whole description, so writer and
-      // reader agree today. Any change that lets a block span an empty line
-      // has to change this too, or a new event lands inside the paragraph.
+    test('BASELINE: it spans the empty lines of a multi-paragraph block', () {
+      // The writer must not land inside a description: what the reader keeps,
+      // the block end has to cover.
       final lines = ['- @10:00 a', '    para one', '', '    para two'];
+      expect(MarkdownParser.eventBlockEnd(lines, 0), 4);
+    });
+
+    test('BASELINE: it stops at the empty line that ends the block', () {
+      final lines = ['- @10:00 a', '    para one', '', '- @11:00 b'];
       expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
     });
 

@@ -296,13 +296,11 @@ class DailyFileProvider extends ChangeNotifier {
   /// indented description lines.
   String _addEventsToDailyContent(String content, List<CalendarEvent> events) {
     final eventLines = events.map((e) {
-      final desc = e.description
-          .split('\n')
-          .where((l) => l.trim().isNotEmpty)
-          .map((l) => '  $l')
-          .join('\n');
       final headerLine = '- @${e.formattedTime} ${e.title}';
-      return desc.isEmpty ? headerLine : '$headerLine\n$desc';
+      final desc = DailyContentHelper.eventDescriptionLines(e.description);
+      return desc.isEmpty //
+          ? headerLine
+          : '$headerLine\n${desc.join('\n')}';
     }).toList();
 
     return DailyContentHelper.insertEventsChronologically(

@@ -348,6 +348,28 @@ note''';
           '# Events\r\n- @08:00 a\r\n', [event(9, 'B', 'x')], eventHeader);
       expect(result.content, '# Events\r\n- @08:00 a\r\n- @09:00 B\r\n  x\r\n');
     });
+
+    test('writes paragraphs a day apart in the description keeps them', () {
+      // An ICS description of two paragraphs: the empty line goes in as an
+      // empty line, and the reader finds both paragraphs again.
+      const description = 'para one\n\npara two';
+      final result = DailyContentHelper.insertEvents(
+          '# Events\n', [event(9, 'Long', description)], eventHeader);
+
+      expect(
+          result.content, '# Events\n- @09:00 Long\n  para one\n\n  para two\n');
+      final written =
+          MarkdownParser.parseEvents('20261011', result.content).single;
+      expect(written.description, description);
+    });
+
+    test('does not pad a description with empty lines around it', () {
+      // The reader trims a description, so writing the empty lines it dropped
+      // would grow the file on every import.
+      final result = DailyContentHelper.insertEvents(
+          '# Events\n', [event(9, 'A', '\n\nonly\n\n')], eventHeader);
+      expect(result.content, '# Events\n- @09:00 A\n  only\n');
+    });
   });
 
   // --- Characterisation groups -------------------------------------------
@@ -427,6 +449,63 @@ note''';
       ]);
       expect(_notesOf(_importEvent(blockWithBullet)),
           ['deep bullet ends it', 'deep prose follows']);
+    });
+
+    test('BASELINE: an empty line of a description is inside the block', () {
+      // The reader keeps both paragraphs of the 10:00 event, so the writer has
+      // to step over the empty line too: landing on it would put the new
+      // event between the two paragraphs.
+      const paragraphs = '''
+# 📅 Events
+- @10:00 outer
+    para one
+
+    para two
+''';
+      expect(_eventsOf(paragraphs), ['10:00 outer|para one⏎⏎para two']);
+      expect(
+        _addEvent(paragraphs),
+        '''
+# 📅 Events
+- @10:00 outer
+    para one
+
+    para two
+- @12:00 new
+''',
+      );
+      expect(
+        _importEvent(paragraphs),
+        '''
+# 📅 Events
+- @10:00 outer
+    para one
+
+    para two
+- @14:00 imported
+''',
+      );
+    });
+
+    test('BASELINE: an empty line that ends the block is not inside it', () {
+      // Nothing indented follows, so the description is over: the new event
+      // goes above the empty line, where it keeps the chapters apart.
+      const trailing = '''
+# 📅 Events
+- @10:00 outer
+    only para
+
+''';
+      expect(
+        _addEvent(trailing),
+        '''
+# 📅 Events
+- @10:00 outer
+    only para
+- @12:00 new
+
+''',
+      );
     });
 
     test('QUIRK: the flat event list keeps file order, not time order', () {
