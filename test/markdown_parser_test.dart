@@ -298,11 +298,10 @@ idea: plain text
       expect(_notesOf(content), ['l4', 'l5']);
     });
 
-    test('BUG: indented lines spend the same budget as unindented ones', () {
-      // The 4-line budget of _maxLooseDescriptionLines is a single counter
-      // that the unlimited "deeper" branch increments as well. Four indented
-      // lines therefore leave no room at all for unindented prose, even
-      // though the deeper branch never tests the limit itself.
+    test('BASELINE: only unindented lines spend the budget', () {
+      // The 4-line budget is for the lazy lines of the loose rule; a line that
+      // reaches deeper than the event is its description however many there
+      // have been, so it leaves that budget untouched.
       const content = '''
 - @10:00 a
     d0
@@ -311,8 +310,22 @@ idea: plain text
 loose0
 loose1
 ''';
-      expect(_eventsOf(content), ['10:00 a|d0⏎d1⏎d2⏎loose0']);
-      expect(_notesOf(content), ['loose1']);
+      expect(_eventsOf(content), ['10:00 a|d0⏎d1⏎d2⏎loose0⏎loose1']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: four unindented lines are the whole budget', () {
+      const content = '''
+- @10:00 a
+    d0
+loose0
+loose1
+loose2
+loose3
+loose4
+''';
+      expect(_eventsOf(content), ['10:00 a|d0⏎loose0⏎loose1⏎loose2⏎loose3']);
+      expect(_notesOf(content), ['loose4']);
     });
 
     test('BASELINE: the budget restarts at every event line', () {
@@ -350,13 +363,32 @@ prose
     });
   });
 
-  group('a block is a list of lines, not a tree', () {
-    test('BUG: an indented event ends the outer description and stands alone',
-        () {
-      // The example from the design discussion. The indented run reads as one
-      // note about the 10:00 event; the parser scatters it over three
-      // sections: one line stays with 10:00, 11:00 becomes a sibling event,
-      // the checkbox becomes a task and the last line becomes a note.
+  group('a block holds whatever is indented under its event', () {
+    test('BASELINE: the outer event takes the whole block, the nested one its '
+        'own lines', () {
+      // The shape a user writes: one long note about the 10:00 event that
+      // happens to mention 11:00 as a sub-item. Both are events of the day,
+      // and each holds what is written under it — 10:00 everything, 11:00 the
+      // line indented deeper than itself.
+      const content = '''
+- @10:00 text
+    paragraph
+    - @11:00 the end
+       maybe grab some food
+    end text
+''';
+      expect(_eventsOf(content), [
+        '10:00 text|paragraph⏎- @11:00 the end⏎maybe grab some food⏎end text',
+        '11:00 the end|maybe grab some food',
+      ]);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: an indented event is its parent text and an event', () {
+      // The example from the design discussion: the indented run is one note
+      // about the 10:00 event, so every line of it stays with 10:00 — the
+      // `@11:00` line as text — while the day still lists 11:00 as an event
+      // and the checkbox as a task of its own.
       const content = '''
 - @10:00 lots of stuff
     Additional text
@@ -365,17 +397,20 @@ prose
     Additional text 2
 ''';
       expect(_eventsOf(content), [
-        '10:00 lots of stuff|Additional text',
+        '10:00 lots of stuff|Additional text'
+            '⏎- @11:00 this could be the end'
+            "⏎- [ ] this is what I'll need to do"
+            '⏎Additional text 2',
         '11:00 this could be the end|',
       ]);
       expect(_todosOf(content), ["3:this is what I'll need to do"]);
-      expect(_notesOf(content), ['Additional text 2']);
+      expect(_notesOf(content), isEmpty);
     });
 
-    test('BUG: a nested event steals the rest of its parent block', () {
-      // `outer tail` is at the indent of the nested event, so it is a loose
-      // description line for 11:00 and not for 10:00. The outer event ends up
-      // with an empty description.
+    test('BASELINE: a nested event holds the lines deeper than it', () {
+      // The block of the event that opened it keeps everything, so the two
+      // descriptions overlap: `nested desc` is both events' text, and
+      // `outer tail`, no deeper than the nested event, is only the outer one's.
       const content = '''
 - @10:00 outer
     - @11:00 nested
@@ -383,22 +418,83 @@ prose
     outer tail
 ''';
       expect(_eventsOf(content), [
-        '10:00 outer|',
-        '11:00 nested|nested desc⏎outer tail',
+        '10:00 outer|- @11:00 nested⏎nested desc⏎outer tail',
+        '11:00 nested|nested desc',
       ]);
       expect(_notesOf(content), isEmpty);
     });
 
-    test('BUG: a nested todo splits one block three ways', () {
+    test('BASELINE: a nested event holds its paragraphs, empty line and all',
+        () {
+      const content = '''
+- @10:00 a
+    - @11:00 b
+        one
+
+        two
+    outer tail
+''';
+      expect(_eventsOf(content), [
+        '10:00 a|- @11:00 b⏎one⏎⏎two⏎outer tail',
+        '11:00 b|one⏎⏎two',
+      ]);
+    });
+
+    test('BASELINE: prose that stops at the nested event is the outer one\'s',
+        () {
+      // The forgiving rule for unindented prose belongs to the day's own
+      // items: a line that does not reach into a nested event is text of the
+      // block around it, not of the nested one.
+      const content = '''
+- @10:00 a
+    - @11:00 b
+    loose prose
+''';
+      expect(_eventsOf(content), [
+        '10:00 a|- @11:00 b⏎loose prose',
+        '11:00 b|',
+      ]);
+    });
+
+    test('BASELINE: three levels, each holding what is written under it', () {
+      const content = '''
+- @10:00 a
+        both
+    - @11:00 b
+            mid
+        - @12:00 c
+            deep
+''';
+      expect(_eventsOf(content), [
+        '10:00 a|both⏎- @11:00 b⏎mid⏎- @12:00 c⏎deep',
+        '11:00 b|mid⏎- @12:00 c⏎deep',
+        '12:00 c|deep',
+      ]);
+    });
+
+    test('BASELINE: a header ends a nested block as it ends any other', () {
+      const content = '''
+- @10:00 a
+    - @11:00 b
+        mine
+# ✅ Tasks
+- [ ] t
+''';
+      expect(_eventsOf(content), ['10:00 a|- @11:00 b⏎mine', '11:00 b|mine']);
+      expect(_todosOf(content), ['4:t']);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('BASELINE: a nested todo leaves the block in one piece', () {
       const content = '''
 - @10:00 a
     keep
     - [ ] deep todo
     after todo
 ''';
-      expect(_eventsOf(content), ['10:00 a|keep']);
+      expect(_eventsOf(content), ['10:00 a|keep⏎- [ ] deep todo⏎after todo']);
       expect(_todosOf(content), ['2:deep todo']);
-      expect(_notesOf(content), ['after todo']);
+      expect(_notesOf(content), isEmpty);
     });
 
     test('QUIRK: a deeper bullet joins the description, marker included', () {
@@ -495,14 +591,18 @@ prose
       expect(_notesOf(content), isEmpty);
     });
 
-    test('BASELINE: nothing resumes a block but text', () {
-      // A header, a todo or an event below an empty line starts its own thing,
-      // however deep it is indented; the block above ends at the empty line.
+    test('BASELINE: only a header or a dedent ends a bridged paragraph', () {
+      // A task or another event found under an empty line is deeper than the
+      // block's event, so it is the block's own text — and a task or an event
+      // of the day besides. A header is a chapter boundary and ends it.
       expect(_eventsOf('- @10:00 a\n\n    - @11:00 b'), [
-        '10:00 a|',
+        '10:00 a|- @11:00 b',
         '11:00 b|',
       ]);
       expect(_eventsOf('- @10:00 a\n\n    # header'), ['10:00 a|']);
+      expect(_eventsOf('  - @10:00 a\n      desc\n\n  level again'), [
+        '10:00 a|desc',
+      ]);
       expect(_todosOf('- @10:00 a\n\n    - [ ] task'), ['2:task']);
     });
 
@@ -707,9 +807,9 @@ loose two
         notes: [],
       ),
       (
-        name: 'a todo indented: still a task, not a description',
+        name: 'BASELINE: a todo indented: a task of the day and block text',
         inner: '    - [ ] task',
-        events: ['10:00 a|', '23:59 marker|'],
+        events: ['10:00 a|- [ ] task', '23:59 marker|'],
         todos: ['1:task'],
         notes: [],
       ),
@@ -728,9 +828,9 @@ loose two
         notes: [],
       ),
       (
-        name: 'an event indented: a second event, indentation forgotten',
+        name: 'BASELINE: an event indented: a second event and block text',
         inner: '    - @11:00 inner',
-        events: ['10:00 a|', '11:00 inner|', '23:59 marker|'],
+        events: ['10:00 a|- @11:00 inner', '11:00 inner|', '23:59 marker|'],
         todos: [],
         notes: [],
       ),

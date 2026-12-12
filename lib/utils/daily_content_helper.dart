@@ -296,7 +296,8 @@ class DailyContentHelper {
   /// line of the event before it. Events are stepped over whole with
   /// [MarkdownParser.eventBlockEnd] and everything that is not an event line
   /// is passed by, so the block never lands between an event and a line the
-  /// reader gives to it.
+  /// reader gives to it. An event indented deeper than the block is no place
+  /// to insert either: it would become the block's own description.
   static void _insertEventBlock(
       List<String> lines, int header, int minutes, List<String> block) {
     var insertAt = -1;
@@ -313,6 +314,16 @@ class DailyContentHelper {
         break;
       }
       i = MarkdownParser.eventBlockEnd(lines, i);
+    }
+    if (insertAt >= 0 &&
+        MarkdownParser.indentOf(lines[insertAt]) >
+            MarkdownParser.indentOf(block.first)) {
+      // The event to land above is indented deeper than the block, so the
+      // reader would take it — and everything that reaches into it — as the
+      // description of the event being added. Any later line of the section
+      // would do the same or break the time order, so the block goes to the
+      // end of the section, where nothing follows it.
+      insertAt = -1;
     }
     if (insertAt < 0) {
       // End of the section, above the empty lines that separate it from the

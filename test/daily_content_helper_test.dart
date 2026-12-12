@@ -398,11 +398,10 @@ note''';
 
     test('a quick-added event goes below the block it follows', () {
       // The writer used to stop at the first line that was not an event line,
-      // so the new event landed in the middle of the block and its two deeper
-      // lines, notes until then, became its description. It now goes at the
-      // end of the section, and the day reads as it did before.
-      expect(_notesOf(blockWithBullet),
-          ['deep bullet ends it', 'deep prose follows']);
+      // so the new event landed in the middle of the block. It goes at the end
+      // of the section, and the whole block stays the 10:00 event's: the
+      // nested event is one of its lines and an event of the day besides.
+      expect(_notesOf(blockWithBullet), isEmpty);
       expect(
         _addEvent(blockWithBullet),
         '''
@@ -416,12 +415,13 @@ note''';
 ''',
       );
       expect(_eventsOf(_addEvent(blockWithBullet)), [
-        '10:00 outer|Additional text',
+        '10:00 outer|Additional text'
+            '⏎- @11:00 nested event⏎- deep bullet ends it'
+            '⏎deep prose follows',
         '11:00 nested event|',
         '12:00 new|',
       ]);
-      expect(_notesOf(_addEvent(blockWithBullet)),
-          ['deep bullet ends it', 'deep prose follows']);
+      expect(_notesOf(_addEvent(blockWithBullet)), isEmpty);
     });
 
     test('an import goes below the block rather than above its description',
@@ -443,12 +443,49 @@ note''';
 ''',
       );
       expect(_eventsOf(_importEvent(blockWithBullet)), [
-        '10:00 outer|Additional text',
+        '10:00 outer|Additional text'
+            '⏎- @11:00 nested event⏎- deep bullet ends it'
+            '⏎deep prose follows',
         '11:00 nested event|',
         '14:00 imported|',
       ]);
-      expect(_notesOf(_importEvent(blockWithBullet)),
-          ['deep bullet ends it', 'deep prose follows']);
+      expect(_notesOf(_importEvent(blockWithBullet)), isEmpty);
+    });
+
+    test('a nested event with a description of its own keeps the block whole',
+        () {
+      // `- @11:00` is a line of the 10:00 event's description and an event
+      // with a description of its own at the same time. Neither of the two
+      // blocks is a place to insert, so the new event goes below both.
+      const nestedBlock = '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested
+        nested description
+    outer tail
+''';
+      const written = '''
+# 📅 Events
+- @10:00 outer
+    Additional text
+    - @11:00 nested
+        nested description
+    outer tail
+- @12:00 new
+''';
+      expect(_addEvent(nestedBlock), written);
+      expect(_eventsOf(_addEvent(nestedBlock)), [
+        '10:00 outer|Additional text⏎- @11:00 nested⏎nested description'
+            '⏎outer tail',
+        '11:00 nested|nested description',
+        '12:00 new|',
+      ]);
+      expect(
+        _importEvent(nestedBlock),
+        written.replaceAll('- @12:00 new', '- @14:00 imported'),
+      );
+      expect(_notesOf(_importEvent(nestedBlock)), isEmpty);
     });
 
     test('BASELINE: an empty line of a description is inside the block', () {
@@ -530,10 +567,10 @@ note''';
       );
     });
 
-    test('QUIRK: a block that ends on prose is skipped as a whole', () {
-      // Same shape, but the line under the nested event is absorbed as its
-      // description, so the walk finds the end of the block and inserts after
-      // it: the position of a new event depends on the shape of the text.
+    test('BASELINE: a block holding a nested event is skipped as a whole', () {
+      // The line under the nested event belongs to the outer block, so the
+      // walk finds the end of that block and inserts after it: the new event
+      // never lands between two lines the reader reads as one description.
       const blockWithProse = '''
 # 📅 Events
 - @10:00 outer
@@ -553,8 +590,9 @@ note''';
 ''',
       );
       expect(_eventsOf(_addEvent(blockWithProse)), [
-        '10:00 outer|Additional text',
-        '11:00 nested event|deep prose after nested',
+        '10:00 outer|Additional text⏎- @11:00 nested event'
+            '⏎deep prose after nested',
+        '11:00 nested event|',
         '12:00 new|',
       ]);
     });
