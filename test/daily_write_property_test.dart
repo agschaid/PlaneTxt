@@ -104,11 +104,8 @@ void main() {
       }
     });
 
-    // Not 'share calendar events': it re-orders the chapter it writes into,
-    // see "BUG: an import of nothing still rewrites the day" in
-    // daily_write_property_bad_cases_test.dart.
     test('the lines that were there keep their order', () {
-      for (final o in _outcomes.where(_notShared)) {
+      for (final o in _outcomes) {
         expect(o.orderKept, isTrue, reason: o.report);
       }
     });
@@ -121,14 +118,8 @@ void main() {
   });
 
   group('a write changes nothing but the item it wrote', () {
-    // Not the two writes that put their line where an event's description
-    // already is: see "BUG: an import lands between an event and its
-    // description" and "BUG: a quick-added log cuts an event off from its
-    // description" in
-    // daily_write_property_bad_cases_test.dart.
     test('every event of the day is still there, same description', () {
-      for (final o in _outcomes
-          .where((o) => !_besideDescription.contains(o.writeName))) {
+      for (final o in _outcomes) {
         expect(o.eventsKept, isTrue, reason: o.report);
       }
     });
@@ -139,21 +130,25 @@ void main() {
       }
     });
 
-    // Only the two writes that append a line of their own chapter and never
-    // put it under someone else's item. An event write does, which is what
-    // the description rules decide: see "BUG: a quick-added event steals the
-    // note under an indented event" and "BUG: an ics import steals the line
-    // under an indented event" in daily_write_property_bad_cases_test.dart.
     test('every log and note of the day is still there', () {
-      for (final o in _outcomes.where((o) =>
-          o.writeName == 'quick-add a todo' ||
-          o.writeName == 'quick-add a log')) {
+      for (final o in _outcomes) {
         expect(o.freeTextKept, isTrue, reason: o.report);
       }
     });
   });
 
   group('writing nothing writes nothing', () {
+    test('sharing no calendar events leaves the day alone', () {
+      for (final day in _corpus) {
+        expect(
+          DailyContentHelper.insertEventsChronologically(
+              day.content, [], _eventsChapter),
+          day.content,
+          reason: '$day',
+        );
+      }
+    });
+
     test('an ics import with no event leaves the day alone', () {
       for (final day in _corpus) {
         expect(
@@ -176,9 +171,7 @@ void main() {
     });
 
     // The three quick-adds are not in this group: they have no empty call, an
-    // item is always what they were asked for. insertEventsChronologically is
-    // not either, and for a worse reason: see "BUG: an import of nothing
-    // still rewrites the day" in daily_write_property_bad_cases_test.dart.
+    // item is always what they were asked for.
   });
 
   group('a write the app can undo restores the day', () {
@@ -332,13 +325,7 @@ final _outcomes = [
     for (final name in _writes.keys) _Outcome(day, name),
 ];
 
-bool _notShared(_Outcome o) => o.writeName != 'share calendar events';
 bool _isImport(_Outcome o) => o.writeName == 'import an ics file';
-
-/// The writes that put their line where an event description may already be,
-/// because a chapter boundary is not where the reader thinks it is. Each one
-/// is pinned in daily_write_property_bad_cases_test.dart.
-const _besideDescription = {'share calendar events', 'quick-add a log'};
 
 /// A day's worth of lines, in the two shapes every write has to cope with.
 class _Days {

@@ -4,6 +4,7 @@
 
 ### Fixed
 - The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches
+- Sharing, importing or quick-adding an item lands at the end of its chapter, no longer between an item and the lines written under it, and sharing nothing leaves the file as it was
 
 ## [2.4.0] - 2026-12-08
 

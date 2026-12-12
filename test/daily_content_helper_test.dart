@@ -353,12 +353,14 @@ note''';
   // --- Characterisation groups -------------------------------------------
   //
   // Where an insertion lands once a daily file holds indented multi-line
-  // blocks. Expectations describe today's behaviour, not the intended one,
-  // and the name carries the verdict: BUG (the file is silently rewritten to
-  // the user's disadvantage), QUIRK (surprising but defensible), BASELINE
-  // (intended, pinned to protect a refactor). Together with the
-  // characterisation groups of markdown_parser_test.dart these are the
-  // specification for making description blocks survive a read/write cycle.
+  // blocks, and what the reader makes of the result. That a write takes
+  // nothing away is the business of daily_write_property_test.dart, which says
+  // it for every day a generator can produce; what is pinned here is the shape
+  // of the result line by line. The name carries the verdict: BUG (the file is
+  // silently rewritten to the user's disadvantage), QUIRK (surprising but
+  // defensible), BASELINE (intended, pinned to protect a refactor). Together
+  // with the characterisation groups of markdown_parser_test.dart these are
+  // the specification for making description blocks survive a read/write cycle.
 
   group('inserting into an events section that holds an indented block', () {
     // One human-readable note about the 10:00 event, whose third line happens
@@ -372,10 +374,11 @@ note''';
     deep prose follows
 ''';
 
-    test('BUG: quick-add lands inside the block and adopts its tail', () {
-      // The writer stops at the first line that is not an event line, so the
-      // new event is written in the middle of the block. Its two deeper
-      // lines, which were notes before, become its description.
+    test('a quick-added event goes below the block it follows', () {
+      // The writer used to stop at the first line that was not an event line,
+      // so the new event landed in the middle of the block and its two deeper
+      // lines, notes until then, became its description. It now goes at the
+      // end of the section, and the day reads as it did before.
       expect(_notesOf(blockWithBullet),
           ['deep bullet ends it', 'deep prose follows']);
       expect(
@@ -385,52 +388,66 @@ note''';
 - @10:00 outer
     Additional text
     - @11:00 nested event
-- @12:00 new
     - deep bullet ends it
     deep prose follows
+- @12:00 new
 ''',
       );
       expect(_eventsOf(_addEvent(blockWithBullet)), [
         '10:00 outer|Additional text',
         '11:00 nested event|',
-        '12:00 new|- deep bullet ends it⏎deep prose follows',
+        '12:00 new|',
       ]);
-      expect(_notesOf(_addEvent(blockWithBullet)), isEmpty);
+      expect(_notesOf(_addEvent(blockWithBullet)),
+          ['deep bullet ends it', 'deep prose follows']);
     });
 
-    test('BUG: an import is written above the block and steals its description',
+    test('an import goes below the block rather than above its description',
         () {
-      // The path the ICS import uses. The section is bounded by the first non
-      // event line, so the imported event is placed right after `- @10:00`
-      // and the description below it belongs to the import afterwards: the
-      // outer event silently loses it.
+      // The path the ICS import and the share intent both use. It used to stop
+      // at the first non event line, so the imported event was placed right
+      // after `- @10:00` and the description below it belonged to the import
+      // afterwards: the outer event silently lost it.
       expect(
         _importEvent(blockWithBullet),
         '''
 # 📅 Events
 - @10:00 outer
-- @14:00 imported
     Additional text
     - @11:00 nested event
     - deep bullet ends it
     deep prose follows
+- @14:00 imported
 ''',
       );
       expect(_eventsOf(_importEvent(blockWithBullet)), [
-        '10:00 outer|',
-        '14:00 imported|Additional text',
+        '10:00 outer|Additional text',
         '11:00 nested event|',
+        '14:00 imported|',
       ]);
       expect(_notesOf(_importEvent(blockWithBullet)),
           ['deep bullet ends it', 'deep prose follows']);
     });
 
     test('QUIRK: the flat event list keeps file order, not time order', () {
-      // Nothing sorts the parsed events, so a view that relies on the parser
-      // shows 14:00 before 11:00.
+      // Nothing sorts what the parser reads, so a view that relies on it shows
+      // 14:00 before 10:00. A write only lands where its own time puts it
+      // among the events it finds, which in a chapter typed out of order is
+      // not the front of the list.
+      const outOfOrder = '''
+# 📅 Events
+- @14:00 late
+- @10:00 early
+''';
       expect(
-        _eventsOf(_importEvent(blockWithBullet)).map((e) => e.split(' ')[0]),
-        ['10:00', '14:00', '11:00'],
+        _eventsOf(outOfOrder).map((e) => e.split(' ')[0]),
+        ['14:00', '10:00'],
+      );
+      expect(
+        _eventsOf(DailyContentHelper.insertEventsChronologically(
+                outOfOrder, ['- @12:00 middle'], eventHeader))
+            .map((e) => e.split(' ')[0]),
+        ['12:00', '14:00', '10:00'],
       );
     });
 

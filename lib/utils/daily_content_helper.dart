@@ -25,6 +25,10 @@ class DailyContentHelper {
 
   /// Find the section identified by the first line matching [headerRegex].
   ///
+  /// The section ends where the reader stops seeing it, at the next line
+  /// [MarkdownParser.headerLine] matches. `#nospace` and seven hashes are text
+  /// to the parser, so they are text here too and stay inside the section.
+  ///
   /// If [strictItemPredicate] is provided, the section ends at the first
   /// non-empty, non-header line that does not match the predicate (this is
   /// how task/event sections are bounded — a stray note ends the section).
@@ -50,11 +54,24 @@ class DailyContentHelper {
         end++;
         continue;
       }
-      if (t.startsWith('#')) break;
+      if (MarkdownParser.headerLine.hasMatch(t)) break;
       if (strictItemPredicate != null && !strictItemPredicate(t)) break;
       end++;
     }
     return _SectionRange(headerIndex, end);
+  }
+
+  /// Index just past the section that starts at [headerIndex], wherever its
+  /// lines end for the reader: the next line [MarkdownParser.headerLine]
+  /// matches, or the end of the file. A description, a note or a nested item
+  /// is inside the section, whatever its shape, so it never ends it.
+  static int _sectionEnd(List<String> lines, int headerIndex) {
+    var end = headerIndex + 1;
+    while (end < lines.length &&
+        !MarkdownParser.headerLine.hasMatch(lines[end])) {
+      end++;
+    }
+    return end;
   }
 
   /// Run [edit] on [content] with LF line endings, then restore CRLF if the
@@ -125,9 +142,12 @@ class DailyContentHelper {
     }
   }
 
-  /// Inserts events into the events section in chronological order, creating
-  /// the section at the end of the file if needed. Existing duplicate events
-  /// (same time + title) are preserved; new ones are merged in.
+  /// Inserts events shared from a calendar app into the events section in
+  /// chronological order, creating the section at the end of the file if
+  /// needed. Existing duplicate events (same time + title) are preserved; new
+  /// ones are merged in. An event that is already in the day is skipped and
+  /// the events of the day are left where they are, so a share only ever adds
+  /// lines — and sharing nothing leaves the file as it was.
   static String insertEventsChronologically(
     String content,
     List<String> eventLines,
@@ -141,42 +161,35 @@ class DailyContentHelper {
     List<String> eventLines,
     String eventHeaderRegex,
   ) {
-    try {
-      final regex = RegExp(eventHeaderRegex, multiLine: true);
-      final lines = content.split('\n');
-      final range =
-          _findSection(lines, regex, strictItemPredicate: _isEventLine);
-      final sortedNew = _sortEventLinesChronologically(eventLines);
-
-      if (range.found) {
-        final beforeEvents = lines.sublist(0, range.headerIndex + 1);
-        final eventsBlock =
-            lines.sublist(range.headerIndex + 1, range.endExclusive);
-        final afterEventsSection = lines.sublist(range.endExclusive);
-
-        final existingEvents =
-            eventsBlock.where((l) => _isEventLine(l.trim())).toList();
-        final newOnly = sortedNew.where((newE) => !existingEvents.any((e) =>
-            _eventsAreSame(e.trim(), newE)));
-        // Existing events must be re-inserted alongside the new ones —
-        // they were stripped from eventsBlock above.
-        final merged = _sortEventLinesChronologically(
-            [...existingEvents, ...newOnly]);
-
-        return [
-          ...beforeEvents,
-          ...eventsBlock.where((l) => !_isEventLine(l.trim())),
-          ...merged,
-          if (afterEventsSection.isNotEmpty) ...afterEventsSection,
-        ].join('\n');
+    final lines = content.split('\n');
+    final header = _firstMatchingLine(lines, eventHeaderRegex);
+    // Duplicates are compared with the events of the section, as they always
+    // were; each new event is then inserted on its own, with the same rules
+    // the ICS import uses.
+    final existing = header < 0
+        ? const <String>[]
+        : lines
+            .sublist(header + 1, _sectionEnd(lines, header))
+            .where(_isEventLine)
+            .toList();
+    final appended = <String>[];
+    for (final entry in _sortEventLinesChronologically(eventLines)) {
+      final block = entry.split('\n');
+      if (existing.any((e) => _eventsAreSame(e.trim(), block.first.trim()))) {
+        continue;
       }
-      // No section header found — append a fresh block at the end.
-      return _appendAtEnd(content, sortedNew.join('\n'));
-    } catch (e) {
-      Log.e('DailyContentHelper: error inserting events chronologically',
-          error: e);
-      return _appendAtEnd(content, eventLines.join('\n'));
+      final m = MarkdownParser.eventLine.firstMatch(block.first.trim());
+      final minutes = m == null ? 0 : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+      if (header < 0) {
+        appended.addAll(block);
+      } else {
+        _insertEventBlock(lines, header, minutes, block);
+      }
     }
+    final result = lines.join('\n');
+    return appended.isEmpty //
+        ? result
+        : _appendAtEnd(result, appended.join('\n'));
   }
 
   /// Sort event lines chronologically by their `@HH:MM` time.
@@ -260,36 +273,44 @@ class DailyContentHelper {
     }
   }
 
-  /// Put [block] in the events section under [header]: before the first
-  /// event starting after [minutes], else after the last event and its
-  /// description, else right below the header.
+  /// Put [block] in the events section under [header]: before the first event
+  /// starting after [minutes], else at the end of the section, below the last
+  /// line of the event before it. Events are stepped over whole with
+  /// [MarkdownParser.eventBlockEnd] and everything that is not an event line
+  /// is passed by, so the block never lands between an event and a line the
+  /// reader gives to it.
   static void _insertEventBlock(
       List<String> lines, int header, int minutes, List<String> block) {
     var insertAt = -1;
-    var afterLast = -1;
     var i = header + 1;
-    while (i < lines.length) {
-      final trimmed = lines[i].trim();
-      if (trimmed.isEmpty) {
-        i++;
+    final end = _sectionEnd(lines, header);
+    while (i < end) {
+      final m = MarkdownParser.eventLine.firstMatch(lines[i].trim());
+      if (m == null) {
+        i++; // a note, or a line some other event has: not a boundary
         continue;
       }
-      final m = MarkdownParser.eventLine.firstMatch(trimmed);
-      if (m == null) break; // end of the section
-      if (insertAt < 0 && int.parse(m[1]!) * 60 + int.parse(m[2]!) > minutes) {
+      if (int.parse(m[1]!) * 60 + int.parse(m[2]!) > minutes) {
         insertAt = i;
+        break;
       }
       i = MarkdownParser.eventBlockEnd(lines, i);
-      afterLast = i;
     }
-    if (insertAt < 0 && afterLast < 0) {
-      // First event: keep a blank line before whatever follows.
-      insertAt = header + 1;
-      if (insertAt < lines.length && lines[insertAt].trim().isNotEmpty) {
+    if (insertAt < 0) {
+      // End of the section, above the empty lines that separate it from the
+      // next one.
+      insertAt = end;
+      while (insertAt > header + 1 && lines[insertAt - 1].trim().isEmpty) {
+        insertAt--;
+      }
+      if (insertAt == header + 1 &&
+          insertAt < lines.length &&
+          lines[insertAt].trim().isNotEmpty) {
+        // The section's first event: keep it off whatever follows.
         block = [...block, ''];
       }
     }
-    lines.insertAll(insertAt >= 0 ? insertAt : afterLast, block);
+    lines.insertAll(insertAt, block);
   }
 
   /// Inserts an event after the last existing event in the events section.
