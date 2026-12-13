@@ -54,6 +54,25 @@ void main() {
     expect(scheduler.pending, isEmpty);
   });
 
+  test('a reminder for a whole day fires whenever it comes due', () {
+    // An event that runs the whole day has no moment to be late for, so
+    // sleeping past its hour is no reason to stay quiet.
+    scheduler.schedule(InAppReminder(
+      id: 1,
+      fireAt: DateTime(2026, 10, 11, 9),
+      eventTime: null,
+      title: 'Birthday',
+      body: '',
+      payload: 'event_20261011_1',
+    ));
+
+    now = DateTime(2026, 10, 11, 16, 0);
+    scheduler.check();
+
+    expect(fired, [1]);
+    expect(scheduler.pending, isEmpty);
+  });
+
   test('a replaced reminder fires once, a cancelled one never', () {
     scheduler
       ..schedule(reminder(1))

@@ -68,6 +68,10 @@ class AppConstants {
   static const String storageChoiceOfferedKey = 'storage_choice_offered';
   // Minutes before an event its reminder fires; negative: no reminders.
   static const String reminderMinutesKey = 'reminder_minutes_before';
+
+  /// Minutes since midnight: when the events that run the whole day are
+  /// reminded at. Negative: no reminder of them at all.
+  static const String allDayReminderMinutesKey = 'all_day_reminder_minutes';
   // Day (yyyyMMdd) the "carry over yesterday's todos" prompt was answered.
   static const String carryOverPromptDateKey = 'carry_over_prompt_date';
   // Set once the notification permission was requested (first launch).

@@ -348,6 +348,24 @@
       }
     }
   },
+  "allDayRemindersTitle": "All day events",
+  "@allDayRemindersTitle": {
+    "description": "Settings tile: reminding of the events of a whole day"
+  },
+  "allDayRemindersNone": "None",
+  "@allDayRemindersNone": {
+    "description": "Reminder choice: leave the events of a whole day unreminded"
+  },
+  "allDayRemindersEveryDay": "Every day at {time}",
+  "@allDayRemindersEveryDay": {
+    "description": "Subtitle of the all day reminder tile when an hour was chosen",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "09:00"
+      }
+    }
+  },
   "storageLocationTitle": "Storage Location",
   "@storageLocationTitle": {
     "description": "Settings tile title: the folder holding the files"

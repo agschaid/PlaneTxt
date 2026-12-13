@@ -275,6 +275,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get allDayRemindersTitle => 'All day events';
+
+  @override
+  String get allDayRemindersNone => 'None';
+
+  @override
+  String allDayRemindersEveryDay(String time) {
+    return 'Every day at $time';
+  }
+
+  @override
   String get storageLocationTitle => 'Storage Location';
 
   @override

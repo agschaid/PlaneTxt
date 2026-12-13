@@ -459,19 +459,7 @@ class DailyFileProvider extends ChangeNotifier {
 
       var scheduled = 0;
       for (final event in events) {
-        // An event with no time has no moment to remind at.
-        if (event.isAllDay) continue;
-        final time = event.time!;
-        final eventId =
-            NotificationService.generateEventId(event.displayTitle, time);
-        await notificationService.scheduleEventNotification(
-          id: eventId,
-          title: event.displayTitle,
-          description: event.description,
-          eventDateTime: time,
-          date: date,
-        );
-        scheduled++;
+        if (await notificationService.scheduleReminder(event)) scheduled++;
       }
 
       Log.i(

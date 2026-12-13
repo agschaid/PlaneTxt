@@ -120,6 +120,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
 
           _buildSection(context, title: l10n.prefsSectionReminders, children: [
             const RemindersTile(),
+            const AllDayRemindersTile(),
           ]),
 
           const Divider(),

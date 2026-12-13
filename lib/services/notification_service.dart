@@ -8,6 +8,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/services/in_app_reminder_scheduler.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
@@ -28,6 +29,10 @@ class NotificationService {
 
   static const int defaultReminderMinutes = 60;
 
+  /// The hour of the day events that run the whole day are reminded at when
+  /// nothing was chosen: morning, when the day has begun but has not run on.
+  static const int defaultAllDayReminderMinutes = 9 * 60;
+
   /// The day of the reminder the user tapped (`yyyyMMdd`): the app shows
   /// it. Reset to null once handled.
   final ValueNotifier<String?> openDayRequest = ValueNotifier(null);
@@ -42,6 +47,27 @@ class NotificationService {
     } on StateError {
       return defaultReminderMinutes; // preferences not loaded (tests)
     }
+  }
+
+  /// The hour of the day an event that runs the whole day is reminded at, in
+  /// minutes since midnight; null for no reminder of them at all. Such events
+  /// name no hour, so one hour stands for all of them.
+  int? get allDayReminderMinutes {
+    try {
+      final minutes = SharedPrefsService.instance
+          .getInt(AppConstants.allDayReminderMinutesKey);
+      if (minutes == null) return defaultAllDayReminderMinutes;
+      return minutes < 0 ? null : minutes;
+    } on StateError {
+      return defaultAllDayReminderMinutes; // preferences not loaded (tests)
+    }
+  }
+
+  /// Set [allDayReminderMinutes]; the caller schedules the reminders again,
+  /// which is what drops the ones waiting at the old hour.
+  Future<void> setAllDayReminderMinutes(int? minutes) async {
+    await SharedPrefsService.instance
+        .setInt(AppConstants.allDayReminderMinutesKey, minutes ?? -1);
   }
 
   /// Set [reminderMinutes] and drop the reminders scheduled with the old
@@ -59,6 +85,71 @@ class NotificationService {
     if (minutesBefore == null) return null;
     final fireAt = eventTime.subtract(Duration(minutes: minutesBefore));
     return fireAt.isBefore(now) ? null : fireAt;
+  }
+
+  /// When the reminder of an event with no time on [date] fires: the hour of
+  /// that day the user chose, since the event names none. Null when such
+  /// events are left in peace, or when [date] is no day.
+  ///
+  /// A timed event is known to the alarm system by what it says and the hour
+  /// it stands at; an event with no time has no hour, so this moment stands in
+  /// for it there too. Everyone who sets one of those reminders, or looks for
+  /// one that should still be waiting, asks it here — the day being written,
+  /// the files being watched, and the review that drops stale alarms.
+  DateTime? allDayReminderTime(String date, {DateTime? now}) {
+    final fireAt = _alarmMoment(date);
+    if (fireAt == null) return null;
+    return fireAt.isBefore(now ?? DateTime.now()) ? null : fireAt;
+  }
+
+  /// The moment an event with no time on [date] is known by, past or not: what
+  /// [allDayReminderTime] gives, without the question of whether it has passed,
+  /// which matters when scheduling but not when naming an alarm.
+  DateTime? _alarmMoment(String date) {
+    final minutes = allDayReminderMinutes;
+    if (minutes == null) return null;
+    final day = _dayOf(date);
+    return day?.add(Duration(minutes: minutes));
+  }
+
+  /// The day `yyyyMMdd` begins, or null when [date] is no such thing.
+  static DateTime? _dayOf(String date) {
+    if (date.length != 8) return null;
+    final year = int.tryParse(date.substring(0, 4));
+    final month = int.tryParse(date.substring(4, 6));
+    final day = int.tryParse(date.substring(6, 8));
+    if (year == null || month == null || day == null) return null;
+    return DateTime(year, month, day);
+  }
+
+  /// The id the reminder of [event] goes by, or null when it has none: an
+  /// event at an hour of its own by that hour, an event with no time by the
+  /// hour of its day its reminders ring at.
+  int? reminderIdOf(CalendarEvent event) {
+    final moment = event.time ?? _alarmMoment(event.date);
+    if (moment == null) return null;
+    return generateEventId(event.displayTitle, moment);
+  }
+
+  /// The reminder of [event], timed or not, under the id [reminderIdOf] gives
+  /// it. Whether one was set: nothing waits for an event with no time when
+  /// such reminders are off, nor when the hour of its day has gone by.
+  Future<bool> scheduleReminder(CalendarEvent event) async {
+    final id = reminderIdOf(event);
+    if (id == null) return false; // such reminders are off
+    // An event with no time waits at the chosen hour of its day, which is also
+    // what it is known by: asking [allDayReminderTime] rather than the moment
+    // itself is what drops a reminder whose hour the day has left behind.
+    final moment = event.time ?? allDayReminderTime(event.date);
+    if (moment == null) return false;
+    return scheduleEventNotification(
+      id: id,
+      title: event.displayTitle,
+      description: event.description,
+      eventDateTime: moment,
+      date: event.date,
+      wholeDay: event.isAllDay,
+    );
   }
 
   /// The day a reminder's payload (`event_<yyyyMMdd>_<id>`) points to.
@@ -341,54 +432,64 @@ class NotificationService {
     return AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
-  Future<void> scheduleEventNotification({
+  /// The reminder of an event: [reminderMinutes] before [eventDateTime], which
+  /// leads the notification. A `wholeDay` reminder differs in the waiting: an
+  /// event with no time is reminded at [eventDateTime] itself, and has no hour
+  /// to lead with. Whether an alarm was set: none for a moment already gone by,
+  /// nor for reminders that are off.
+  Future<bool> scheduleEventNotification({
     required int id,
     required String title,
     required String description,
     required DateTime eventDateTime,
     required String date,
+    bool wholeDay = false,
   }) async {
     if (!_initialized) await initialize();
 
-    final notificationTime =
-        reminderTime(eventDateTime, reminderMinutes, DateTime.now());
-    if (notificationTime == null) {
+    final now = DateTime.now();
+    final notificationTime = wholeDay
+        ? eventDateTime
+        : reminderTime(eventDateTime, reminderMinutes, now);
+    if (notificationTime == null || notificationTime.isBefore(now)) {
       Log.d('NotificationService: no reminder for "$title" (off or past)');
-      return;
+      return false;
     }
 
     final eventHour = eventDateTime.hour.toString().padLeft(2, '0');
     final eventMinute = eventDateTime.minute.toString().padLeft(2, '0');
-    final timeStr = '$eventHour:$eventMinute';
+    final heading = wholeDay ? title : '$eventHour:$eventMinute - $title';
 
     final inApp = _inAppReminders;
     if (inApp != null) {
       inApp.schedule(InAppReminder(
         id: id,
         fireAt: notificationTime,
-        eventTime: eventDateTime,
-        title: '$timeStr - $title',
+        eventTime: wholeDay ? null : eventDateTime,
+        title: heading,
         body: description,
         payload: 'event_${date}_$id',
       ));
       Log.i('NotificationService: in-app reminder id=$id at '
           '$notificationTime');
-      return;
+      return true;
     }
 
     final scheduledTZ = tz.TZDateTime.from(notificationTime, tz.local);
     final mode = await _getBestScheduleMode();
+    var scheduled = false;
 
     try {
       await _notifications.zonedSchedule(
         id: id,
-        title: '$timeStr - $title',
+        title: heading,
         body: description,
         scheduledDate: scheduledTZ,
         notificationDetails: _notificationDetails,
         payload: 'event_${date}_$id',
         androidScheduleMode: mode,
       );
+      scheduled = true;
 
       // Verify the notification is actually pending
       final pending = await _pendingRequests();
@@ -403,19 +504,21 @@ class NotificationService {
         try {
           await _notifications.zonedSchedule(
             id: id,
-            title: '$timeStr - $title',
+            title: heading,
             body: description,
             scheduledDate: scheduledTZ,
             notificationDetails: _notificationDetails,
             payload: 'event_${date}_$id',
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           );
+          scheduled = true;
           Log.i('NotificationService: scheduled id=$id with inexact fallback');
         } catch (e2) {
           Log.e('NotificationService: inexact fallback also failed', error: e2);
         }
       }
     }
+    return scheduled;
   }
 
   Future<void> cancelNotification(int id) async {
@@ -498,11 +601,9 @@ class NotificationService {
       void addValidEvents(String date, String content) {
         try {
           final events = MarkdownParser.parseEvents(date, content);
-          // An event with no time is never scheduled, so a pending alarm on
-          // such a line is stale and goes with the rest.
           validEventsByDate[date] = {
-            for (final e in events)
-              if (!e.isAllDay) generateEventId(e.displayTitle, e.time!)
+            for (final event in events)
+              if (reminderIdOf(event) case final id?) id
           };
         } catch (e) {
           Log.e('NotificationService: error parsing daily $date', error: e);

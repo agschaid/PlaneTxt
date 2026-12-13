@@ -277,6 +277,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get allDayRemindersTitle => 'Événements toute la journée';
+
+  @override
+  String get allDayRemindersNone => 'Aucun';
+
+  @override
+  String allDayRemindersEveryDay(String time) {
+    return 'Chaque jour à $time';
+  }
+
+  @override
   String get storageLocationTitle => 'Dossier de stockage';
 
   @override

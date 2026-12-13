@@ -566,6 +566,24 @@ abstract class AppLocalizations {
   /// **'{minutes, plural, =1{1 minute before} other{{minutes} minutes before}}'**
   String remindersMinutesBefore(int minutes);
 
+  /// Settings tile: the reminder of the events that run the whole day
+  ///
+  /// In en, this message translates to:
+  /// **'All day events'**
+  String get allDayRemindersTitle;
+
+  /// Reminder choice: leave the events that run the whole day unreminded
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get allDayRemindersNone;
+
+  /// Subtitle of the all day reminder tile when a hour was chosen
+  ///
+  /// In en, this message translates to:
+  /// **'Every day at {time}'**
+  String allDayRemindersEveryDay(String time);
+
   /// Settings tile title: the folder holding the files
   ///
   /// In en, this message translates to:

@@ -6,7 +6,10 @@ import 'package:flutter/foundation.dart';
 class InAppReminder {
   final int id;
   final DateTime fireAt;
-  final DateTime eventTime;
+
+  /// The moment of the event this reminder waits for, or null for an event
+  /// that runs the whole day: such an event has no moment to be late for.
+  final DateTime? eventTime;
   final String title;
   final String body;
   final String payload;
@@ -57,7 +60,8 @@ class InAppReminderScheduler {
   }
 
   /// Fire the reminders now due. One whose event has already started (the
-  /// computer slept through its time) is dropped instead.
+  /// computer slept through its time) is dropped instead; one waiting for an
+  /// event that runs the whole day has no such moment and always fires.
   @visibleForTesting
   void check() {
     final now = _clock();
@@ -65,7 +69,8 @@ class InAppReminderScheduler {
         _reminders.values.where((r) => !r.fireAt.isAfter(now)).toList();
     for (final reminder in due) {
       _reminders.remove(reminder.id);
-      if (reminder.eventTime.isAfter(now)) onFire(reminder);
+      final eventTime = reminder.eventTime;
+      if (eventTime == null || eventTime.isAfter(now)) onFire(reminder);
     }
     _stopIfIdle();
   }
