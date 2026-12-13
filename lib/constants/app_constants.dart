@@ -1,7 +1,12 @@
+import 'package:flutter/material.dart';
+
 /// Application-wide constants
 class AppConstants {
   // Private constructor to prevent instantiation
   AppConstants._();
+
+  // Marks an event that runs the whole day, where its hour would stand.
+  static const IconData allDayEventMark = Icons.all_inclusive;
 
   // Widget update intervals
   static const Duration widgetUpdateInterval = Duration(minutes: 30);

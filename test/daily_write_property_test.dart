@@ -384,7 +384,11 @@ class _Days {
       for (var i = 0; i < items; i++) {
         switch (chapter) {
           case '# 📅 Events':
-            lines.add('- @${_hour()}:${_minute()} ${_text()}');
+            // Every now and then an event with no time, which the app puts
+            // above the timed ones.
+            lines.add(_random.nextInt(4) == 0
+                ? '- @ ${_text()}'
+                : '- @${_hour()}:${_minute()} ${_text()}');
             for (var d = 0; d < _random.nextInt(3); d++) {
               lines.add('  ${_text()} prose');
             }
@@ -410,7 +414,7 @@ class _Days {
     final lines = <String>[];
     final count = 6 + _random.nextInt(20);
     for (var i = 0; i < count; i++) {
-      final line = switch (_random.nextInt(14)) {
+      final line = switch (_random.nextInt(15)) {
         // chapters that only look like the app's
         0 || 1 => _pick([
             '# 📅 Events',
@@ -436,8 +440,10 @@ class _Days {
         10 => '${_indent()}- ! ${_text()} ${_text()}',
         // an explicit note, and prose a space short of one
         11 => '${_indent()}- ${_pick(['& ', '&'])}${_text()} ${_text()}',
+        // an event with no time, and prose a space short of one
+        12 => '${_indent()}- ${_pick(['@ ', '@'])}${_text()} ${_text()}',
         // a marker with nothing to say
-        12 => '${_indent()}- ${_pick(['!', '&'])}',
+        13 => '${_indent()}- ${_pick(['!', '&', '@'])}',
         _ => '',
       };
       lines.add(line);

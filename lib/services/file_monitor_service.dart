@@ -312,21 +312,26 @@ class FileMonitorService {
       await _notificationService.cancelNotificationsForDate(date);
 
       // Schedule new notifications
+      var scheduled = 0;
       for (final event in events) {
+        // An event with no time has no moment to remind at.
+        if (event.isAllDay) continue;
+        final time = event.time!;
         final eventId =
-            NotificationService.generateEventId(event.displayTitle, event.time);
+            NotificationService.generateEventId(event.displayTitle, time);
         await _notificationService.scheduleEventNotification(
           id: eventId,
           title: event.displayTitle,
           description: event.description,
-          eventDateTime: event.time,
+          eventDateTime: time,
           date: date,
         );
+        scheduled++;
       }
 
-      if (events.isNotEmpty) {
+      if (scheduled > 0) {
         Log.i(
-            '📅 FileMonitorService: Scheduled ${events.length} notifications for $date');
+            '📅 FileMonitorService: Scheduled $scheduled notifications for $date');
       }
     } catch (e) {
       Log.e('❌ FileMonitorService: Error scheduling notifications', error: e);

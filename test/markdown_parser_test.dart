@@ -8,12 +8,12 @@ const _logsPattern = r'^#{1,2}\s+.*(Journal|Logs?)';
 /// this file: they render a whole parse as one readable line, so a test can
 /// show what every line of a day file was attributed to.
 
-/// One entry per event, as `hh:mm title|description`; `⏎` marks a newline the
-/// description carries.
+/// One entry per event, as `hh:mm title|description`, or `@ title|...` for an
+/// all-day one; `⏎` marks a newline the description carries.
 List<String> _eventsOf(String content) =>
     MarkdownParser.parseEvents(_date, content)
         .map((e) =>
-            '${e.formattedTime} ${e.displayTitle}|'
+            '${e.isAllDay ? '@' : e.formattedTime} ${e.displayTitle}|'
             '${e.description.replaceAll('\n', '⏎')}')
         .toList();
 
@@ -117,7 +117,7 @@ just a note
       final events =
           MarkdownParser.parseEvents('20260710', '- @9:00 breakfast');
       expect(events.length, 1);
-      expect(events[0].time.hour, 9);
+      expect(events[0].time!.hour, 9);
     });
 
     test('ignores @time mentions without a bullet', () {
@@ -143,6 +143,85 @@ just a note
 
     test('returns empty list for an invalid date string', () {
       expect(MarkdownParser.parseEvents('not-a-date', '- @10:00 x'), isEmpty);
+    });
+  });
+
+  group('all-day events', () {
+    test('a bullet, an @ and a space: an event with no time', () {
+      final events = MarkdownParser.parseEvents(_date, '- @ birthday');
+      expect(events.length, 1);
+      expect(events.single.title, 'birthday');
+      expect(events.single.isAllDay, isTrue);
+      expect(events.single.time, isNull);
+    });
+
+    test('is read in the order it was written, among the timed ones', () {
+      const content = '''
+- @10:00 dentist
+- @ birthday
+- @09:00 standup
+''';
+      final events = MarkdownParser.parseEvents(_date, content);
+      expect(events.map((e) => e.title), ['dentist', 'birthday', 'standup']);
+    });
+
+    test('holds what is indented under it, as every item does', () {
+      const content = '''
+- @ birthday
+  call mum
+
+- @10:00 dentist
+''';
+      final events = MarkdownParser.parseEvents(_date, content);
+      expect(events.first.description, 'call mum');
+      expect(events.last.description, isEmpty);
+    });
+
+    test('is no event when the marker says nothing', () {
+      expect(MarkdownParser.parseEvents(_date, '- @'), isEmpty);
+      expect(MarkdownParser.parseEvents(_date, '- @ \n  indented'), isEmpty);
+      // The bare marker is a line of the day, as any prose, and holds nothing.
+      expect(_notesOf('- @\n  indented'), ['@', 'indented']);
+    });
+
+    test('needs a space after the marker: @alice is prose', () {
+      expect(MarkdownParser.parseEvents(_date, '- @alice'), isEmpty);
+      expect(_notesOf('- @alice'), ['@alice']);
+    });
+
+    test('needs a bullet: a stray @ in prose is no event', () {
+      expect(MarkdownParser.parseEvents(_date, 'meet @ bob later'), isEmpty);
+    });
+
+    test('BASELINE: a time after the marker is text, not a time', () {
+      // `@ 10:00 x` is a marker with a space, so its whole text is `10:00 x`.
+      final events = MarkdownParser.parseEvents(_date, '- @ 10:00 x');
+      expect(events.single.isAllDay, isTrue);
+      expect(events.single.title, '10:00 x');
+    });
+
+    test('is a line of its own and a description of the block around it', () {
+      const content = '''
+- @10:00 conference
+  - @ lunch with Sam
+''';
+      final events = MarkdownParser.parseEvents(_date, content);
+      expect(events.map((e) => e.title), ['conference', 'lunch with Sam']);
+      // The block holds the line as it was written, marker and all, as it
+      // does for any item written inside another one's description.
+      expect(events.first.description, '- @ lunch with Sam');
+    });
+  });
+
+  group('isEventLine', () {
+    test('answers for a timed event and for an all-day one', () {
+      expect(MarkdownParser.isEventLine('- @10:00 a'), isTrue);
+      expect(MarkdownParser.isEventLine('- @ a'), isTrue);
+      expect(MarkdownParser.isEventLine('  - @ a'), isTrue);
+      expect(MarkdownParser.isEventLine('- @'), isFalse);
+      expect(MarkdownParser.isEventLine('- @a'), isFalse);
+      expect(MarkdownParser.isEventLine('@ a'), isFalse);
+      expect(MarkdownParser.isEventLine('- [ ] a'), isFalse);
     });
   });
 

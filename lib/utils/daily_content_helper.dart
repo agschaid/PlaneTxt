@@ -211,14 +211,14 @@ class DailyContentHelper {
           if (MarkdownParser.eventLine.firstMatch(line.trim()) case final m?)
             _eventKey(int.parse(m[1]!) * 60 + int.parse(m[2]!), m[3]!),
       };
-      final sorted = [...events]..sort((a, b) => a.time.compareTo(b.time));
+      final sorted = [...events]..sort(CalendarEvent.inDayOrder);
       final appended = <String>[];
       for (final event in sorted) {
-        final minutes = event.time.hour * 60 + event.time.minute;
+        final minutes = event.orderMinutes;
         if (!known.add(_eventKey(minutes, event.title))) continue;
         added++;
         final block = [
-          '- @${event.formattedTime} ${event.title}',
+          event.fileLine,
           ...eventDescriptionLines(event.description),
         ];
         if (header < 0) {

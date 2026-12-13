@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
@@ -105,6 +106,10 @@ class _EventRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    // The hour stands where an event with no time has its mark.
+    final timeStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(fontWeight: FontWeight.bold, color: primary);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: AutoDirection(
@@ -112,20 +117,18 @@ class _EventRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _BulletDot(color: Theme.of(context).colorScheme.primary),
+            _BulletDot(color: primary),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Text(
-                        event.formattedTime,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                      ),
+                      if (event.isAllDay)
+                        Icon(AppConstants.allDayEventMark,
+                            size: 14, color: primary)
+                      else
+                        Text(event.formattedTime, style: timeStyle),
                       const SizedBox(width: 8),
                       Expanded(
                         child: InlineMarkdown(

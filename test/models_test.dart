@@ -143,6 +143,51 @@ void main() {
       expect(updated.time, equals(original.time));
       expect(updated.description, equals(original.description));
     });
+
+    test('an event with no time runs the whole day', () {
+      final event = CalendarEvent(
+        title: 'Birthday',
+        time: null,
+        description: '',
+        date: '20240101',
+      );
+
+      expect(event.isAllDay, isTrue);
+      expect(event.formattedTime, isEmpty);
+      expect(event.displayTitle, 'Birthday');
+      expect(event.fileLine, '- @ Birthday');
+    });
+
+    test('a timed event is written back with its time', () {
+      final event = CalendarEvent(
+        title: 'Meeting',
+        time: DateTime(2024, 1, 1, 9, 5),
+        description: '',
+        date: '20240101',
+      );
+
+      expect(event.isAllDay, isFalse);
+      expect(event.fileLine, '- @09:05 Meeting');
+    });
+
+    test('an all-day event stands before every timed one', () {
+      final allDay = CalendarEvent(
+        title: 'Birthday',
+        time: null,
+        description: '',
+        date: '20240101',
+      );
+      final midnight = CalendarEvent(
+        title: 'Standup',
+        time: DateTime(2024, 1, 1, 0, 0),
+        description: '',
+        date: '20240101',
+      );
+
+      final ordered = [midnight, allDay]..sort(CalendarEvent.inDayOrder);
+
+      expect(ordered.map((e) => e.title), ['Birthday', 'Standup']);
+    });
   });
 
   group('NoteFile Model', () {

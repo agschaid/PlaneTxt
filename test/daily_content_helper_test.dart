@@ -360,6 +360,26 @@ note''';
           date: '20261011',
         );
 
+    test('writes an event with no time without a time', () {
+      const content = '# Events\n- @09:00 standup\n\n# Todos\n- [ ] a';
+      final result = DailyContentHelper.insertEvents(
+          content,
+          [
+            CalendarEvent(
+              title: 'Birthday',
+              time: null,
+              description: 'call mum',
+              date: '20261011',
+            )
+          ],
+          eventHeader);
+
+      expect(result.content,
+          '# Events\n- @ Birthday\n  call mum\n- @09:00 standup\n\n'
+          '# Todos\n- [ ] a');
+      expect(result.added, 1);
+    });
+
     test('puts the description right under its event', () {
       const content = '# Events\n- @09:00 standup\n\n# Todos\n- [ ] a';
       final result = DailyContentHelper.insertEvents(

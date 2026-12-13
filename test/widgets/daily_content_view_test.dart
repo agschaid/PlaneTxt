@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
@@ -168,6 +169,18 @@ void main() {
         FontStyle.italic);
     expect(_styleOf(_spanOf(tester, 'see todo.md'), 'todo.md')?.fontFamily,
         'monospace');
+  });
+
+  testWidgets('shows an event with no time by an icon, where its time would',
+      (tester) async {
+    File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync(
+        '# Events\n- @09:00 standup\n- @ birthday\n');
+    await pumpDay(tester);
+
+    // The event with no time stands above the timed one, and shows no hour.
+    expect(find.text('birthday'), findsOneWidget);
+    expect(find.byIcon(AppConstants.allDayEventMark), findsOneWidget);
+    expect(find.text('09:00'), findsOneWidget);
   });
 
   testWidgets('lays each line out in the direction of its first letter (#7)',

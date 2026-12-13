@@ -8,6 +8,7 @@
 - `- !` says a line is a log and `- &` that it is a note, wherever the line sits: in the open, or inside the description of an event
 - A todo, an explicit log or a note keeps whatever is indented under it and shows it under its line, the way an event always did
 - A todo that is carried to another day takes its description with it, and the refill dialog shows it
+- An event with no time, `- @ Birthday of Sam`, that runs the whole day
 
 ### Fixed
 - The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/utils/week_review.dart';
@@ -107,9 +108,17 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    // An event with no time has no hour to show, only the day
+                    // it runs, and a mark where the hour would stand.
+                    leading: e.isAllDay
+                        ? Icon(AppConstants.allDayEventMark, size: 14)
+                        : null,
                     title: InlineMarkdown(data: e.displayTitle),
-                    subtitle: Text(DateFormat('EEE d MMM, HH:mm', locale)
-                        .format(e.time)),
+                    subtitle: Text(e.isAllDay
+                        ? DateFormat('EEE d MMM', locale)
+                            .format(_parse(e.date))
+                        : DateFormat('EEE d MMM, HH:mm', locale)
+                            .format(e.time!)),
                     onTap: () => _openDay(context, e.date),
                   ),
               ],

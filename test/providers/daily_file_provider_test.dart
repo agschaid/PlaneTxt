@@ -110,6 +110,19 @@ void main() {
           ['08:10 run', 'idea']);
     });
   });
+  group('DailyFileProvider.getCalendarEvents', () {
+    test('puts the events with no time above the timed ones', () async {
+      daily('20261011').writeAsStringSync('# Events\n'
+          '- @10:00 dentist\n- @ birthday\n- @09:00 standup\n');
+      await provider.ensureDailyFileLoaded('20261011');
+
+      final events = provider.getCalendarEvents('20261011');
+
+      expect(events.map((e) => e.title),
+          ['birthday', 'standup', 'dentist']);
+    });
+  });
+
   group('DailyFileProvider.setTodoDone', () {
     test('taps on several todos of a day all land', () async {
       daily('20261011').writeAsStringSync(

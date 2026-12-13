@@ -498,9 +498,12 @@ class NotificationService {
       void addValidEvents(String date, String content) {
         try {
           final events = MarkdownParser.parseEvents(date, content);
-          validEventsByDate[date] = events
-              .map((e) => generateEventId(e.displayTitle, e.time))
-              .toSet();
+          // An event with no time is never scheduled, so a pending alarm on
+          // such a line is stale and goes with the rest.
+          validEventsByDate[date] = {
+            for (final e in events)
+              if (!e.isAllDay) generateEventId(e.displayTitle, e.time!)
+          };
         } catch (e) {
           Log.e('NotificationService: error parsing daily $date', error: e);
         }

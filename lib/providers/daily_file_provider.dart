@@ -106,7 +106,7 @@ class DailyFileProvider extends ChangeNotifier {
     if (cached != null && cached.contentHash == hash) return cached;
     final tasks = MarkdownParser.parseTasks(file.content);
     final events = MarkdownParser.parseEvents(date, file.content)
-      ..sort((a, b) => a.time.compareTo(b.time));
+      ..sort(CalendarEvent.inDayOrder);
     final parsed = _ParsedDaily(hash, tasks, events);
     _parseCache[date] = parsed;
     return parsed;
@@ -457,20 +457,25 @@ class DailyFileProvider extends ChangeNotifier {
 
       await notificationService.cancelNotificationsForDate(date);
 
+      var scheduled = 0;
       for (final event in events) {
+        // An event with no time has no moment to remind at.
+        if (event.isAllDay) continue;
+        final time = event.time!;
         final eventId =
-            NotificationService.generateEventId(event.displayTitle, event.time);
+            NotificationService.generateEventId(event.displayTitle, time);
         await notificationService.scheduleEventNotification(
           id: eventId,
           title: event.displayTitle,
           description: event.description,
-          eventDateTime: event.time,
+          eventDateTime: time,
           date: date,
         );
+        scheduled++;
       }
 
       Log.i(
-          '📅 DailyFileProvider: Scheduled ${events.length} event notifications for $date');
+          '📅 DailyFileProvider: Scheduled $scheduled event notifications for $date');
     } catch (e) {
       Log.e('❌ DailyFileProvider: Error scheduling event notifications',
           error: e);

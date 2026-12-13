@@ -22,6 +22,13 @@ class MarkdownParser {
   static final RegExp eventLine =
       RegExp(r'^\s*[-*+]\s*@(\d{1,2}):(\d{2})\b\s*(.*)$');
 
+  /// Matches an event with no time, which runs the whole day: a bullet, `@`,
+  /// a space, then its text — `- @ Birthday`. Group 1 is that text. As for a
+  /// log or a note, a marker with nothing to say is no event, and a `@` that
+  /// runs straight into a word (`- @alice`) is prose.
+  static final RegExp allDayEventLine =
+      RegExp(r'^\s*[-*+]\s*@\s+(\S.*)$');
+
   /// Matches the start of an explicit log: a bullet and `!`, with a space or
   /// nothing after the marker — `- !` alone is a marker that says nothing, as
   /// an empty checkbox is no task. A log is one wherever it sits, not only
@@ -49,8 +56,10 @@ class MarkdownParser {
   /// True if [line] is a markdown todo (checked or unchecked).
   static bool isTodoLine(String line) => todoLine.hasMatch(line);
 
-  /// True if [line] is an event line — a bullet followed by `@HH:MM`.
-  static bool isEventLine(String line) => eventLine.hasMatch(line);
+  /// True if [line] is an event line — a bullet followed by `@HH:MM`, or by
+  /// `@ ` for an event that runs the whole day.
+  static bool isEventLine(String line) =>
+      eventLine.hasMatch(line) || allDayEventLine.hasMatch(line);
 
   /// True if [line] is an explicit log, `- ! <text>`.
   static bool isLogLine(String line) => logLine.hasMatch(line);
@@ -143,8 +152,8 @@ class MarkdownParser {
       : trimmed;
 
   /// Parse events from markdown content. Only lines shaped like
-  /// `- @HH:MM <title>` (with bullet) are considered events; a stray
-  /// `@9:00` mention inside a note or description is ignored.
+  /// `- @HH:MM <title>` or `- @ <title>` (with bullet) are considered events;
+  /// a stray `@9:00` mention inside a note or description is ignored.
   static List<CalendarEvent> parseEvents(String date, String content) {
     final events = <CalendarEvent>[];
     final lines = splitLines(content);
@@ -162,15 +171,19 @@ class MarkdownParser {
     final seen = _read(lines);
     for (var i = 0; i < lines.length; i++) {
       if (seen.kinds[i] != _LineKind.event) continue;
-      final m = eventLine.firstMatch(lines[i])!;
+      // The reader called the line an event on these same two patterns.
+      final timed = eventLine.firstMatch(lines[i]);
+      final allDay = allDayEventLine.firstMatch(lines[i]);
+      if (timed == null && allDay == null) continue;
 
       try {
-        final hour = int.parse(m.group(1)!);
-        final minute = int.parse(m.group(2)!);
-        final title = m.group(3)!.trim();
+        final title = timed != null ? timed.group(3)! : allDay!.group(1)!;
         events.add(CalendarEvent(
-          title: title,
-          time: DateTime(year, month, day, hour, minute),
+          title: title.trim(),
+          time: timed == null
+              ? null
+              : DateTime(year, month, day, int.parse(timed.group(1)!),
+                  int.parse(timed.group(2)!)),
           description: _descriptionOf(seen, lines, i),
           date: date,
         ));
