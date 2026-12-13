@@ -1358,6 +1358,12 @@ abstract class AppLocalizations {
   /// **'Event'**
   String get quickAddEvent;
 
+  /// Quick add checkbox: the event runs the whole day, at no hour
+  ///
+  /// In en, this message translates to:
+  /// **'All day'**
+  String get quickAddAllDay;
+
   /// Quick add choice: a todo
   ///
   /// In en, this message translates to:

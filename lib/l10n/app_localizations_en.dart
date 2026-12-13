@@ -787,6 +787,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickAddEvent => 'Event';
 
   @override
+  String get quickAddAllDay => 'All day';
+
+  @override
   String get quickAddTodo => 'Todo';
 
   @override

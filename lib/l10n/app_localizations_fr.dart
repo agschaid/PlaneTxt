@@ -793,6 +793,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get quickAddEvent => 'Événement';
 
   @override
+  String get quickAddAllDay => 'Toute la journée';
+
+  @override
   String get quickAddTodo => 'Tâche';
 
   @override

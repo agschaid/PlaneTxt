@@ -65,6 +65,10 @@ class _QuickAddModalState extends State<QuickAddModal> {
   DateTime _selectedDateTime = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
 
+  /// Whether the event is to run the whole day, in which case the hour chosen
+  /// below is no part of it.
+  bool _allDay = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,138 +99,152 @@ class _QuickAddModalState extends State<QuickAddModal> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     return Dialog(
       child: Container(
         constraints: const BoxConstraints(maxWidth: 400, maxHeight: 400),
         padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              children: [
-                const Icon(Icons.add_circle_outline, size: 28),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.quickAddTitle,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      Text(
-                        l10n.quickAddAddingTo(
-                            DateFormat.yMMMd(l10n.dateLocale)
-                                .format(widget.selectedDate)),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Type selection
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<QuickAddType>(
-                // Labels only with four choices: icons would not fit.
-                showSelectedIcon: widget.onAddNote == null,
-                segments: [
-                  ButtonSegment<QuickAddType>(
-                    value: QuickAddType.event,
-                    label: Text(l10n.quickAddEvent),
-                    icon: widget.onAddNote == null
-                        ? const Icon(Icons.event)
-                        : null,
-                  ),
-                  ButtonSegment<QuickAddType>(
-                    value: QuickAddType.todo,
-                    label: Text(l10n.quickAddTodo),
-                    icon: widget.onAddNote == null
-                        ? const Icon(Icons.check_box_outlined)
-                        : null,
-                  ),
-                  ButtonSegment<QuickAddType>(
-                    value: QuickAddType.log,
-                    label: Text(l10n.quickAddLog),
-                    icon: widget.onAddNote == null
-                        ? const Icon(Icons.note)
-                        : null,
-                  ),
-                  if (widget.onAddNote != null)
-                    ButtonSegment<QuickAddType>(
-                      value: QuickAddType.note,
-                      label: Text(l10n.quickAddNote),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                children: [
+                  const Icon(Icons.add_circle_outline, size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.quickAddTitle,
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        Text(
+                          l10n.quickAddAddingTo(
+                              DateFormat.yMMMd(l10n.dateLocale)
+                                  .format(widget.selectedDate)),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.textTheme.bodySmall?.color,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
                 ],
-                selected: {_selectedType},
-                onSelectionChanged: (Set<QuickAddType> selection) {
-                  setState(() {
-                    _selectedType = selection.first;
-                  });
-                },
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-            // Title input
-            // In the direction of what is typed: right to left for Persian.
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _titleController,
-              builder: (context, value, _) => TextField(
-                controller: _titleController,
-                textDirection: paragraphDirectionOf(value.text),
-                decoration: InputDecoration(
-                  hintText: l10n.quickAddTitleHint,
-                  border: const OutlineInputBorder(),
-                ),
-                autofocus: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Time selection (only for events)
-            if (_selectedType == QuickAddType.event) ...[
+              // Type selection
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _selectTime,
-                  icon: const Icon(Icons.access_time),
-                  label: Text(_formatTime24Hour(_selectedTime)),
+                child: SegmentedButton<QuickAddType>(
+                  // Labels only with four choices: icons would not fit.
+                  showSelectedIcon: widget.onAddNote == null,
+                  segments: [
+                    ButtonSegment<QuickAddType>(
+                      value: QuickAddType.event,
+                      label: Text(l10n.quickAddEvent),
+                      icon: widget.onAddNote == null
+                          ? const Icon(Icons.event)
+                          : null,
+                    ),
+                    ButtonSegment<QuickAddType>(
+                      value: QuickAddType.todo,
+                      label: Text(l10n.quickAddTodo),
+                      icon: widget.onAddNote == null
+                          ? const Icon(Icons.check_box_outlined)
+                          : null,
+                    ),
+                    ButtonSegment<QuickAddType>(
+                      value: QuickAddType.log,
+                      label: Text(l10n.quickAddLog),
+                      icon: widget.onAddNote == null
+                          ? const Icon(Icons.note)
+                          : null,
+                    ),
+                    if (widget.onAddNote != null)
+                      ButtonSegment<QuickAddType>(
+                        value: QuickAddType.note,
+                        label: Text(l10n.quickAddNote),
+                      ),
+                  ],
+                  selected: {_selectedType},
+                  onSelectionChanged: (Set<QuickAddType> selection) {
+                    setState(() {
+                      _selectedType = selection.first;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Title input
+              // In the direction of what is typed: right to left for Persian.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _titleController,
+                builder: (context, value, _) => TextField(
+                  controller: _titleController,
+                  textDirection: paragraphDirectionOf(value.text),
+                  decoration: InputDecoration(
+                    hintText: l10n.quickAddTitleHint,
+                    border: const OutlineInputBorder(),
+                  ),
+                  autofocus: true,
                 ),
               ),
               const SizedBox(height: 12),
-            ],
 
-            // Add button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _addItem,
-                icon: const Icon(Icons.add),
-                label: Text(switch (_selectedType) {
-                  QuickAddType.event => l10n.quickAddAddEvent,
-                  QuickAddType.todo => l10n.quickAddAddTodo,
-                  QuickAddType.log => l10n.quickAddAddLog,
-                  QuickAddType.note => l10n.quickAddSaveNote,
-                }),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+              // Time selection (only for events)
+              if (_selectedType == QuickAddType.event) ...[
+                CheckboxListTile(
+                  value: _allDay,
+                  onChanged: (value) =>
+                      setState(() => _allDay = value ?? false),
+                  title: Text(l10n.quickAddAllDay),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  // The dialog gives the row its own padding.
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    // An event that runs the whole day is written without an
+                    // hour, so the chosen one is no longer asked for.
+                    onPressed: _allDay ? null : _selectTime,
+                    icon: const Icon(Icons.access_time),
+                    label: Text(_formatTime24Hour(_selectedTime)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              // Add button
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _addItem,
+                  icon: const Icon(Icons.add),
+                  label: Text(switch (_selectedType) {
+                    QuickAddType.event => l10n.quickAddAddEvent,
+                    QuickAddType.todo => l10n.quickAddAddTodo,
+                    QuickAddType.log => l10n.quickAddAddLog,
+                    QuickAddType.note => l10n.quickAddSaveNote,
+                  }),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -276,8 +294,10 @@ class _QuickAddModalState extends State<QuickAddModal> {
           .showSnackBar(SnackBar(content: Text(l10n.quickAddNoteSaved)));
       return;
     } else if (_selectedType == QuickAddType.event) {
-      final timeStr = _formatTime24Hour(_selectedTime);
-      content = '- @$timeStr $title';
+      // A whole-day event says so by the space after its `@`, and nothing more.
+      content = _allDay //
+          ? '- @ $title'
+          : '- @${_formatTime24Hour(_selectedTime)} $title';
     } else if (_selectedType == QuickAddType.log) {
       final now = TimeOfDay.now();
       final timeStr = _formatTime24Hour(now);

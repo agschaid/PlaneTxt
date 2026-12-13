@@ -23,7 +23,7 @@ PlaneTxt (formerly Planova) is the successor of MOrg: it replaces the calendar.t
 - **Daily files**: each day is a Markdown file with Events, Todos, Logs and Notes sections. Both the template and the file name (`YYYYMMDD` by default, e.g. `YYYY-MM-DD-Agenda`) are configurable.
 - **Todos**: tap a todo to check or uncheck it. Todos, logs and notes show their Markdown rendered, like events. Each morning PlaneTxt offers to carry over the todos left undone on the last day that has some; you can also move or copy unfinished todos from any previous day, and a todo takes what is written under it with it.
 - **Events**: `- @09:30 Team standup` becomes a timed event, with its Markdown rendered - bold, lists, and links that open in your browser - and a reminder before it starts: one hour by default, adjustable or off in Settings. Tapping the reminder opens its day. On Linux, reminders only fire while PlaneTxt is running. `- @ Birthday of Sam`, with no hour after the `@`, belongs to the day rather than to an hour of it. What you indent under an event is its description, and it can run over several paragraphs, tasks and other events included: they stay part of the note about the event and are listed by the day besides.
-- **Quick add**: add an event, a todo or a log to a day without opening the editor.
+- **Quick add**: add an event, a todo or a log to a day without opening the editor, an event of the whole day included.
 - **Search**: find any day or note from the calendar, ignoring case and accents.
 - **Week review**: what got done, what is still open, what keeps being carried over, and the week's events.
 - **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete.

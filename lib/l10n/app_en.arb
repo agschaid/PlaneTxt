@@ -1073,6 +1073,11 @@
   "@quickAddEvent": {
     "description": "Quick add choice: an event at a time"
   },
+  "quickAddAllDay": "All day",
+  "@quickAddAllDay": {
+    "description":
+        "Quick add checkbox: the event runs the whole day, at no hour"
+  },
   "quickAddTodo": "Todo",
   "@quickAddTodo": {
     "description": "Quick add choice: a todo"

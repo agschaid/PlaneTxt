@@ -210,6 +210,7 @@
   "quickAddTitle": "Ajout rapide",
   "quickAddAddingTo": "Ajout au {date}",
   "quickAddEvent": "Événement",
+  "quickAddAllDay": "Toute la journée",
   "quickAddTodo": "Tâche",
   "quickAddLog": "Journal",
   "quickAddNote": "Note",
