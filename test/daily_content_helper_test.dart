@@ -58,6 +58,11 @@ String _importEvent(String content) =>
 String _addTodo(String content) => DailyContentHelper.insertAfterLastTodo(
     content, '- [ ] brand new', todosHeader);
 
+/// The event lines of [content], as the file has them.
+List<String> _eventLines(String content) => MarkdownParser.splitLines(content)
+    .where(MarkdownParser.isEventLine)
+    .toList();
+
 void main() {
   group('DailyContentHelper.insertAfterLastTodo', () {
     test('inserts after the last todo in the section', () {
@@ -142,6 +147,33 @@ something''';
       final events = MarkdownParser.parseEvents('20261011', result);
       expect(events.first.description, 'room 4');
     });
+
+    test('puts an event with no time above the timed ones', () {
+      const content = '## Events\n- @09:00 standup\n  room 4\n- @18:00 dinner';
+      final result = DailyContentHelper.insertAfterLastEvent(
+          content, '- @ birthday\n  call mum', eventHeader);
+      expect(result,
+          '## Events\n- @ birthday\n  call mum\n- @09:00 standup\n  room 4\n'
+          '- @18:00 dinner');
+    });
+
+    test('puts it under the events with no time the day already has', () {
+      const content =
+          '## Events\n- @ birthday\n- @ holiday\n  the 1st\n- @09:00 standup';
+      final result = DailyContentHelper.insertAfterLastEvent(
+          content, '- @ bins', eventHeader);
+      expect(result,
+          '## Events\n- @ birthday\n- @ holiday\n  the 1st\n- @ bins\n'
+          '- @09:00 standup');
+    });
+
+    test('a timed event goes after the events with no time', () {
+      const content = '## Events\n- @ birthday\n- @09:00 standup';
+      final result = DailyContentHelper.insertAfterLastEvent(
+          content, '- @11:00 x', eventHeader);
+      expect(result,
+          '## Events\n- @ birthday\n- @09:00 standup\n- @11:00 x');
+    });
   });
 
   group('DailyContentHelper.insertEventsChronologically', () {
@@ -168,6 +200,55 @@ something''';
       final result = DailyContentHelper.insertEventsChronologically(
           'notes only', ['- @08:00 gym'], eventHeader);
       expect(result.contains('- @08:00 gym'), isTrue);
+    });
+
+    test('puts the events with no time above the timed ones', () {
+      const content = '''
+## Events
+- @12:00 lunch
+''';
+      final result = DailyContentHelper.insertEventsChronologically(
+        content,
+        ['- @ birthday', '- @15:00 coffee', '- @08:00 gym'],
+        eventHeader,
+      );
+
+      expect(_eventLines(result), [
+        '- @ birthday',
+        '- @08:00 gym',
+        '- @12:00 lunch',
+        '- @15:00 coffee',
+      ]);
+    });
+
+    test('keeps the events with no time in the order they came', () {
+      const content = '''
+## Events
+- @12:00 lunch
+''';
+      final result = DailyContentHelper.insertEventsChronologically(
+        content,
+        ['- @ alpha', '- @ bravo', '- @ charlie'],
+        eventHeader,
+      );
+
+      expect(_eventLines(result), [
+        '- @ alpha',
+        '- @ bravo',
+        '- @ charlie',
+        '- @12:00 lunch',
+      ]);
+    });
+
+    test('skips an event the day has, whether either of them has a time', () {
+      expect(
+          DailyContentHelper.insertEventsChronologically(
+              '## Events\n- @12:00 lunch\n', ['- @ lunch'], eventHeader),
+          '## Events\n- @12:00 lunch\n');
+      expect(
+          DailyContentHelper.insertEventsChronologically(
+              '## Events\n- @ lunch\n', ['- @12:00 lunch'], eventHeader),
+          '## Events\n- @ lunch\n');
     });
   });
 
@@ -378,6 +459,46 @@ note''';
           '# Events\n- @ Birthday\n  call mum\n- @09:00 standup\n\n'
           '# Todos\n- [ ] a');
       expect(result.added, 1);
+    });
+
+    test('keeps the events with no time in the order the file brought them',
+        () {
+      CalendarEvent allDay(String title) => CalendarEvent(
+            title: title,
+            time: null,
+            description: '',
+            date: '20261011',
+          );
+      const content = '# Events\n- @09:00 standup';
+
+      final result = DailyContentHelper.insertEvents(
+          content, [allDay('Alpha'), event(8, 'Run'), allDay('Bravo')],
+          eventHeader);
+
+      expect(_eventLines(result.content), [
+        '- @ Alpha',
+        '- @ Bravo',
+        '- @08:00 Run',
+        '- @09:00 standup',
+      ]);
+    });
+
+    test('skips an event with no time the day already has', () {
+      const content = '# Events\n- @ Birthday\n  call mum';
+      final result = DailyContentHelper.insertEvents(
+          content,
+          [
+            CalendarEvent(
+              title: 'Birthday',
+              time: null,
+              description: 'call mum',
+              date: '20261011',
+            )
+          ],
+          eventHeader);
+
+      expect(result.content, content);
+      expect(result.added, 0);
     });
 
     test('puts the description right under its event', () {

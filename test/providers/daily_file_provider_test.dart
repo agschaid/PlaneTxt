@@ -121,6 +121,15 @@ void main() {
       expect(events.map((e) => e.title),
           ['birthday', 'standup', 'dentist']);
     });
+
+    test('events sharing an hour keep the order the day has them in', () async {
+      daily('20261011').writeAsStringSync('# Events\n'
+          '- @10:00 first\n- @ one\n- @10:00 second\n- @ two\n');
+      await provider.ensureDailyFileLoaded('20261011');
+
+      expect(provider.getCalendarEvents('20261011').map((e) => e.title),
+          ['one', 'two', 'first', 'second']);
+    });
   });
 
   group('DailyFileProvider.setTodoDone', () {

@@ -19,7 +19,7 @@ import 'package:planetxt/utils/markdown_parser.dart';
 class _ParsedDaily {
   final int contentHash;
   final List<TaskItem> tasks;
-  final List<CalendarEvent> events; // sorted by time
+  final List<CalendarEvent> events; // in their day order
 
   /// Free text split with [logHeaderRegex], computed on first use.
   String? logHeaderRegex;
@@ -105,8 +105,8 @@ class DailyFileProvider extends ChangeNotifier {
     final cached = _parseCache[date];
     if (cached != null && cached.contentHash == hash) return cached;
     final tasks = MarkdownParser.parseTasks(file.content);
-    final events = MarkdownParser.parseEvents(date, file.content)
-      ..sort(CalendarEvent.inDayOrder);
+    final events = CalendarEvent.inDayOrder(
+        MarkdownParser.parseEvents(date, file.content));
     final parsed = _ParsedDaily(hash, tasks, events);
     _parseCache[date] = parsed;
     return parsed;
@@ -291,12 +291,12 @@ class DailyFileProvider extends ChangeNotifier {
 ''';
   }
 
-  /// Add events to daily content via the shared content helper.
-  /// Each event becomes one logical line `- @HH:MM Title` followed by
-  /// indented description lines.
+  /// Add events to daily content via the shared content helper. Each event
+  /// becomes one logical line, `- @HH:MM Title` or `- @ Title` for one with no
+  /// time, followed by indented description lines.
   String _addEventsToDailyContent(String content, List<CalendarEvent> events) {
     final eventLines = events.map((e) {
-      final headerLine = '- @${e.formattedTime} ${e.title}';
+      final headerLine = e.fileLine;
       final desc = DailyContentHelper.eventDescriptionLines(e.description);
       return desc.isEmpty //
           ? headerLine

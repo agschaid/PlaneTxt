@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/models/daily_file.dart';
 import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/themes/app_themes.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt/utils/markdown_parser.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -144,7 +146,8 @@ class WidgetService {
       final content = dailyFile.content;
 
       // Format content for widget with daily view style
-      final widgetContent = _formatDailyContentWithMarkdown(content);
+      final widgetContent =
+          _formatDailyContentWithMarkdown(dailyFile.date, content);
 
       // Save to SharedPreferences for widget access
       final prefs = SharedPrefsService.instance;
@@ -266,40 +269,38 @@ class WidgetService {
     return todos.take(5).toList(); // Limit to 5 todos
   }
 
-  /// Extract events from daily content
-  static List<String> _extractEvents(String content) {
-    final lines = content.split('\n');
-    final events = <String>[];
-
-    for (final line in lines) {
-      final timeMatch = RegExp(r'@(\d{1,2}):(\d{2})').firstMatch(line);
-      if (timeMatch != null) {
-        final hour = timeMatch.group(1)!;
-        final minute = timeMatch.group(2)!;
-        final time = '${hour.padLeft(2, '0')}:$minute';
-        final event = line.replaceAll(RegExp(r'@\d{1,2}:\d{2}'), '').trim();
-        if (event.isNotEmpty) {
-          events.add('$time $event');
-        }
-      }
+  /// The day's events as the widget lists them: the ones with no time first,
+  /// then by hour. A timed row shows its hour; an event with no time has none,
+  /// so its text is the whole row. The widget shows three at most.
+  @visibleForTesting
+  static List<String> widgetEvents(String date, String content) {
+    final ordered =
+        CalendarEvent.inDayOrder(MarkdownParser.parseEvents(date, content));
+    final rows = <String>[];
+    for (final event in ordered) {
+      final row = event.isAllDay
+          ? event.displayTitle
+          : '${event.formattedTime} ${event.displayTitle}';
+      if (row.trim().isEmpty) continue;
+      rows.add(row);
+      if (rows.length == 3) break;
     }
-
-    return events.take(3).toList(); // Limit to 3 events
+    return rows;
   }
 
   /// Format daily content with markdown for widget display
-  static String _formatDailyContentWithMarkdown(String content) {
+  static String _formatDailyContentWithMarkdown(String date, String content) {
     if (content.trim().isEmpty) {
       return deviceL10n.homeWidgetNoContentToday;
     }
 
     // Create structured widget content similar to daily view
-    return _createStructuredWidgetContent(content);
+    return _createStructuredWidgetContent(date, content);
   }
 
   /// Create a more detailed widget content with structured layout
-  static String _createStructuredWidgetContent(String content) {
-    final events = _extractEvents(content);
+  static String _createStructuredWidgetContent(String date, String content) {
+    final events = widgetEvents(date, content);
     final tasks = _extractTodos(content);
 
     final buffer = StringBuffer();

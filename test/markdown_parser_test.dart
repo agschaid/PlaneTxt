@@ -225,6 +225,51 @@ just a note
     });
   });
 
+  group('the order the events of a day stand in', () {
+    test('an event with no time stands before every time of the day', () {
+      expect(MarkdownParser.eventOrderOf('- @ birthday'), -1);
+      expect(MarkdownParser.eventOrderOf('- @00:00 x'), 0);
+      expect(MarkdownParser.eventOrderOf('- @09:05 x'), 545);
+      expect(MarkdownParser.eventOrderOf('- @23:59 x'), 1439);
+    });
+
+    test('an event line and an event read agree on where it stands', () {
+      for (final line in ['- @ birthday', '- @00:00 x', '- @14:05 x']) {
+        final event = MarkdownParser.parseEvents(_date, line).single;
+        expect(MarkdownParser.eventOrderOf(line), event.orderMinutes,
+            reason: line);
+      }
+    });
+
+    test('a block is sorted by its event line, not by its description', () {
+      final ordered = MarkdownParser.sortedEventBlocks([
+        '- @10:00 dentist\n  bring the card',
+        '- @ birthday\n  call mum',
+      ]);
+      expect(ordered, [
+        '- @ birthday\n  call mum',
+        '- @10:00 dentist\n  bring the card',
+      ]);
+    });
+
+    test('events sharing a place keep the order they were written in', () {
+      final ordered = MarkdownParser.sortedEventBlocks([
+        '- @10:00 dentist',
+        '- @ birthday',
+        '- @10:00 standup',
+        '- @ holiday',
+        '- @08:00 run',
+      ]);
+      expect(ordered, [
+        '- @ birthday',
+        '- @ holiday',
+        '- @08:00 run',
+        '- @10:00 dentist',
+        '- @10:00 standup',
+      ]);
+    });
+  });
+
   group('MarkdownParser.parseNotes', () {
     test('keeps free text and plain bullets, strips markers', () {
       const content = '''

@@ -29,15 +29,33 @@ class CalendarEvent {
   /// `- @ Birthday` for one that runs the whole day.
   String get fileLine => isAllDay ? '- @ $title' : '- @$formattedTime $title';
 
+  /// Where an event with no time stands among the events of a day: before its
+  /// first minute, which is where a day puts what runs the whole day.
+  static const int beforeAnyTime = -1;
+
   /// The minute of its day the event stands at, for anything that puts the
   /// events of a day in order: an event with no time stands before every time
-  /// of the day, at -1.
-  int get orderMinutes => isAllDay ? -1 : time!.hour * 60 + time!.minute;
+  /// of the day, at [beforeAnyTime].
+  int get orderMinutes => isAllDay
+      ? beforeAnyTime
+      : time!.hour * 60 + time!.minute;
 
-  /// The order the events of a day stand in: one with no time has no moment
-  /// to wait for, so it comes before every timed event.
-  static int inDayOrder(CalendarEvent a, CalendarEvent b) =>
-      a.orderMinutes.compareTo(b.orderMinutes);
+  /// [events] in the order a day shows them: one with no time first, then by
+  /// hour, and among events sharing an hour — or having none — in the order
+  /// they came. Events are few in a day, and an ordinary sort would shuffle
+  /// the ones it cannot tell apart.
+  static List<CalendarEvent> inDayOrder(Iterable<CalendarEvent> events) {
+    final ordered = <CalendarEvent>[];
+    for (final event in events) {
+      var at = 0;
+      while (at < ordered.length &&
+          ordered[at].orderMinutes <= event.orderMinutes) {
+        at++;
+      }
+      ordered.insert(at, event);
+    }
+    return ordered;
+  }
 
   String get displayTitle {
     // Remove the @HH:MM part from the title

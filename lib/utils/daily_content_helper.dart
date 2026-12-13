@@ -151,17 +151,16 @@ class DailyContentHelper {
             .where(_isEventLine)
             .toList();
     final appended = <String>[];
-    for (final entry in _sortEventLinesChronologically(eventLines)) {
+    for (final entry in MarkdownParser.sortedEventBlocks(eventLines)) {
       final block = entry.split('\n');
       if (existing.any((e) => _eventsAreSame(e.trim(), block.first.trim()))) {
         continue;
       }
-      final m = MarkdownParser.eventLine.firstMatch(block.first.trim());
-      final minutes = m == null ? 0 : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+      final order = MarkdownParser.eventOrderOf(block.first.trim());
       if (header < 0) {
         appended.addAll(block);
       } else {
-        _insertEventBlock(lines, header, minutes, block);
+        _insertEventBlock(lines, header, order, block);
       }
     }
     final result = lines.join('\n');
@@ -170,25 +169,11 @@ class DailyContentHelper {
         : _appendAtEnd(result, appended.join('\n'));
   }
 
-  /// Sort event lines chronologically by their `@HH:MM` time.
-  static List<String> _sortEventLinesChronologically(List<String> eventLines) {
-    final withTimes = eventLines.map((line) {
-      final m = MarkdownParser.eventLine.firstMatch(line);
-      final t = m == null
-          ? 0
-          : int.parse(m.group(1)!) * 100 + int.parse(m.group(2)!);
-      return MapEntry(t, line);
-    }).toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    return withTimes.map((e) => e.value).toList();
-  }
-
-  /// Two event lines are considered the same if their text after the time
-  /// matches.
+  /// Two event lines are the same event when they say the same thing: which
+  /// hour either of them stands at is no part of what they say.
   static bool _eventsAreSame(String existing, String newEvent) {
-    final stripTime = RegExp(r'^\s*[-*+]\s*@\d{1,2}:\d{2}\s*');
-    return existing.replaceFirst(stripTime, '').trim() ==
-        newEvent.replaceFirst(stripTime, '').trim();
+    final said = MarkdownParser.eventTitleOf(existing);
+    return said != null && said == MarkdownParser.eventTitleOf(newEvent);
   }
 
   /// Inserts [events] (an ICS import) into the events section, each with
@@ -208,14 +193,14 @@ class DailyContentHelper {
       final header = _firstMatchingLine(lines, eventHeaderRegex);
       final known = {
         for (final line in lines)
-          if (MarkdownParser.eventLine.firstMatch(line.trim()) case final m?)
-            _eventKey(int.parse(m[1]!) * 60 + int.parse(m[2]!), m[3]!),
+          if (MarkdownParser.eventTitleOf(line.trim()) case final title?)
+            _eventKey(MarkdownParser.eventOrderOf(line.trim()), title),
       };
-      final sorted = [...events]..sort(CalendarEvent.inDayOrder);
+      final sorted = CalendarEvent.inDayOrder(events);
       final appended = <String>[];
       for (final event in sorted) {
-        final minutes = event.orderMinutes;
-        if (!known.add(_eventKey(minutes, event.title))) continue;
+        final order = event.orderMinutes;
+        if (!known.add(_eventKey(order, event.title))) continue;
         added++;
         final block = [
           event.fileLine,
@@ -224,7 +209,7 @@ class DailyContentHelper {
         if (header < 0) {
           appended.addAll(block);
         } else {
-          _insertEventBlock(lines, header, minutes, block);
+          _insertEventBlock(lines, header, order, block);
         }
       }
       final result = lines.join('\n');
@@ -235,8 +220,7 @@ class DailyContentHelper {
     return (content: updated, added: added);
   }
 
-  static String _eventKey(int minutes, String title) =>
-      '$minutes ${title.trim()}';
+  static String _eventKey(int order, String title) => '$order ${title.trim()}';
 
   /// [description] as the lines that go under an event's `- @HH:MM Title`
   /// line: every line indented, so it stays inside the event's block, with the
@@ -270,26 +254,26 @@ class DailyContentHelper {
   }
 
   /// Put [block] in the events section under [header]: before the first event
-  /// starting after [minutes], else at the end of the section, below the last
-  /// line of the event before it. An item is stepped over whole with
-  /// [MarkdownParser.blockEnd] and everything that is not an event line is
-  /// passed by, so the block never lands between an item and a line the reader
-  /// gives to it. An event indented deeper than the block is no place to
-  /// insert either: it would become the block's own description.
+  /// standing later than [order], where [MarkdownParser.eventOrderOf] puts a
+  /// line, so an event with no time waits for none of them — else at the end of
+  /// the section, below the last line of the event before it. An item is
+  /// stepped over whole with [MarkdownParser.blockEnd] and everything that is
+  /// not an event line is passed by, so the block never lands between an item
+  /// and a line the reader gives to it. An event indented deeper than the block
+  /// is no place to insert either: it would become the block's own description.
   static void _insertEventBlock(
-      List<String> lines, int header, int minutes, List<String> block) {
+      List<String> lines, int header, int order, List<String> block) {
     var insertAt = -1;
     var i = header + 1;
     final end = _sectionEnd(lines, header);
     while (i < end) {
-      final m = MarkdownParser.eventLine.firstMatch(lines[i].trim());
-      if (m == null) {
+      if (!MarkdownParser.isEventLine(lines[i])) {
         // A note, a task or a line some item has: not a boundary, and the
         // whole block it holds goes by with it.
         i = MarkdownParser.blockEnd(lines, i);
         continue;
       }
-      if (int.parse(m[1]!) * 60 + int.parse(m[2]!) > minutes) {
+      if (MarkdownParser.eventOrderOf(lines[i].trim()) > order) {
         insertAt = i;
         break;
       }
@@ -341,9 +325,14 @@ class DailyContentHelper {
     final lines = content.split('\n');
     final header = _firstMatchingLine(lines, eventHeaderRegex);
     if (header < 0) return _appendAtEnd(content, eventContent);
-    // After the last event's description, not between event and
-    // description: no event starts later than 24:00.
-    _insertEventBlock(lines, header, 24 * 60, eventContent.split('\n'));
+    // A timed event goes after the last event's description, not between the
+    // event and its description: no event starts later than 24:00. An event
+    // with no time waits for no hour and goes above every timed one.
+    final order =
+        MarkdownParser.allDayEventLine.hasMatch(eventContent.split('\n').first)
+            ? CalendarEvent.beforeAnyTime
+            : 24 * 60;
+    _insertEventBlock(lines, header, order, eventContent.split('\n'));
     return lines.join('\n');
   }
 

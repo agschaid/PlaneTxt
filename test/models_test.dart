@@ -71,6 +71,20 @@ void main() {
   });
 
   group('CalendarEvent Model', () {
+    CalendarEvent allDay(String title) => CalendarEvent(
+          title: title,
+          time: null,
+          description: '',
+          date: '20240101',
+        );
+
+    CalendarEvent timed(String title, DateTime time) => CalendarEvent(
+          title: title,
+          time: time,
+          description: '',
+          date: '20240101',
+        );
+
     test('should create CalendarEvent with all fields', () {
       final event = CalendarEvent(
         title: 'Meeting',
@@ -171,22 +185,25 @@ void main() {
     });
 
     test('an all-day event stands before every timed one', () {
-      final allDay = CalendarEvent(
-        title: 'Birthday',
-        time: null,
-        description: '',
-        date: '20240101',
-      );
-      final midnight = CalendarEvent(
-        title: 'Standup',
-        time: DateTime(2024, 1, 1, 0, 0),
-        description: '',
-        date: '20240101',
-      );
-
-      final ordered = [midnight, allDay]..sort(CalendarEvent.inDayOrder);
+      final ordered = CalendarEvent.inDayOrder([
+        timed('Standup', DateTime(2024, 1, 1, 0, 0)),
+        allDay('Birthday'),
+      ]);
 
       expect(ordered.map((e) => e.title), ['Birthday', 'Standup']);
+    });
+
+    test('events sharing a time keep the order they were read in', () {
+      final ordered = CalendarEvent.inDayOrder([
+        allDay('Birthday'),
+        timed('Dentist', DateTime(2024, 1, 1, 10)),
+        allDay('Holiday'),
+        timed('Standup', DateTime(2024, 1, 1, 10)),
+        timed('Run', DateTime(2024, 1, 1, 8)),
+      ]);
+
+      expect(ordered.map((e) => e.title),
+          ['Birthday', 'Holiday', 'Run', 'Dentist', 'Standup']);
     });
   });
 

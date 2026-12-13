@@ -194,6 +194,44 @@ class MarkdownParser {
     return events;
   }
 
+  /// Where [line] stands among the events of its day, in minutes since
+  /// midnight, the way `CalendarEvent.orderMinutes` gives it for an event that
+  /// was read: an event with no time — and a line that is no event — stands
+  /// before every time of the day.
+  static int eventOrderOf(String line) {
+    final m = eventLine.firstMatch(line);
+    return m == null
+        ? CalendarEvent.beforeAnyTime
+        : int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+  }
+
+  /// What the event [line] says, the `@` and its time left out, or null when
+  /// [line] is no event line.
+  static String? eventTitleOf(String line) {
+    final timed = eventLine.firstMatch(line);
+    if (timed != null) return timed.group(3)!.trim();
+    return allDayEventLine.firstMatch(line)?.group(1)?.trim();
+  }
+
+  /// [blocks], each an event line with the lines under it, in the order a day
+  /// shows its events: one with no time first, then by hour, and among events
+  /// sharing an hour — or having none — in the order they came in. Events are
+  /// few in a day, so the order they came in is worth keeping over the shuffle
+  /// a sort makes of the events it cannot tell apart.
+  static List<String> sortedEventBlocks(Iterable<String> blocks) {
+    int orderOf(String block) => eventOrderOf(block.split('\n').first.trim());
+
+    final ordered = <String>[];
+    for (final block in blocks) {
+      var at = 0;
+      while (at < ordered.length && orderOf(ordered[at]) <= orderOf(block)) {
+        at++;
+      }
+      ordered.insert(at, block);
+    }
+    return ordered;
+  }
+
   /// The block the item at [from] holds, as the text of its description: every
   /// line trimmed, so an empty one is exactly `` — a block may hold empty lines
   /// between its paragraphs, never around them.

@@ -9,7 +9,8 @@ import java.util.Locale
 object MarkdownParser {
     private const val TAG = "MarkdownParser"
     
-    private val EVENT_REGEX = Regex("""@(\d{1,2}):(\d{2})""")
+    private val EVENT_REGEX =
+        Regex("""^\s*[-*+]\s*@(?:([0-9]{1,2}):([0-9]{2}))?\s+(\S.*)$""")
     private val TODO_REGEX = Regex("""^\s*[-*+]\s*\[\s*([xX\s])\s*\]\s+(.+)$""")
     
     private const val MAX_EVENTS = 3
@@ -17,34 +18,35 @@ object MarkdownParser {
     
     /**
      * Parse events from content (limit to MAX_EVENTS)
+     *
+     * An event with no time - "- @ Birthday of Sam" - runs the whole day, so it
+     * is listed before the timed ones, which follow by hour. A word that runs
+     * into the @ without a space is prose, not an event.
      */
     fun parseEvents(content: String): List<String> {
-        val events = mutableListOf<String>()
-        
+        val allDay = mutableListOf<String>()
+        val timed = mutableListOf<Pair<Int, String>>()
+
         for (line in content.lines()) {
-            if (events.size >= MAX_EVENTS) break
-            
-            val match = EVENT_REGEX.find(line)
-            if (match != null) {
-                try {
-                    val hour = match.groupValues[1].toIntOrNull()
-                    val minute = match.groupValues[2]
-                    
-                    if (hour != null) {
-                        val time = String.format(Locale.US, "%02d:%s", hour, minute)
-                        val eventTitle = line.replace(EVENT_REGEX, "").trim()
-                        
-                        if (eventTitle.isNotEmpty()) {
-                            val event = "$time $eventTitle"
-                            events.add(event)
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error parsing an event line", e)
-                }
+            val match = EVENT_REGEX.find(line.trim()) ?: continue
+            val title = match.groupValues[3].trim()
+            if (title.isEmpty()) continue
+
+            val hour = match.groupValues[1].toIntOrNull()
+            val minute = match.groupValues[2].toIntOrNull()
+            if (hour == null && minute == null) {
+                allDay.add(title)
+            } else if (hour != null && minute != null && hour <= 23 && minute <= 59) {
+                timed.add(
+                    hour * 60 + minute to
+                        String.format(Locale.US, "%02d:%02d %s", hour, minute, title)
+                )
             }
         }
-        
+
+        timed.sortBy { it.first }
+        val events = (allDay + timed.map { it.second }).take(MAX_EVENTS)
+
         Log.d(TAG, "Parsed ${events.size} events")
         return events
     }
