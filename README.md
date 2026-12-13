@@ -75,7 +75,7 @@ Morning run along the river, 6 km.
 Idea: one Markdown file per day, readable forever.
 ```
 
-The section headers are matched by configurable patterns, so you can rename them.
+The section headers are matched by configurable patterns, so you can rename them. A chapter holds the chapters written under it: a `### Yesterday` under `# 📝 Logs` is still the logs, and a line written there is a log.
 
 A line can also say what it is: `- ! Bought the milk` is a log and `- & Idea: readable forever` a note, wherever they sit. A line that stays silent about it is a log in the Logs chapter and a note everywhere else. A todo, a log or a note holds whatever you indent under it, as an event does, and shows it under its line.
 

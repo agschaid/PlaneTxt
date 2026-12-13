@@ -40,8 +40,15 @@ class MarkdownParser {
   /// outside the logs chapter.
   static final RegExp noteLine = RegExp(r'^\s*[-*+]\s*&(?:\s|$)');
 
-  /// Matches any header (level 1-6).
-  static final RegExp headerLine = RegExp(r'^\s*#{1,6}\s+');
+  /// Matches any header (level 1-6); group 1 holds its `#`s, which say how
+  /// deep the chapter is.
+  static final RegExp headerLine = RegExp(r'^\s*(#{1,6})\s+');
+
+  /// How deep the chapter [line] opens is: how many `#` it starts with, or 0
+  /// for a line that is no header. A chapter holds every header deeper than
+  /// its own, which is what makes a sub-chapter part of it.
+  static int headerLevel(String line) =>
+      headerLine.firstMatch(line)?.group(1)!.length ?? 0;
 
   /// Matches a non-task bullet line (used by parseNotes).
   static final RegExp _bulletLine = RegExp(r'^\s*[-*+]\s+');
@@ -93,28 +100,25 @@ class MarkdownParser {
 
   /// Split the free text of [content] between logs and notes. A line that
   /// says what it is — `- !` for a log, `- &` for a note — is one wherever it
-  /// sits; a line that does not is a log under the first header matching
-  /// [logHeaderRegex] and a note everywhere else. Bullet and marker are
-  /// stripped, so what the day shows is the text the user wrote, and a line
-  /// that says what it is keeps whatever is indented under it as its
-  /// description.
+  /// sits; a line that does not is a log in the first chapter [logHeaderRegex]
+  /// names and in that chapter's sub-chapters, and a note everywhere else.
+  /// Bullet and marker are stripped, so what the day shows is the text the
+  /// user wrote, and a line that says what it is keeps whatever is indented
+  /// under it as its description.
   static ({List<DayLine> notes, List<DayLine> logs}) parseFreeText(
     String content, {
     String? logHeaderRegex,
   }) {
     final notes = <DayLine>[];
     final logs = <DayLine>[];
-    final logHeader = _headerRegex(logHeaderRegex);
+    final logChapter = _Chapter(_headerRegex(logHeaderRegex));
     final lines = splitLines(content);
     final seen = _read(lines);
     var inLogs = false;
-    var logsSeen = false;
     for (var i = 0; i < lines.length; i++) {
       final kind = seen.kinds[i];
       if (kind == _LineKind.header) {
-        // Only the first matching section holds the logs, as for inserts.
-        inLogs = !logsSeen && logHeader != null && logHeader.hasMatch(lines[i]);
-        logsSeen |= inLogs;
+        inLogs = logChapter.holds(lines[i]);
         continue;
       }
       final trimmed = lines[i].trim();
@@ -398,6 +402,31 @@ class MarkdownParser {
       Log.w('MarkdownParser: invalid header pattern "$pattern"', error: e);
       return null;
     }
+  }
+}
+
+/// A chapter a header pattern names, followed as the day is read a line at a
+/// time. It opens at the first header the pattern matches — a later one that
+/// matches too is a chapter of its own, which is what the app looks in when it
+/// inserts — and holds every header deeper than that one, so a sub-chapter
+/// counts as part of it. A header of the chapter's own level or shallower is
+/// the next chapter, and closes it.
+class _Chapter {
+  _Chapter(this._pattern);
+
+  final RegExp? _pattern;
+  bool _open = false;
+  bool _seen = false;
+  int _level = 0;
+
+  /// Whether a line written under [header] stands inside the chapter.
+  bool holds(String header) {
+    final level = MarkdownParser.headerLevel(header);
+    if (_open && level > _level) return true; // a sub-chapter: still inside
+    _open = !_seen && (_pattern?.hasMatch(header) ?? false);
+    _seen |= _open;
+    _level = level;
+    return _open;
   }
 }
 

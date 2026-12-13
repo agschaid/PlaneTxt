@@ -418,6 +418,104 @@ idea: plain text
     });
   });
 
+  group('how far a chapter reaches', () {
+    const logHeader = r'^#{1,2}\s+.*(Journal|Logs?)';
+
+    test('a sub-chapter is part of the chapter above it', () {
+      final text = _freeText('''
+# 📝 Logs
+a line of the chapter
+## Yesterday
+a line of a sub-chapter
+''', logHeaderRegex: logHeader);
+      expect(text.logs, [
+        'a line of the chapter',
+        'a line of a sub-chapter',
+      ]);
+      expect(text.notes, isEmpty);
+    });
+
+    test('a chapter as deep as the chapter is the next one', () {
+      final text = _freeText('''
+## Journal
+a log
+## Todos
+prose of the todos chapter
+''', logHeaderRegex: logHeader);
+      expect(text.logs, ['a log']);
+      expect(text.notes, ['prose of the todos chapter']);
+    });
+
+    test('a shallower header closes the chapter', () {
+      final text = _freeText('''
+## Journal
+a log
+### deep in the logs
+still a log
+# Something else
+prose again
+''', logHeaderRegex: logHeader);
+      expect(text.logs, ['a log', 'still a log']);
+      expect(text.notes, ['prose again']);
+    });
+
+    test('only the first chapter the pattern names holds the logs', () {
+      final text = _freeText('''
+# 📝 Logs
+the logs
+# 🗒️ Notes
+a note
+# 📝 Logs
+prose of a second chapter of the same name
+''', logHeaderRegex: logHeader);
+      expect(text.logs, ['the logs']);
+      expect(text.notes, [
+        'a note',
+        'prose of a second chapter of the same name',
+      ]);
+    });
+
+    test('a sub-chapter named by the pattern is no second chapter', () {
+      final text = _freeText('''
+# 📝 Logs
+the logs
+### 📝 Logs
+a log under a sub-chapter of the same name
+''', logHeaderRegex: logHeader);
+      expect(text.logs, [
+        'the logs',
+        'a log under a sub-chapter of the same name',
+      ]);
+    });
+
+    test('a marker still says what a line is inside a sub-chapter', () {
+      final text = _freeText('''
+# 📝 Logs
+## Yesterday
+- ! a log says so
+- & and a note says so
+prose
+''', logHeaderRegex: logHeader);
+      expect(text.logs, ['a log says so', 'prose']);
+      expect(text.notes, ['and a note says so']);
+    });
+  });
+
+  group('MarkdownParser.headerLevel', () {
+    test('counts the hashes of a header', () {
+      expect(MarkdownParser.headerLevel('# One'), 1);
+      expect(MarkdownParser.headerLevel('###### Six'), 6);
+      expect(MarkdownParser.headerLevel('   ## Indented'), 2);
+    });
+
+    test('is nothing for a line that is no header', () {
+      expect(MarkdownParser.headerLevel('plain prose'), 0);
+      expect(MarkdownParser.headerLevel('#nospace'), 0);
+      expect(MarkdownParser.headerLevel('####### Seven'), 0);
+      expect(MarkdownParser.headerLevel(''), 0);
+    });
+  });
+
   group('an explicit marker says what a line is', () {
     ({List<String> logs, List<String> notes}) freeText(String content) =>
         _freeText(content);
