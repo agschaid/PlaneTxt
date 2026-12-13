@@ -301,6 +301,23 @@ void main() {
       expect(editorText(tester), '1. one\n2. ');
     });
 
+    testWidgets('Enter continues an event, hour or none', (tester) async {
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '- @14:05 Dentist');
+      expect(editorText(tester), '- @14:05 Dentist\n- @14:05 ');
+
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '- @ Birthday');
+      expect(editorText(tester), '- @ Birthday\n- @ ');
+    });
+
+    testWidgets('Enter on an empty event ends the list', (tester) async {
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '- @ Meeting\n- @ ');
+
+      expect(editorText(tester), '- @ Meeting\n');
+    });
+
     testWidgets('a text mostly in Persian is edited right to left (#7)',
         (tester) async {
       await tester.pumpWidget(editor(initial: '## Notes\nbuy milk'));

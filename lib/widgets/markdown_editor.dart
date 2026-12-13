@@ -638,8 +638,10 @@ class MarkdownEditorState extends State<MarkdownEditor>
 class _MarkdownInputFormatter extends TextInputFormatter {
   static final RegExp _todoItem =
       RegExp(r'^(\s*)([-*+])\s*\[\s*[xX\s]\s*\]\s*(.*)$');
+  // `- @14:05 Dentist` and `- @ Birthday`: the hour is there or not, the
+  // marker to continue with is the same either way.
   static final RegExp _eventItem =
-      RegExp(r'^(\s*)([-*+]\s+@\d{1,2}:\d{2}\s+)(.*)$');
+      RegExp(r'^(\s*)([-*+]\s+@(?:\d{1,2}:\d{2})?\s+)(.*)$');
   static final RegExp _numberedItem = RegExp(r'^(\s*)(\d+)([.)]\s+)(.*)$');
   static final RegExp _bulletItem = RegExp(r'^(\s*)([-*+]\s+)(.*)$');
 

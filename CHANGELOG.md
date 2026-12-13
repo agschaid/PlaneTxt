@@ -13,6 +13,7 @@
 - Quick add: an "All day" box for an event of the whole day, which leaves the hour alone
 - Settings: the morning hour that reminds of the events of a whole day, or none at all
 - An all-day event shared from a calendar comes in as an event with no time, rather than one starting at midnight
+- In the editor, pressing Enter after an event line carries its `- @` marker on to the next line
 
 ### Fixed
 - The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches
