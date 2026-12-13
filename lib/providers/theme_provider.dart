@@ -27,6 +27,8 @@ class ThemeProvider extends ChangeNotifier {
   String _todoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)';
   String _eventHeaderRegex = r'^#{1,2}\s+.*Events?';
   String _logHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)';
+  String _notesHeaderRegex = AppConstants.defaultNotesHeaderRegex;
+  bool _notesOnlyInNotesChapter = false;
   static const String _themeKey = 'theme_mode';
   static const String _appThemeKey = 'app_theme';
   static const String _storagePathKey = 'storage_path';
@@ -56,6 +58,14 @@ class ThemeProvider extends ChangeNotifier {
   String get todoHeaderRegex => _todoHeaderRegex;
   String get eventHeaderRegex => _eventHeaderRegex;
   String get logHeaderRegex => _logHeaderRegex;
+
+  /// The chapter whose lines the day keeps as notes, once the day is asked to
+  /// keep its unmarked lines there.
+  String get notesHeaderRegex => _notesHeaderRegex;
+
+  /// Whether a line that says nothing about itself is a note only in the
+  /// chapter of the notes, and prose everywhere else.
+  bool get notesOnlyInNotesChapter => _notesOnlyInNotesChapter;
 
   bool get isInitialized => true;
 
@@ -95,6 +105,10 @@ class ThemeProvider extends ChangeNotifier {
         prefs.getString(_eventHeaderRegexKey) ?? r'^#{1,2}\s+.*Events?';
     _logHeaderRegex =
         prefs.getString(_logHeaderRegexKey) ?? r'^#{1,2}\s+.*(Journal|Logs?)';
+    _notesHeaderRegex = prefs.getString(AppConstants.notesHeaderRegexKey) ??
+        AppConstants.defaultNotesHeaderRegex;
+    _notesOnlyInNotesChapter =
+        prefs.getBool(AppConstants.notesOnlyInNotesChapterKey) ?? false;
 
     unawaited(_runInitSideEffects(prefs));
     Log.i('🚀 ThemeProvider: Initialization completed');
@@ -292,6 +306,22 @@ class ThemeProvider extends ChangeNotifier {
     _logHeaderRegex = regex;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_logHeaderRegexKey, regex);
+    notifyListeners();
+  }
+
+  Future<void> setNotesHeaderRegex(String regex) async {
+    _notesHeaderRegex = regex;
+    final prefs = SharedPrefsService.instance;
+    await prefs.setString(AppConstants.notesHeaderRegexKey, regex);
+    notifyListeners();
+  }
+
+  /// Keeps the lines that say nothing about themselves in the chapter of the
+  /// notes, and reads them as prose everywhere else.
+  Future<void> setNotesOnlyInNotesChapter(bool value) async {
+    _notesOnlyInNotesChapter = value;
+    await SharedPrefsService.instance
+        .setBool(AppConstants.notesOnlyInNotesChapterKey, value);
     notifyListeners();
   }
 

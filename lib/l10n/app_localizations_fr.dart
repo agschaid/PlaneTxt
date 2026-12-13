@@ -66,6 +66,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get prefsSectionHeaders => 'En-têtes';
 
   @override
+  String get prefsSectionContent => 'Contenu';
+
+  @override
   String get prefsSectionWidgetHealth => 'État du widget';
 
   @override
@@ -228,6 +231,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reconnaît « # Logs », « ## Journal », « # 📝 Logs », etc.';
 
   @override
+  String get headersNotesTitle => 'Motif de l’en-tête des notes';
+
+  @override
+  String get headersNotesDescription =>
+      'Définissez l’expression régulière qui reconnaît le chapitre où les notes du jour sont gardées.';
+
+  @override
+  String get headersNotesExample =>
+      'Reconnaît « # Notes », « ## Ideas », « # 🗒️ Notes », etc.';
+
+  @override
   String get headersNoPattern => 'Aucun motif défini';
 
   @override
@@ -252,6 +266,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String headersInvalid(String error) {
     return 'Expression régulière invalide : $error';
   }
+
+  @override
+  String get contentNotesInChapterTitle =>
+      'Limiter les notes non marquées au chapitre Notes';
+
+  @override
+  String get contentNotesInChapterSubtitle =>
+      'Une ligne sans & n’est une note que sous le chapitre Notes et ses sous-chapitres. Ailleurs, c’est du texte, que le jour ne montre que dans l’éditeur.';
 
   @override
   String get remindersTitle => 'Rappels des événements';

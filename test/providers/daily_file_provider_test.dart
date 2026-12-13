@@ -92,6 +92,15 @@ void main() {
   group('DailyFileProvider free text', () {
     const logHeader = r'^#{1,2}\s+.*(Journal|Logs?)';
 
+    /// The rules a day is read with: [logs] and [notes] are the patterns of
+    /// the chapters they hold, and [only] says whether an unmarked line is
+    /// prose outside the chapter of the notes.
+    FreeTextRules read({String? logs, String? notes, bool only = false}) => (
+          logHeaderRegex: logs ?? logHeader,
+          notesHeaderRegex: notes,
+          notesOnlyInNotesChapter: only,
+        );
+
     List<String> texts(List<DayLine> lines) =>
         lines.map((l) => l.text).toList();
 
@@ -100,14 +109,66 @@ void main() {
           .writeAsStringSync('# Logs\n- 08:10 run\n\n# Notes\nidea');
       await provider.ensureDailyFileLoaded('20261011');
 
-      expect(texts(provider.getLogs('20261011', logHeader)), ['08:10 run']);
-      expect(
-          texts(provider.getNotes('20261011', logHeaderRegex: logHeader)),
-          ['idea']);
+      expect(texts(provider.getLogs('20261011', read())), ['08:10 run']);
+      expect(texts(provider.getNotes('20261011', read())), ['idea']);
       // Another pattern (the user edited it): parsed again.
       expect(
-          texts(provider.getNotes('20261011', logHeaderRegex: r'^# Nothing')),
+          texts(provider.getNotes('20261011', read(logs: r'^# Nothing'))),
           ['08:10 run', 'idea']);
+    });
+
+    test('keeps the notes of a day in the chapter it is asked to keep',
+        () async {
+      daily('20261011').writeAsStringSync('''
+# Logs
+- 08:10 run
+
+# Todos
+prose of the todos chapter
+
+# Notes
+an idea
+### Ideas
+a line of a sub-chapter
+
+- & a note says what it is
+''');
+      await provider.ensureDailyFileLoaded('20261011');
+
+      expect(
+          texts(provider.getNotes('20261011', read())),
+          [
+            'prose of the todos chapter',
+            'an idea',
+            'a line of a sub-chapter',
+            'a note says what it is',
+          ]);
+
+      // The switch on: the chapter of the notes holds the unmarked lines, and
+      // so do its sub-chapters. Prose elsewhere is read and shown nowhere.
+      expect(
+          texts(provider.getNotes('20261011',
+              read(notes: r'^#{1,2}\s+.*Notes?', only: true))),
+          ['an idea', 'a line of a sub-chapter', 'a note says what it is']);
+
+      // A note that says what it is stays a note, chapter or none. The
+      // chapter may itself be a sub-chapter, when the pattern says so.
+      expect(
+          texts(provider.getNotes('20261011',
+              read(notes: r'^#+\s+.*Ideas?', only: true))),
+          ['a line of a sub-chapter', 'a note says what it is']);
+    });
+
+    test('reads a day again once the rules of the notes change', () async {
+      daily('20261011')
+          .writeAsStringSync('# Logs\n- 08:10 run\n\n# Notes\nidea');
+      await provider.ensureDailyFileLoaded('20261011');
+
+      final inChapter = read(notes: r'^# Nothing', only: true);
+      expect(texts(provider.getNotes('20261011', inChapter)), isEmpty);
+      // The same day, the switch back off: the memoised answer no longer
+      // holds, and the note of the Notes chapter is a note again.
+      expect(texts(provider.getNotes('20261011', read())), ['idea']);
     });
   });
   group('DailyFileProvider.getCalendarEvents', () {

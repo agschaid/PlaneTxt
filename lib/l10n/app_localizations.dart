@@ -212,6 +212,12 @@ abstract class AppLocalizations {
   /// **'Header Preferences'**
   String get prefsSectionHeaders;
 
+  /// Title of the settings section about what the lines of a day mean
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get prefsSectionContent;
+
   /// Title of the settings section that checks the home screen widget (Android)
   ///
   /// In en, this message translates to:
@@ -494,6 +500,24 @@ abstract class AppLocalizations {
   /// **'Matches \"# Logs\", \"## Journal\", \"# 📝 Logs\", etc.'**
   String get headersLogExample;
 
+  /// Settings tile and dialog title: regex of the chapter that holds the notes of a day
+  ///
+  /// In en, this message translates to:
+  /// **'Notes Header Pattern'**
+  String get headersNotesTitle;
+
+  /// Explanation in the notes header pattern dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Set a regex pattern to match the chapter where the notes of a day are kept.'**
+  String get headersNotesDescription;
+
+  /// Explains the example notes header regex; the quoted headers are file content, keep them as is
+  ///
+  /// In en, this message translates to:
+  /// **'Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.'**
+  String get headersNotesExample;
+
   /// Subtitle of a header pattern tile when no regex is set
   ///
   /// In en, this message translates to:
@@ -536,6 +560,18 @@ abstract class AppLocalizations {
   /// **'Invalid regex pattern: {error}'**
   String headersInvalid(String error);
 
+  /// Settings switch title: only the notes chapter holds the lines of a day that carry no note marker
+  ///
+  /// In en, this message translates to:
+  /// **'Limit unmarked notes to the Notes chapter'**
+  String get contentNotesInChapterTitle;
+
+  /// Subtitle of the switch that keeps unmarked lines in the notes chapter; & is the note marker as the user writes it, keep it as is
+  ///
+  /// In en, this message translates to:
+  /// **'A line without & is a note only under the Notes chapter and its sub-chapters. Elsewhere it is prose, which the day shows nowhere but the editor.'**
+  String get contentNotesInChapterSubtitle;
+
   /// Settings tile and dialog title: delay of the event reminders
   ///
   /// In en, this message translates to:
@@ -566,19 +602,19 @@ abstract class AppLocalizations {
   /// **'{minutes, plural, =1{1 minute before} other{{minutes} minutes before}}'**
   String remindersMinutesBefore(int minutes);
 
-  /// Settings tile: the reminder of the events that run the whole day
+  /// Settings tile: reminding of the events of a whole day
   ///
   /// In en, this message translates to:
   /// **'All day events'**
   String get allDayRemindersTitle;
 
-  /// Reminder choice: leave the events that run the whole day unreminded
+  /// Reminder choice: leave the events of a whole day unreminded
   ///
   /// In en, this message translates to:
   /// **'None'**
   String get allDayRemindersNone;
 
-  /// Subtitle of the all day reminder tile when a hour was chosen
+  /// Subtitle of the all day reminder tile when an hour was chosen
   ///
   /// In en, this message translates to:
   /// **'Every day at {time}'**

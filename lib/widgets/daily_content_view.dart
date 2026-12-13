@@ -11,8 +11,8 @@ class DailyContentView extends StatelessWidget {
   final DailyFileProvider dailyFileProvider;
   final String dateString;
 
-  /// Header pattern of the logs section, shown apart from the notes.
-  final String logHeaderRegex;
+  /// How the day tells its logs and its notes apart.
+  final FreeTextRules rules;
 
   /// Opens the day in the editor, on a double tap outside the tasks.
   final VoidCallback? onOpenEditor;
@@ -28,7 +28,7 @@ class DailyContentView extends StatelessWidget {
     super.key,
     required this.dailyFileProvider,
     required this.dateString,
-    required this.logHeaderRegex,
+    required this.rules,
     this.onOpenEditor,
     this.onToggleTask,
     this.pendingTasks = const {},
@@ -59,14 +59,13 @@ class DailyContentView extends StatelessWidget {
             _TextSection(
               icon: Icons.history_edu,
               title: context.l10n.dayLogs,
-              lines: dailyFileProvider.getLogs(dateString, logHeaderRegex),
+              lines: dailyFileProvider.getLogs(dateString, rules),
             ),
             const SizedBox(height: 12),
             _TextSection(
               icon: Icons.notes,
               title: context.l10n.dayNotes,
-              lines: dailyFileProvider.getNotes(dateString,
-                  logHeaderRegex: logHeaderRegex),
+              lines: dailyFileProvider.getNotes(dateString, rules),
             ),
           ],
         )),

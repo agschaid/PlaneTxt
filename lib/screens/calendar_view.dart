@@ -242,13 +242,17 @@ class _CalendarViewState extends State<CalendarView> {
         if (dailyFile == null)
           _buildEmptyDay(dailyFileProvider, dateString, isToday)
         else
-          Selector<ThemeProvider, String>(
-            selector: (_, theme) => theme.logHeaderRegex,
+          Selector<ThemeProvider, FreeTextRules>(
+            selector: (_, theme) => (
+              logHeaderRegex: theme.logHeaderRegex,
+              notesHeaderRegex: theme.notesHeaderRegex,
+              notesOnlyInNotesChapter: theme.notesOnlyInNotesChapter,
+            ),
             // The callbacks use the view's context, not the builder's.
-            builder: (_, logHeaderRegex, __) => DailyContentView(
+            builder: (_, rules, __) => DailyContentView(
               dailyFileProvider: dailyFileProvider,
               dateString: dateString,
-              logHeaderRegex: logHeaderRegex,
+              rules: rules,
               onOpenEditor: () =>
                   _openDailyEditor(context, dailyFileProvider, dateString),
               onToggleTask: (task, done) =>

@@ -6,6 +6,7 @@ import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt/utils/markdown_parser.dart';
 import 'package:planetxt/widgets/daily_content_view.dart';
 import 'package:planetxt/widgets/inline_markdown.dart';
 
@@ -17,6 +18,14 @@ void main() {
 
   const date = '20261011';
   const logHeader = r'^#{1,2}\s+.*(Journal|Logs?)';
+
+  /// The rules the day is read with: the logs chapter the app ships with, and
+  /// notes wherever a line says nothing about itself.
+  const dayRules = (
+    logHeaderRegex: logHeader,
+    notesHeaderRegex: null,
+    notesOnlyInNotesChapter: false,
+  );
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('planetxt_day_view_');
@@ -37,7 +46,7 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  Future<void> pumpDay(WidgetTester tester) async {
+  Future<void> pumpDay(WidgetTester tester, {FreeTextRules? rules}) async {
     await tester.runAsync(() => provider.ensureDailyFileLoaded(date));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -45,7 +54,7 @@ void main() {
           child: DailyContentView(
             dailyFileProvider: provider,
             dateString: date,
-            logHeaderRegex: logHeader,
+            rules: rules ?? dayRules,
             onOpenEditor: () => editorOpenings++,
             onToggleTask: (task, done) =>
                 toggles.add((text: task.text, done: done)),
@@ -79,7 +88,7 @@ void main() {
         body: DailyContentView(
           dailyFileProvider: provider,
           dateString: date,
-          logHeaderRegex: logHeader,
+          rules: dayRules,
           pendingTasks: {line: true},
         ),
       ),
@@ -112,6 +121,28 @@ void main() {
     expect(find.text('Logs'), findsOneWidget);
     expect(find.text('ran 5 km'), findsOneWidget);
     expect(find.text('idea'), findsOneWidget);
+  });
+
+  testWidgets('keeps an unmarked line out of the notes, once the day is '
+      'asked to', (tester) async {
+    File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync('# Todos\n'
+        '- [ ] buy milk\nprose of the todos chapter\n\n'
+        '# Logs\nran 5 km\n\n# Notes\nidea\n### Ideas\na sub-chapter note\n\n'
+        '- & a note says what it is\n');
+    await pumpDay(tester, rules: (
+      logHeaderRegex: logHeader,
+      notesHeaderRegex: r'^#{1,2}\s+.*Notes?',
+      notesOnlyInNotesChapter: true,
+    ));
+
+    // The Notes section holds the chapter and its sub-chapters, and the note
+    // that says what it is; the prose of the todos chapter is shown nowhere.
+    expect(find.text('idea'), findsOneWidget);
+    expect(find.text('a sub-chapter note'), findsOneWidget);
+    expect(find.text('a note says what it is'), findsOneWidget);
+    expect(find.text('prose of the todos chapter'), findsNothing);
+    // The logs are the logs, chapter or none.
+    expect(find.text('ran 5 km'), findsOneWidget);
   });
 
   testWidgets('renders the markdown of an event and of its description',

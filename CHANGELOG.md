@@ -14,6 +14,7 @@
 - Settings: the morning hour that reminds of the events of a whole day, or none at all
 - An all-day event shared from a calendar comes in as an event with no time, rather than one starting at midnight
 - In the editor, pressing Enter after an event line carries its `- @` marker on to the next line
+- Settings: a pattern for the notes chapter, and a switch that keeps the lines with no marker in it alone, so the rest of the day is prose rather than a note
 
 ### Changed
 - A chapter now holds the chapters written under it, so a line under `## Yesterday`, itself under `# 📝 Logs`, is a log where it used to be a note

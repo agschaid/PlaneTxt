@@ -66,6 +66,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prefsSectionHeaders => 'Header Preferences';
 
   @override
+  String get prefsSectionContent => 'Content';
+
+  @override
   String get prefsSectionWidgetHealth => 'Widget Health';
 
   @override
@@ -227,6 +230,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Matches \"# Logs\", \"## Journal\", \"# 📝 Logs\", etc.';
 
   @override
+  String get headersNotesTitle => 'Notes Header Pattern';
+
+  @override
+  String get headersNotesDescription =>
+      'Set a regex pattern to match the chapter where the notes of a day are kept.';
+
+  @override
+  String get headersNotesExample =>
+      'Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.';
+
+  @override
   String get headersNoPattern => 'No pattern set';
 
   @override
@@ -250,6 +264,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String headersInvalid(String error) {
     return 'Invalid regex pattern: $error';
   }
+
+  @override
+  String get contentNotesInChapterTitle =>
+      'Limit unmarked notes to the Notes chapter';
+
+  @override
+  String get contentNotesInChapterSubtitle =>
+      'A line without & is a note only under the Notes chapter and its sub-chapters. Elsewhere it is prose, which the day shows nowhere but the editor.';
 
   @override
   String get remindersTitle => 'Event reminders';

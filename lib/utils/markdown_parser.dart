@@ -102,23 +102,39 @@ class MarkdownParser {
   /// says what it is — `- !` for a log, `- &` for a note — is one wherever it
   /// sits; a line that does not is a log in the first chapter [logHeaderRegex]
   /// names and in that chapter's sub-chapters, and a note everywhere else.
-  /// Bullet and marker are stripped, so what the day shows is the text the
-  /// user wrote, and a line that says what it is keeps whatever is indented
-  /// under it as its description.
+  /// With [notesOnlyInNotesChapter], which is the user's choice, a line that
+  /// says nothing about itself is a note only in the first chapter
+  /// [notesHeaderRegex] names and in that chapter's sub-chapters: elsewhere it
+  /// is prose, which the day keeps to itself. A pattern that is missing or
+  /// broken says nothing, and the day keeps its unmarked lines as notes, as it
+  /// always did. Bullet and marker are stripped, so what the day shows is the
+  /// text the user wrote, and a line that says what it is keeps whatever is
+  /// indented under it as its description.
   static ({List<DayLine> notes, List<DayLine> logs}) parseFreeText(
     String content, {
     String? logHeaderRegex,
+    String? notesHeaderRegex,
+    bool notesOnlyInNotesChapter = false,
   }) {
     final notes = <DayLine>[];
     final logs = <DayLine>[];
     final logChapter = _Chapter(_headerRegex(logHeaderRegex));
+    final notesChapter = _Chapter(
+        notesOnlyInNotesChapter ? _headerRegex(notesHeaderRegex) : null);
+    // A day that cannot say which chapter holds its notes — no pattern, or one
+    // the reader cannot compile — keeps its unmarked lines as notes, as it
+    // always did: a setting that breaks should hide nothing.
+    final scoped = notesOnlyInNotesChapter && notesChapter.reads;
     final lines = splitLines(content);
     final seen = _read(lines);
     var inLogs = false;
+    // A line written above every header stands in no chapter at all.
+    var inNotes = !scoped;
     for (var i = 0; i < lines.length; i++) {
       final kind = seen.kinds[i];
       if (kind == _LineKind.header) {
         inLogs = logChapter.holds(lines[i]);
+        if (scoped) inNotes = notesChapter.holds(lines[i]);
         continue;
       }
       final trimmed = lines[i].trim();
@@ -136,6 +152,9 @@ class MarkdownParser {
       };
       if (text.isEmpty) continue;
       final isLog = kind == _LineKind.log || (kind == _LineKind.text && inLogs);
+      // A line that says nothing about itself, in a chapter that holds no
+      // notes, is prose: the day reads it, and shows it nowhere.
+      if (!isLog && kind == _LineKind.text && !inNotes) continue;
       (isLog ? logs : notes).add((
         text: text,
         // Only a line that says what it is is an item with a block of its own;
@@ -419,6 +438,10 @@ class _Chapter {
   bool _seen = false;
   int _level = 0;
 
+  /// Whether the pattern is there to read at all: an empty or broken one says
+  /// nothing about the day.
+  bool get reads => _pattern != null;
+
   /// Whether a line written under [header] stands inside the chapter.
   bool holds(String header) {
     final level = MarkdownParser.headerLevel(header);
@@ -448,6 +471,17 @@ typedef DayLine = ({String text, String description});
 
 /// The free text of a day: its logs and its notes.
 typedef FreeText = ({List<DayLine> notes, List<DayLine> logs});
+
+/// How the day tells its free text apart: the patterns of the chapters that
+/// hold its logs and its notes, and whether a line that says nothing about
+/// itself is prose outside the chapter of the notes. Rules are equal when they
+/// say the same thing, which is how the day provider knows a memoised day
+/// still answers them.
+typedef FreeTextRules = ({
+  String? logHeaderRegex,
+  String? notesHeaderRegex,
+  bool notesOnlyInNotesChapter,
+});
 
 class TaskItem {
   final String text;

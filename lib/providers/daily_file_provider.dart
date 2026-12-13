@@ -21,8 +21,8 @@ class _ParsedDaily {
   final List<TaskItem> tasks;
   final List<CalendarEvent> events; // in their day order
 
-  /// Free text split with [logHeaderRegex], computed on first use.
-  String? logHeaderRegex;
+  /// Free text split with [rules], computed on first use.
+  FreeTextRules? rules;
   FreeText? freeText;
   _ParsedDaily(this.contentHash, this.tasks, this.events);
 }
@@ -530,23 +530,27 @@ class DailyFileProvider extends ChangeNotifier {
   /// Memoised tasks for a date — cheap to call from build methods.
   List<TaskItem> getTasks(String date) => _getParsed(date)?.tasks ?? const [];
 
-  /// Memoised free-text notes for a date, without the lines of the logs
-  /// section ([logHeaderRegex]) - cheap to call from build methods.
-  List<DayLine> getNotes(String date, {String? logHeaderRegex}) =>
-      _getFreeText(date, logHeaderRegex)?.notes ?? const [];
+  /// Memoised free-text notes for a date, read with [rules] - cheap to call
+  /// from build methods.
+  List<DayLine> getNotes(String date, FreeTextRules rules) =>
+      _getFreeText(date, rules)?.notes ?? const [];
 
-  /// Memoised lines of the logs section ([logHeaderRegex]) for a date.
-  List<DayLine> getLogs(String date, String logHeaderRegex) =>
-      _getFreeText(date, logHeaderRegex)?.logs ?? const [];
+  /// Memoised lines of the logs chapter for a date, read with [rules].
+  List<DayLine> getLogs(String date, FreeTextRules rules) =>
+      _getFreeText(date, rules)?.logs ?? const [];
 
-  FreeText? _getFreeText(String date, String? logHeaderRegex) {
+  FreeText? _getFreeText(String date, FreeTextRules rules) {
     final parsed = _getParsed(date);
     if (parsed == null) return null;
-    if (parsed.freeText == null || parsed.logHeaderRegex != logHeaderRegex) {
+    if (parsed.freeText == null || parsed.rules != rules) {
       parsed
-        ..logHeaderRegex = logHeaderRegex
-        ..freeText = MarkdownParser.parseFreeText(_byDate[date]!.content,
-            logHeaderRegex: logHeaderRegex);
+        ..rules = rules
+        ..freeText = MarkdownParser.parseFreeText(
+          _byDate[date]!.content,
+          logHeaderRegex: rules.logHeaderRegex,
+          notesHeaderRegex: rules.notesHeaderRegex,
+          notesOnlyInNotesChapter: rules.notesOnlyInNotesChapter,
+        );
     }
     return parsed.freeText;
   }

@@ -76,6 +76,10 @@
   "@prefsSectionHeaders": {
     "description": "Title of the settings section about the headers where todos, events and logs are inserted"
   },
+  "prefsSectionContent": "Content",
+  "@prefsSectionContent": {
+    "description": "Title of the settings section about what the lines of a day mean"
+  },
   "prefsSectionWidgetHealth": "Widget Health",
   "@prefsSectionWidgetHealth": {
     "description": "Title of the settings section that checks the home screen widget (Android)"
@@ -282,6 +286,18 @@
   "@headersLogExample": {
     "description": "Explains the example log header regex; the quoted headers are file content, keep them as is"
   },
+  "headersNotesTitle": "Notes Header Pattern",
+  "@headersNotesTitle": {
+    "description": "Settings tile and dialog title: regex of the chapter that holds the notes of a day"
+  },
+  "headersNotesDescription": "Set a regex pattern to match the chapter where the notes of a day are kept.",
+  "@headersNotesDescription": {
+    "description": "Explanation in the notes header pattern dialog"
+  },
+  "headersNotesExample": "Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.",
+  "@headersNotesExample": {
+    "description": "Explains the example notes header regex; the quoted headers are file content, keep them as is"
+  },
   "headersNoPattern": "No pattern set",
   "@headersNoPattern": {
     "description": "Subtitle of a header pattern tile when no regex is set"
@@ -321,6 +337,14 @@
         "example": "FormatException: Unterminated group"
       }
     }
+  },
+  "contentNotesInChapterTitle": "Limit unmarked notes to the Notes chapter",
+  "@contentNotesInChapterTitle": {
+    "description": "Settings switch title: only the notes chapter holds the lines of a day that carry no note marker"
+  },
+  "contentNotesInChapterSubtitle": "A line without & is a note only under the Notes chapter and its sub-chapters. Elsewhere it is prose, which the day shows nowhere but the editor.",
+  "@contentNotesInChapterSubtitle": {
+    "description": "Subtitle of the switch that keeps unmarked lines in the notes chapter; & is the note marker as the user writes it, keep it as is"
   },
   "remindersTitle": "Event reminders",
   "@remindersTitle": {

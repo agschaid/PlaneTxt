@@ -6,6 +6,7 @@ import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/screens/preferences/content_section.dart';
 import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
@@ -203,6 +204,26 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     onSave: tp.setLogHeaderRegex),
               ),
             ),
+            Consumer<ThemeProvider>(
+              builder: (context, tp, _) => HeaderPatternTile(
+                icon: Icons.sticky_note_2_outlined,
+                title: l10n.headersNotesTitle,
+                regex: tp.notesHeaderRegex,
+                onTap: () => showHeaderRegexDialog(context, tp,
+                    title: l10n.headersNotesTitle,
+                    currentRegex: tp.notesHeaderRegex,
+                    description: l10n.headersNotesDescription,
+                    example: AppConstants.defaultNotesHeaderRegex,
+                    exampleDescription: l10n.headersNotesExample,
+                    onSave: tp.setNotesHeaderRegex),
+              ),
+            ),
+          ]),
+
+          const Divider(),
+
+          _buildSection(context, title: l10n.prefsSectionContent, children: [
+            const NotesChapterTile(),
           ]),
 
           const Divider(),

@@ -39,13 +39,18 @@ List<String> _linesOf(List<DayLine> lines) =>
 /// What the day keeps as logs and as notes, in the readable form of the
 /// helpers above. [logHeaderRegex] decides which lines are logs; the pattern
 /// the app ships with is the default, and `null` leaves the day with notes
-/// only.
+/// only. [notesHeaderRegex] and [notesOnlyInNotesChapter] say which chapter
+/// holds the lines that say nothing about themselves.
 ({List<String> logs, List<String> notes}) _freeText(
   String content, {
   String? logHeaderRegex = _logsPattern,
+  String? notesHeaderRegex,
+  bool notesOnlyInNotesChapter = false,
 }) {
-  final text =
-      MarkdownParser.parseFreeText(content, logHeaderRegex: logHeaderRegex);
+  final text = MarkdownParser.parseFreeText(content,
+      logHeaderRegex: logHeaderRegex,
+      notesHeaderRegex: notesHeaderRegex,
+      notesOnlyInNotesChapter: notesOnlyInNotesChapter);
   return (logs: _linesOf(text.logs), notes: _linesOf(text.notes));
 }
 
@@ -513,6 +518,88 @@ prose
       expect(MarkdownParser.headerLevel('#nospace'), 0);
       expect(MarkdownParser.headerLevel('####### Seven'), 0);
       expect(MarkdownParser.headerLevel(''), 0);
+    });
+  });
+
+  group('the notes chapter as the only home of an unmarked line', () {
+    const notesPattern = r'^#{1,2}\s+.*Notes?';
+
+    const day = '''
+prose above every chapter
+
+# ✅ Todos
+- [ ] buy milk
+prose of the todos chapter
+
+# 📝 Logs
+a line of the logs
+
+# 🗒️ Notes
+an idea
+### Ideas
+a line of a sub-chapter
+
+- & a note says what it is, wherever it sits
+- ! a log says what it is, wherever it sits
+''';
+
+    test('says nothing while the day is not asked to', () {
+      // The pattern is there, the switch is off: the day reads as it always
+      // did, and every prose line is a note.
+      final text = _freeText(day, notesHeaderRegex: notesPattern);
+      expect(text.logs, [
+        'a line of the logs',
+        'a log says what it is, wherever it sits',
+      ]);
+      expect(text.notes, [
+        'prose above every chapter',
+        'prose of the todos chapter',
+        'an idea',
+        'a line of a sub-chapter',
+        'a note says what it is, wherever it sits',
+      ]);
+    });
+
+    test('holds the unmarked lines of its own, and nobody else’s', () {
+      final text = _freeText(day,
+          notesHeaderRegex: notesPattern, notesOnlyInNotesChapter: true);
+      // A line that is prose is in neither list: the day reads it and keeps it
+      // to itself.
+      expect(text.logs, [
+        'a line of the logs',
+        'a log says what it is, wherever it sits',
+      ]);
+      expect(text.notes, [
+        'an idea',
+        'a line of a sub-chapter',
+        'a note says what it is, wherever it sits',
+      ]);
+    });
+
+    test('leaves no implicit note to a day that has no such chapter', () {
+      final text = _freeText('''
+# ✅ Todos
+- [ ] buy milk
+prose of the todos chapter
+
+# 📝 Logs
+a line of the logs
+
+- & a note says what it is
+''', notesHeaderRegex: notesPattern, notesOnlyInNotesChapter: true);
+      expect(text.logs, ['a line of the logs']);
+      expect(text.notes, ['a note says what it is']);
+    });
+
+    test('is every day’s chapter when the pattern says nothing', () {
+      // A setting the reader cannot read hides no note: the day keeps its
+      // unmarked lines as notes, as it always did.
+      for (final pattern in [null, '', '(']) {
+        final text = _freeText('# Notes\nan idea\n\nprose elsewhere\n',
+            notesHeaderRegex: pattern, notesOnlyInNotesChapter: true);
+        expect(text.logs, isEmpty);
+        expect(text.notes, ['an idea', 'prose elsewhere']);
+      }
     });
   });
 

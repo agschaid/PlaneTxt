@@ -53,6 +53,10 @@ class AppConstants {
   static const String defaultEventHeaderRegex = r'^#{1,2}\s+.*Events?';
   static const String defaultLogHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)';
 
+  /// The chapter that holds the notes, for the day that is asked to keep its
+  /// unmarked lines there and only there.
+  static const String defaultNotesHeaderRegex = r'^#{1,2}\s+.*Notes?';
+
   // SharedPreferences keys
   static const String themeModeKey = 'theme_mode';
   static const String appThemeKey = 'app_theme';
@@ -90,6 +94,14 @@ class AppConstants {
   static const String widgetTextColorKey = 'widget_text_color';
   static const String todoHeaderRegexKey = 'todo_header_regex';
   static const String eventHeaderRegexKey = 'event_header_regex';
+
+  /// The chapter that holds the notes of a day.
+  static const String notesHeaderRegexKey = 'notes_header_regex';
+
+  /// Whether a line that says nothing about itself is a note only in the
+  /// chapter of the notes, and prose everywhere else.
+  static const String notesOnlyInNotesChapterKey =
+      'notes_only_in_notes_chapter';
 
   // Widget data keys
   static const String widgetDailyContentKey = 'widget_daily_content';
