@@ -17,16 +17,44 @@ List<String> _eventsOf(String content) =>
             '${e.description.replaceAll('\n', '⏎')}')
         .toList();
 
-/// One entry per todo, as `line index:text` in the whole file.
-List<String> _todosOf(String content) =>
-    MarkdownParser.parseTasks(content)
-        .map((t) => '${t.line}:${t.text}')
-        .toList();
+/// One entry per task, as `line index:text` in the whole file; `|` shows a
+/// description and `⏎` a newline it carries, as for an event.
+List<String> _todosOf(String content) => MarkdownParser.parseTasks(content)
+    .map((t) => '${t.line}:${t.text}${_suffix(t.description)}')
+    .toList();
 
-List<String> _notesOf(String content) => MarkdownParser.parseNotes(content);
+/// One entry per log or note, as its text, with `|` and `⏎` around a
+/// description, as for an event.
+List<String> _notesOf(String content) =>
+    _linesOf(MarkdownParser.parseNotes(content));
 
-List<String> _logsOf(String content) =>
-    MarkdownParser.parseFreeText(content, logHeaderRegex: _logsPattern).logs;
+List<String> _logsOf(String content) => _linesOf(MarkdownParser.parseFreeText(
+      content,
+      logHeaderRegex: _logsPattern,
+    ).logs);
+
+List<String> _linesOf(List<DayLine> lines) =>
+    lines.map((l) => '${l.text}${_suffix(l.description)}').toList();
+
+/// What the day keeps as logs and as notes, in the readable form of the
+/// helpers above. [logHeaderRegex] decides which lines are logs; the pattern
+/// the app ships with is the default, and `null` leaves the day with notes
+/// only.
+({List<String> logs, List<String> notes}) _freeText(
+  String content, {
+  String? logHeaderRegex = _logsPattern,
+}) {
+  final text =
+      MarkdownParser.parseFreeText(content, logHeaderRegex: logHeaderRegex);
+  return (logs: _linesOf(text.logs), notes: _linesOf(text.notes));
+}
+
+/// What the day shows under a line of its own, in the readable form the
+/// helpers above use: nothing when there is none, so a pin says no more than
+/// it has to.
+String _suffix(String description) => description.isEmpty
+    ? ''
+    : '|${description.replaceAll('\n', '⏎')}';
 
 void main() {
   group('MarkdownParser.parseTasks', () {
@@ -127,7 +155,7 @@ just a note
 - plain bullet note
 free text line
 ''';
-      final notes = MarkdownParser.parseNotes(content);
+      final notes = _notesOf(content);
       expect(notes, ['plain bullet note', 'free text line']);
     });
   });
@@ -164,7 +192,7 @@ free text line
     });
 
     test('keeps tasks and events out of the notes', () {
-      final notes = MarkdownParser.parseNotes(crlf);
+      final notes = _notesOf(crlf);
       expect(notes.where((n) => n.contains('milk') || n.contains('Standup')),
           isEmpty);
     });
@@ -177,7 +205,7 @@ free text line
     });
 
     test('a [X] todo stays out of the notes', () {
-      expect(MarkdownParser.parseNotes('- [X] done'), isEmpty);
+      expect(_notesOf('- [X] done'), isEmpty);
     });
   });
 
@@ -199,7 +227,7 @@ free text line
 # Notes
 call the bank
 ''';
-      expect(MarkdownParser.parseNotes(content), ['call the bank']);
+      expect(_notesOf(content), ['call the bank']);
     });
 
     test('stop at the next header', () {
@@ -218,14 +246,13 @@ call the bank
 
       expect(long.single.description.split('\n'), hasLength(6));
       expect(short.single.description.split('\n'), hasLength(4));
-      expect(MarkdownParser.parseNotes('- @10:00 a\n$loose'),
-          ['line 4', 'line 5']);
+      expect(_notesOf('- @10:00 a\n$loose'), ['line 4', 'line 5']);
     });
 
-    test('eventBlockEnd points past the description', () {
+    test('blockEnd points past the description', () {
       final lines = ['- @10:00 a', '  desc', '- @11:00 b', '', 'text'];
-      expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
-      expect(MarkdownParser.eventBlockEnd(lines, 2), 3);
+      expect(MarkdownParser.blockEnd(lines, 0), 2);
+      expect(MarkdownParser.blockEnd(lines, 2), 3);
     });
   });
 
@@ -248,21 +275,20 @@ idea: plain text
 ''';
 
     test('puts the logs section apart from the notes', () {
-      final text =
-          MarkdownParser.parseFreeText(content, logHeaderRegex: logHeader);
+      final text = _freeText(content, logHeaderRegex: logHeader);
       expect(text.logs, ['08:10 morning run', 'felt good']);
       expect(text.notes, ['idea: plain text']);
     });
 
     test('without a logs pattern, everything is a note', () {
-      final text = MarkdownParser.parseFreeText(content);
+      final text = _freeText(content, logHeaderRegex: null);
       expect(text.logs, isEmpty);
       expect(text.notes,
           ['08:10 morning run', 'felt good', 'idea: plain text']);
     });
 
     test('an invalid pattern falls back to notes only', () {
-      final text = MarkdownParser.parseFreeText(content, logHeaderRegex: '(');
+      final text = _freeText(content, logHeaderRegex: '(');
       expect(text.logs, isEmpty);
       expect(text.notes, hasLength(3));
     });
@@ -270,7 +296,7 @@ idea: plain text
 
   group('an explicit marker says what a line is', () {
     ({List<String> logs, List<String> notes}) freeText(String content) =>
-        MarkdownParser.parseFreeText(content, logHeaderRegex: _logsPattern);
+        _freeText(content);
 
     // The same two lines, one of each marker, in the places a day has for
     // them: inside an event's description, in the logs chapter, in the notes
@@ -682,6 +708,132 @@ prose
     });
   });
 
+  group('a task, a log or a note holds what is indented under it', () {
+    test('a task holds what is written under it', () {
+      const content = '''
+# ✅ Todos
+- [ ] book the train
+    the 08:15 from platform 3
+''';
+      expect(_todosOf(content), ['1:book the train|the 08:15 from platform 3']);
+      // The line went with its task: the day has no note left to show.
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('a log and a note hold theirs, in their chapter or anywhere', () {
+      const content = '''
+# 📝 Logs
+- ! morning run
+    6 km along the river
+- & one idea
+    worth keeping
+''';
+      expect(_logsOf(content), ['morning run|6 km along the river']);
+      expect(_notesOf(content), ['one idea|worth keeping']);
+    });
+
+    test('the unindented line under a task is still a line of the day', () {
+      // An event has always reached the unindented line under it — see
+      // "keep every indented line, but at most 4 loose ones" — and it is the
+      // only one: what the day has to say for itself stays the day's.
+      const content = '''
+# ✅ Todos
+- [ ] book the train
+call the agency
+''';
+      expect(_todosOf(content), ['1:book the train']);
+      expect(_notesOf(content), ['call the agency']);
+    });
+
+    test('several paragraphs, and an empty line that ends the block', () {
+      // An empty line followed by an indented line is one paragraph more; one
+      // followed by a line no deeper is the end, markdown knowing no lazy
+      // paragraph.
+      const content = '''
+- ! morning run
+    6 km along the river
+
+    faster than last week
+
+- & next
+''';
+      expect(_logsOf(content), [
+        'morning run|6 km along the river⏎⏎faster than last week',
+      ]);
+      expect(_notesOf(content), ['next']);
+    });
+
+    test('a line that does not say what it is holds nothing', () {
+      // A plain bullet is prose, so nothing opens a block here and every line
+      // stays a note of the day — indented or not.
+      const content = '''
+# 🗒️ Notes
+- a plain bullet
+    indented prose under it
+- another bullet
+''';
+      expect(_notesOf(content), [
+        'a plain bullet',
+        'indented prose under it',
+        'another bullet',
+      ]);
+    });
+
+    test('an item with nothing to say holds nothing', () {
+      // An empty checkbox or marker is no item, and the lines under it belong
+      // to the day rather than to an item nothing shows.
+      expect(_todosOf('- [ ]\n    call the agency'), isEmpty);
+      expect(_notesOf('- [ ]\n    call the agency'), ['call the agency']);
+      expect(_logsOf('- !\n    6 km along the river'), isEmpty);
+      expect(_notesOf('- !\n    6 km along the river'),
+          ['6 km along the river']);
+      expect(_notesOf('- &\n    an idea'), ['an idea']);
+    });
+
+    test('blocks nest, so a task in a log is a task of the day besides', () {
+      const content = '''
+- ! morning run
+    - [ ] stretch afterwards
+        hamstrings especially
+    cold water
+''';
+      expect(_logsOf(content), [
+        'morning run|- [ ] stretch afterwards⏎hamstrings especially'
+            '⏎cold water',
+      ]);
+      expect(_todosOf(content), ['1:stretch afterwards|hamstrings especially']);
+    });
+
+    test('and a note in a task is a note of the day besides', () {
+      const content = '''
+- [ ] book the train
+    - & the 08:15 is enough
+        second class
+    call the agency
+''';
+      expect(_todosOf(content), [
+        '0:book the train|- & the 08:15 is enough⏎second class'
+            '⏎call the agency',
+      ]);
+      expect(_notesOf(content), ['the 08:15 is enough|second class']);
+    });
+
+    test('every item is a block the writer steps over whole', () {
+      final task = ['- [ ] a', '  desc', '- [ ] b'];
+      expect(MarkdownParser.blockEnd(task, 0), 2);
+      final log = ['- ! a', '  desc', '- & b'];
+      expect(MarkdownParser.blockEnd(log, 0), 2);
+      // A note takes the indented line and no loose one.
+      final note = ['- & a', '  desc', 'tail'];
+      expect(MarkdownParser.blockEnd(note, 0), 2);
+    });
+
+    test('both line endings carry a description', () {
+      expect(_todosOf('- [ ] a\r\n  the 08:15'), ['0:a|the 08:15']);
+      expect(_logsOf('- ! a\r\n  6 km'), ['a|6 km']);
+    });
+  });
+
   group('paragraphs: an indented line carries a block over empty lines', () {
     test('BASELINE: a description spans paragraphs, empty line and all', () {
       // What a description is made of: while the lines reach deeper than the
@@ -783,15 +935,16 @@ loose two
       expect(_eventsOf(content), ['10:00 a stray event|its description']);
     });
 
-    test('QUIRK: a todo continuation is not lost, it becomes a note', () {
+    test('what is indented under a todo is its description, not a note', () {
       const content = '''
 # ✅ Todos
 - [ ] first task
     continued task line
 - [ ] second
 ''';
-      expect(_todosOf(content), ['1:first task', '3:second']);
-      expect(_notesOf(content), ['continued task line']);
+      expect(
+          _todosOf(content), ['1:first task|continued task line', '3:second']);
+      expect(_notesOf(content), isEmpty);
     });
 
     test('QUIRK: the logs chapter is only recognised at header level 1 or 2',
@@ -1046,31 +1199,31 @@ loose two
     });
   });
 
-  group('eventBlockEnd, the index the writer inserts at', () {
+  group('blockEnd, the index the writer inserts at', () {
     test('BASELINE: it points just past the description', () {
       final lines = ['- @10:00 a', '  desc', '- @11:00 b', '  d2'];
-      expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
-      expect(MarkdownParser.eventBlockEnd(lines, 2), 4);
+      expect(MarkdownParser.blockEnd(lines, 0), 2);
+      expect(MarkdownParser.blockEnd(lines, 2), 4);
     });
 
     test('BASELINE: it spans the empty lines of a multi-paragraph block', () {
       // The writer must not land inside a description: what the reader keeps,
       // the block end has to cover.
       final lines = ['- @10:00 a', '    para one', '', '    para two'];
-      expect(MarkdownParser.eventBlockEnd(lines, 0), 4);
+      expect(MarkdownParser.blockEnd(lines, 0), 4);
     });
 
     test('BASELINE: it stops at the empty line that ends the block', () {
       final lines = ['- @10:00 a', '    para one', '', '- @11:00 b'];
-      expect(MarkdownParser.eventBlockEnd(lines, 0), 2);
+      expect(MarkdownParser.blockEnd(lines, 0), 2);
     });
 
-    test('QUIRK: it does not check that the index is an event line', () {
+    test('QUIRK: it does not check that the index is an item line', () {
       final lines = ['# Events', '- @10:00 a', '  desc'];
       // A header index answers with the header's own next line ...
-      expect(MarkdownParser.eventBlockEnd(lines, 0), 1);
+      expect(MarkdownParser.blockEnd(lines, 0), 1);
       // ... and a description index answers with the end of the block above.
-      expect(MarkdownParser.eventBlockEnd(lines, 2), 3);
+      expect(MarkdownParser.blockEnd(lines, 2), 3);
     });
   });
 }

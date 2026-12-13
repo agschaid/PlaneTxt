@@ -377,15 +377,15 @@ class _Days {
 
   /// Everything a person typing markdown leaves behind: chapters that only
   /// look like the app's, items at any indent, prose where an item should be,
-  /// times that almost parse, explicit markers, and both line endings.
+  /// times that almost parse, explicit markers with what is indented under
+  /// them, and both line endings.
   String byHand() {
     final lines = <String>[];
     final count = 6 + _random.nextInt(20);
     for (var i = 0; i < count; i++) {
-      switch (_random.nextInt(14)) {
-        case 0:
-        case 1:
-          lines.add(_pick([
+      final line = switch (_random.nextInt(14)) {
+        // chapters that only look like the app's
+        0 || 1 => _pick([
             '# 📅 Events',
             '# Events',
             '## Events',
@@ -397,29 +397,28 @@ class _Days {
             '# Other',
             '### 📝 Logs',
             '#nospace',
-          ]));
-        case 2:
-        case 3:
-          lines.add('${_indent()}- @${_hour()}:${_minute()} ${_text()}');
-        case 4:
-          lines.add('${_indent()}- @${_pick(['9:5', '25:70'])} ${_text()}');
-        case 5:
-        case 6:
-          lines.add('${_indent()}- [${_pick([' ', 'x'])}] ${_text()}');
-        case 7:
-          lines.add('${_indent()}- ${_text()} ${_text()}');
-        case 8:
-          lines.add('${_indent()}${_text()} ${_text()} ${_text()}');
-        case 9:
-          lines.add('${_indent()}- ${_text()}');
-        case 10: // an explicit log
-          lines.add('${_indent()}- ! ${_text()} ${_text()}');
-        case 11: // an explicit note, and prose a space short of one
-          lines.add('${_indent()}- ${_pick(['& ', '&'])}${_text()} ${_text()}');
-        case 12: // a marker with nothing to say
-          lines.add('${_indent()}- ${_pick(['!', '&'])}');
-        default:
-          lines.add('');
+          ]),
+        2 || 3 => '${_indent()}- @${_hour()}:${_minute()} ${_text()}',
+        // a time that almost parses
+        4 => '${_indent()}- @${_pick(['9:5', '25:70'])} ${_text()}',
+        5 || 6 => '${_indent()}- [${_pick([' ', 'x'])}] ${_text()}',
+        7 => '${_indent()}- ${_text()} ${_text()}',
+        8 => '${_indent()}${_text()} ${_text()} ${_text()}',
+        9 => '${_indent()}- ${_text()}',
+        // an explicit log
+        10 => '${_indent()}- ! ${_text()} ${_text()}',
+        // an explicit note, and prose a space short of one
+        11 => '${_indent()}- ${_pick(['& ', '&'])}${_text()} ${_text()}',
+        // a marker with nothing to say
+        12 => '${_indent()}- ${_pick(['!', '&'])}',
+        _ => '',
+      };
+      lines.add(line);
+      // What a person leaves under the line they just typed: one that reaches
+      // deeper, which the item holds, or one at the margin, which the day
+      // keeps for itself.
+      if (_random.nextInt(4) == 0) {
+        lines.add('${_pick(['  ', '    ', '\t', ''])}${_text()} ${_text()}');
       }
     }
     final content = lines.join('\n');
@@ -468,19 +467,25 @@ List<String> _eventSummaries(String content) =>
         .map((e) => '${e.time}|${e.displayTitle}|${e.description}')
         .toList();
 
-List<String> _todoSummaries(String content) =>
-    MarkdownParser.parseTasks(content)
-        .map((t) => '${t.isCompleted ? 'x' : ' '} ${t.text}')
-        .toList();
+List<String> _todoSummaries(String content) => [
+      for (final t in MarkdownParser.parseTasks(content))
+        '${t.isCompleted ? 'x' : ' '} ${t.text}${_shown(t.description)}',
+    ];
 
 List<String> _freeText(String content) {
   final text =
       MarkdownParser.parseFreeText(content, logHeaderRegex: _logsChapter);
   return [
-    ...text.logs.map((l) => 'log: $l'),
-    ...text.notes.map((n) => 'note: $n'),
+    ...text.logs.map((l) => 'log: ${l.text}${_shown(l.description)}'),
+    ...text.notes.map((n) => 'note: ${n.text}${_shown(n.description)}'),
   ];
 }
+
+/// What an item holds under its line, so a property that says the day is
+/// still the day says it about the description as well.
+String _shown(String description) => description.isEmpty
+    ? ''
+    : '|${description.replaceAll('\n', '⏎')}';
 
 /// The parsed [task] again, as it is in [content], which the caller just
 /// changed: the tap moved the checkbox, nothing else.

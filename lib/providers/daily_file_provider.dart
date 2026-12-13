@@ -23,7 +23,7 @@ class _ParsedDaily {
 
   /// Free text split with [logHeaderRegex], computed on first use.
   String? logHeaderRegex;
-  ({List<String> notes, List<String> logs})? freeText;
+  FreeText? freeText;
   _ParsedDaily(this.contentHash, this.tasks, this.events);
 }
 
@@ -536,15 +536,14 @@ class DailyFileProvider extends ChangeNotifier {
 
   /// Memoised free-text notes for a date, without the lines of the logs
   /// section ([logHeaderRegex]) - cheap to call from build methods.
-  List<String> getNotes(String date, {String? logHeaderRegex}) =>
+  List<DayLine> getNotes(String date, {String? logHeaderRegex}) =>
       _getFreeText(date, logHeaderRegex)?.notes ?? const [];
 
   /// Memoised lines of the logs section ([logHeaderRegex]) for a date.
-  List<String> getLogs(String date, String logHeaderRegex) =>
+  List<DayLine> getLogs(String date, String logHeaderRegex) =>
       _getFreeText(date, logHeaderRegex)?.logs ?? const [];
 
-  ({List<String> notes, List<String> logs})? _getFreeText(
-      String date, String? logHeaderRegex) {
+  FreeText? _getFreeText(String date, String? logHeaderRegex) {
     final parsed = _getParsed(date);
     if (parsed == null) return null;
     if (parsed.freeText == null || parsed.logHeaderRegex != logHeaderRegex) {

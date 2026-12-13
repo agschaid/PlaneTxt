@@ -137,13 +137,7 @@ class _EventRow extends StatelessWidget {
                   ),
                   if (event.description.isNotEmpty) ...[
                     const SizedBox(height: 2),
-                    InlineMarkdown(
-                      data: event.description,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
+                    _Description(data: event.description),
                   ],
                 ],
               ),
@@ -181,6 +175,7 @@ class TasksSection extends StatelessWidget {
         final done = pendingTasks[task.line] ?? task.isCompleted;
         return _TaskRow(
           text: task.text,
+          description: task.description,
           done: done,
           saving: pendingTasks.containsKey(task.line),
           onToggle:
@@ -193,6 +188,9 @@ class TasksSection extends StatelessWidget {
 
 class _TaskRow extends StatelessWidget {
   final String text;
+
+  /// What the task holds under its line, shown like an event's description.
+  final String description;
   final bool done;
 
   /// The new state is being written: a small indicator says so.
@@ -201,6 +199,7 @@ class _TaskRow extends StatelessWidget {
 
   const _TaskRow({
     required this.text,
+    this.description = '',
     required this.done,
     this.saving = false,
     this.onToggle,
@@ -228,12 +227,22 @@ class _TaskRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: InlineMarkdown(
-                    data: text,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          decoration: done ? TextDecoration.lineThrough : null,
-                          color: done ? colors.onSurfaceVariant : null,
-                        ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      InlineMarkdown(
+                        data: text,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              decoration:
+                                  done ? TextDecoration.lineThrough : null,
+                              color: done ? colors.onSurfaceVariant : null,
+                            ),
+                      ),
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        _Description(data: description, done: done),
+                      ],
+                    ],
                   ),
                 ),
                 if (saving)
@@ -258,7 +267,7 @@ class _TaskRow extends StatelessWidget {
 class _TextSection extends StatelessWidget {
   final IconData icon;
   final String title;
-  final List<String> lines;
+  final List<DayLine> lines;
 
   const _TextSection({
     required this.icon,
@@ -277,15 +286,25 @@ class _TextSection extends StatelessWidget {
           .map((line) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: AutoDirection(
-                  text: line,
+                  text: line.text,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _BulletDot(color: Theme.of(context).colorScheme.primary),
                       Expanded(
-                        child: InlineMarkdown(
-                            data: line,
-                            style: Theme.of(context).textTheme.bodyMedium),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InlineMarkdown(
+                                data: line.text,
+                                style:
+                                    Theme.of(context).textTheme.bodyMedium),
+                            if (line.description.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              _Description(data: line.description),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -294,6 +313,26 @@ class _TextSection extends StatelessWidget {
           .toList(),
     );
   }
+}
+
+/// What an item holds under its first line: the smaller, dimmer text the day
+/// view uses for it, with its Markdown rendered like the line above.
+class _Description extends StatelessWidget {
+  final String data;
+
+  /// A done todo strikes its description through, as it does its text.
+  final bool done;
+
+  const _Description({required this.data, this.done = false});
+
+  @override
+  Widget build(BuildContext context) => InlineMarkdown(
+        data: data,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              decoration: done ? TextDecoration.lineThrough : null,
+            ),
+      );
 }
 
 class _SectionContainer extends StatelessWidget {

@@ -6,6 +6,7 @@
 - An event's description holds several paragraphs: whatever is indented under `- @09:30 Team standup` belongs to it, empty lines and all
 - A task, or another event, written inside a description is a todo or an event of the day besides, and keeps what is indented under it
 - `- !` says a line is a log and `- &` that it is a note, wherever the line sits: in the open, or inside the description of an event
+- A todo, an explicit log or a note keeps whatever is indented under it and shows it under its line, the way an event always did
 
 ### Fixed
 - The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches

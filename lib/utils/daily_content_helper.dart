@@ -28,37 +28,15 @@ class DailyContentHelper {
   /// The section ends where the reader stops seeing it, at the next line
   /// [MarkdownParser.headerLine] matches. `#nospace` and seven hashes are text
   /// to the parser, so they are text here too and stay inside the section.
-  ///
-  /// If [strictItemPredicate] is provided, the section ends at the first
-  /// non-empty, non-header line that does not match the predicate (this is
-  /// how task/event sections are bounded — a stray note ends the section).
-  /// Otherwise the section runs until the next header (or end of file).
-  static _SectionRange _findSection(
-    List<String> lines,
-    RegExp headerRegex, {
-    bool Function(String trimmedLine)? strictItemPredicate,
-  }) {
-    int? headerIndex;
+  /// What the section holds - items, their descriptions, prose between them -
+  /// is inside it whatever its shape, so nothing but a header ends it.
+  static _SectionRange _findSection(List<String> lines, RegExp headerRegex) {
     for (var i = 0; i < lines.length; i++) {
       if (headerRegex.hasMatch(lines[i])) {
-        headerIndex = i;
-        break;
+        return _SectionRange(i, _sectionEnd(lines, i));
       }
     }
-    if (headerIndex == null) return const _SectionRange(-1, -1);
-
-    var end = headerIndex + 1;
-    while (end < lines.length) {
-      final t = lines[end].trim();
-      if (t.isEmpty) {
-        end++;
-        continue;
-      }
-      if (MarkdownParser.headerLine.hasMatch(t)) break;
-      if (strictItemPredicate != null && !strictItemPredicate(t)) break;
-      end++;
-    }
-    return _SectionRange(headerIndex, end);
+    return const _SectionRange(-1, -1);
   }
 
   /// Index just past the section that starts at [headerIndex], wherever its
@@ -293,11 +271,11 @@ class DailyContentHelper {
 
   /// Put [block] in the events section under [header]: before the first event
   /// starting after [minutes], else at the end of the section, below the last
-  /// line of the event before it. Events are stepped over whole with
-  /// [MarkdownParser.eventBlockEnd] and everything that is not an event line
-  /// is passed by, so the block never lands between an event and a line the
-  /// reader gives to it. An event indented deeper than the block is no place
-  /// to insert either: it would become the block's own description.
+  /// line of the event before it. An item is stepped over whole with
+  /// [MarkdownParser.blockEnd] and everything that is not an event line is
+  /// passed by, so the block never lands between an item and a line the reader
+  /// gives to it. An event indented deeper than the block is no place to
+  /// insert either: it would become the block's own description.
   static void _insertEventBlock(
       List<String> lines, int header, int minutes, List<String> block) {
     var insertAt = -1;
@@ -306,18 +284,20 @@ class DailyContentHelper {
     while (i < end) {
       final m = MarkdownParser.eventLine.firstMatch(lines[i].trim());
       if (m == null) {
-        i++; // a note, or a line some other event has: not a boundary
+        // A note, a task or a line some item has: not a boundary, and the
+        // whole block it holds goes by with it.
+        i = MarkdownParser.blockEnd(lines, i);
         continue;
       }
       if (int.parse(m[1]!) * 60 + int.parse(m[2]!) > minutes) {
         insertAt = i;
         break;
       }
-      i = MarkdownParser.eventBlockEnd(lines, i);
+      i = MarkdownParser.blockEnd(lines, i);
     }
     if (insertAt >= 0 &&
-        MarkdownParser.indentOf(lines[insertAt]) >
-            MarkdownParser.indentOf(block.first)) {
+        _swallowsWhatFollows(
+            lines, insertAt, MarkdownParser.indentOf(block.first))) {
       // The event to land above is indented deeper than the block, so the
       // reader would take it — and everything that reaches into it — as the
       // description of the event being added. Any later line of the section
@@ -388,8 +368,10 @@ class DailyContentHelper {
     try {
       final regex = RegExp(todoHeaderRegex, multiLine: true);
       final lines = content.split('\n');
-      final range =
-          _findSection(lines, regex, strictItemPredicate: _isTodoLine);
+      // The chapter is what the reader sees of it: it ends at the next header,
+      // not at the first line that is not a todo — a task's description is not
+      // a task, and a chapter may hold prose between its items.
+      final range = _findSection(lines, regex);
       if (!range.found) return _appendAtEnd(content, todoContent);
 
       return _insertItem(
@@ -405,8 +387,23 @@ class DailyContentHelper {
     }
   }
 
+  /// Whether a line written at [index], indented by [indent], would take what
+  /// follows as its description: an empty line bridges to a line that reaches
+  /// deeper than it, and only a header — which no block holds — stops it.
+  /// A write has nowhere else to go than where it does not swallow.
+  static bool _swallowsWhatFollows(
+      List<String> lines, int index, int indent) {
+    for (var i = index; i < lines.length; i++) {
+      if (lines[i].trim().isEmpty) continue;
+      return !MarkdownParser.headerLine.hasMatch(lines[i].trim()) &&
+          MarkdownParser.indentOf(lines[i]) > indent;
+    }
+    return false;
+  }
+
   /// Insert [newItem] after the last line in [range] that matches
-  /// [itemMatcher]. If no items exist in the section yet, insert after the
+  /// [itemMatcher], below whatever the reader gives that item as its
+  /// description. If no items exist in the section yet, insert after the
   /// header with a blank-line separator before any subsequent content.
   static String _insertItem({
     required List<String> lines,
@@ -414,24 +411,33 @@ class DailyContentHelper {
     required String newItem,
     required bool Function(String line) itemMatcher,
   }) {
-    var lastItemIndex = range.headerIndex;
-    var hasItems = false;
+    var lastItemIndex = -1;
     for (var i = range.headerIndex + 1; i < range.endExclusive; i++) {
-      if (itemMatcher(lines[i])) {
-        lastItemIndex = i;
-        hasItems = true;
+      if (itemMatcher(lines[i])) lastItemIndex = i;
+    }
+    // Where the reader stops giving the last item's lines to it, or just past
+    // the header when the section holds no item of its kind yet.
+    var insertAt = lastItemIndex < 0
+        ? range.headerIndex + 1
+        : MarkdownParser.blockEnd(lines, lastItemIndex);
+    if (_swallowsWhatFollows(lines, insertAt,
+        MarkdownParser.indentOf(newItem.split('\n').first))) {
+      // What is written below would reach into the new item and become its
+      // description. The end of the section is the one place where nothing
+      // follows but the next chapter.
+      insertAt = range.endExclusive;
+      while (insertAt > range.headerIndex + 1 &&
+          lines[insertAt - 1].trim().isEmpty) {
+        insertAt--;
       }
     }
-
-    if (hasItems) {
-      final before = lines.sublist(0, lastItemIndex + 1).join('\n');
-      final after = lines.sublist(lastItemIndex + 1).join('\n');
+    final before = lines.sublist(0, insertAt).join('\n');
+    final after = lines.sublist(insertAt).join('\n');
+    if (lastItemIndex >= 0) {
       return after.isNotEmpty ? '$before\n$newItem\n$after' : '$before\n$newItem';
     }
-
-    // No items yet — insert right after the header with appropriate spacing.
-    final before = lines.sublist(0, range.headerIndex + 1).join('\n');
-    final after = lines.sublist(range.headerIndex + 1).join('\n');
+    // The section's first item, with an empty line to keep it off what comes
+    // after it.
     return after.isNotEmpty
         ? '$before\n$newItem\n\n$after'
         : '$before\n\n$newItem';

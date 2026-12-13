@@ -58,10 +58,12 @@ class MarkdownParser {
   /// True if [line] is an explicit note, `- & <text>`.
   static bool isNoteLine(String line) => noteLine.hasMatch(line);
 
-  /// Parse tasks from markdown content.
+  /// Parse tasks from markdown content, each with whatever is indented under
+  /// its line as its description.
   static List<TaskItem> parseTasks(String content) {
     final tasks = <TaskItem>[];
     final lines = splitLines(content);
+    final seen = _read(lines);
     for (var i = 0; i < lines.length; i++) {
       final m = _todoLineWithText.firstMatch(lines[i]);
       if (m == null) continue;
@@ -69,6 +71,7 @@ class MarkdownParser {
         text: m.group(2)!.trim(),
         isCompleted: m.group(1)!.toLowerCase() == 'x',
         line: i,
+        description: _descriptionOf(seen, lines, i),
       ));
     }
     return tasks;
@@ -76,20 +79,22 @@ class MarkdownParser {
 
   /// Parse the notes of [content] — the notes [parseFreeText] tells from the
   /// logs.
-  static List<String> parseNotes(String content, {String? logHeaderRegex}) =>
+  static List<DayLine> parseNotes(String content, {String? logHeaderRegex}) =>
       parseFreeText(content, logHeaderRegex: logHeaderRegex).notes;
 
   /// Split the free text of [content] between logs and notes. A line that
   /// says what it is — `- !` for a log, `- &` for a note — is one wherever it
   /// sits; a line that does not is a log under the first header matching
   /// [logHeaderRegex] and a note everywhere else. Bullet and marker are
-  /// stripped, so what the day shows is the text the user wrote.
-  static ({List<String> notes, List<String> logs}) parseFreeText(
+  /// stripped, so what the day shows is the text the user wrote, and a line
+  /// that says what it is keeps whatever is indented under it as its
+  /// description.
+  static ({List<DayLine> notes, List<DayLine> logs}) parseFreeText(
     String content, {
     String? logHeaderRegex,
   }) {
-    final notes = <String>[];
-    final logs = <String>[];
+    final notes = <DayLine>[];
+    final logs = <DayLine>[];
     final logHeader = _headerRegex(logHeaderRegex);
     final lines = splitLines(content);
     final seen = _read(lines);
@@ -109,19 +114,28 @@ class MarkdownParser {
       // says what it is says it wherever it sits, so the block around it
       // holds the line as its text and the day lists it besides — as it does
       // a task or an event written there.
+      final saysWhatItIs = kind == _LineKind.log || kind == _LineKind.note;
       final text = switch (kind) {
-        _LineKind.log => trimmed.replaceFirst(logLine, '').trim(),
-        _LineKind.note => trimmed.replaceFirst(noteLine, '').trim(),
+        _LineKind.log => _markerText(logLine, trimmed),
+        _LineKind.note => _markerText(noteLine, trimmed),
         _LineKind.text when !seen.inBlock[i] => _plainText(trimmed),
         _ => '',
       };
       if (text.isEmpty) continue;
-      final isLog = kind == _LineKind.log ||
-          (kind == _LineKind.text && inLogs);
-      (isLog ? logs : notes).add(text);
+      final isLog = kind == _LineKind.log || (kind == _LineKind.text && inLogs);
+      (isLog ? logs : notes).add((
+        text: text,
+        // Only a line that says what it is is an item with a block of its own;
+        // a line the day keeps for itself holds nothing.
+        description: saysWhatItIs ? _descriptionOf(seen, lines, i) : '',
+      ));
     }
     return (notes: notes, logs: logs);
   }
+
+  /// What a line says once the [marker] it starts with is left out.
+  static String _markerText(RegExp marker, String trimmed) =>
+      trimmed.replaceFirst(marker, '').trim();
 
   /// A line of free text without the bullet it was written with.
   static String _plainText(String trimmed) => _bulletLine.hasMatch(trimmed)
@@ -154,16 +168,10 @@ class MarkdownParser {
         final hour = int.parse(m.group(1)!);
         final minute = int.parse(m.group(2)!);
         final title = m.group(3)!.trim();
-        // Every line is trimmed, so an empty one is exactly ``: a block may
-        // hold empty lines between its paragraphs, never around them.
-        final description = [
-          for (var j = i + 1; j < seen.blockEnd[i]; j++) //
-            lines[j].trim(),
-        ].join('\n').trim();
         events.add(CalendarEvent(
           title: title,
           time: DateTime(year, month, day, hour, minute),
-          description: description,
+          description: _descriptionOf(seen, lines, i),
           date: date,
         ));
       } catch (e) {
@@ -173,21 +181,31 @@ class MarkdownParser {
     return events;
   }
 
-  /// Index just past the description of the event at [eventIndex] in
-  /// [lines]: where a line written after that event must go. An event that
-  /// sits inside another one's description goes along with the block around
-  /// it, so an insert never lands between a block's paragraphs.
-  static int eventBlockEnd(List<String> lines, int eventIndex) {
+  /// The block the item at [from] holds, as the text of its description: every
+  /// line trimmed, so an empty one is exactly `` — a block may hold empty lines
+  /// between its paragraphs, never around them.
+  static String _descriptionOf(_Seen seen, List<String> lines, int from) => [
+        for (var j = from + 1; j < seen.blockEnd[from]; j++) //
+          lines[j].trim(),
+      ].join('\n').trim();
+
+  /// Index just past the description of the item at [index] in [lines]: where
+  /// a line written after that item must go. An item that sits inside another
+  /// one's description goes along with the block around it, so an insert never
+  /// lands between a block's paragraphs.
+  static int blockEnd(List<String> lines, int index) {
     final seen = _read(lines);
-    for (var i = 0; i <= eventIndex; i++) {
-      if (seen.blockEnd[i] > eventIndex) return seen.blockEnd[i];
+    for (var i = 0; i <= index; i++) {
+      if (seen.blockEnd[i] > index) return seen.blockEnd[i];
     }
-    return eventIndex + 1;
+    return index + 1;
   }
 
   /// Lines after an event, indented no deeper than it, that still count as
-  /// its description. Deeper lines always do, however many: the ICS import
-  /// writes them.
+  /// its description: the legacy of a description written as the paragraph
+  /// under its `- @HH:MM` line. Deeper lines always count, however many: the
+  /// ICS import writes them. No other item reaches them, because the
+  /// unindented line under a task, a log or a note is a line of the day.
   static const int _maxLooseDescriptionLines = 4;
 
   /// How far [line] is indented, counted in characters: a tab counts as one.
@@ -214,14 +232,14 @@ class MarkdownParser {
   }
 
   /// What [lines] say: what each line [kinds] is, where the description of
-  /// each event line [blockEnd]s — the line just past its last one, -1 for a
-  /// line that is no event — and which lines [inBlock] an event holds.
+  /// each item line [blockEnd]s — the line just past its last one, -1 for a
+  /// line that is no item — and which lines [inBlock] an item holds.
   ///
-  /// Blocks nest: a task or an event written inside a description is the
-  /// block's own text and a task or event of the day besides, and the lines
-  /// under it reach into it as well, so it is an event with a description of
-  /// its own and a line of the one around it. The block that was opened first
-  /// holds everything the ones inside it hold.
+  /// Blocks nest: a task, a log, a note or an event written inside a
+  /// description is the block's own text and a task, log, note or event of the
+  /// day besides, and the lines under it reach into it as well, so it is an
+  /// item with a description of its own and a line of the one around it. The
+  /// block that was opened first holds everything the ones inside it hold.
   static _Seen _read(List<String> lines) {
     final kinds = List.filled(lines.length, _LineKind.text);
     final blockEnd = List.filled(lines.length, -1);
@@ -230,15 +248,35 @@ class MarkdownParser {
     for (var i = 0; i < lines.length; i++) {
       kinds[i] = _kindOf(lines[i]);
       inBlock[i] = i < heldUntil;
-      if (kinds[i] != _LineKind.event) continue;
-      // An event inside another event's description holds only what reaches
+      if (!_opensBlock(kinds[i], lines[i].trim())) continue;
+      // An item inside another item's description holds only what reaches
       // deeper than it: prose that stops there belongs to the outer one.
-      final looseLines = inBlock[i] ? 0 : _maxLooseDescriptionLines;
+      final looseLines = inBlock[i] || kinds[i] != _LineKind.event
+          ? 0
+          : _maxLooseDescriptionLines;
       blockEnd[i] = _descriptionEnd(lines, i, looseLines);
       if (blockEnd[i] > heldUntil) heldUntil = blockEnd[i];
     }
     return (kinds: kinds, blockEnd: blockEnd, inBlock: inBlock);
   }
+
+  /// Whether a line of [kind] is an item with something to say, and so holds
+  /// whatever is indented under it. A checkbox or a marker with no text says
+  /// nothing: the lines under it belong to the day, not to an item that
+  /// nothing shows.
+  ///
+  /// An item that does not say what it is — a plain bullet, prose — holds
+  /// nothing either, which is what keeps the lines of the day from being
+  /// swallowed one after the other. The unindented lines under an item belong
+  /// to the day as well; only an event ever reached them, with its
+  /// [_maxLooseDescriptionLines].
+  static bool _opensBlock(_LineKind kind, String trimmed) => switch (kind) {
+        _LineKind.event => true,
+        _LineKind.todo => _todoLineWithText.hasMatch(trimmed),
+        _LineKind.log => _markerText(logLine, trimmed).isNotEmpty,
+        _LineKind.note => _markerText(noteLine, trimmed).isNotEmpty,
+        _ => false,
+      };
 
   /// The line just past the description of the event at [from]: the lines that
   /// reach deeper than it, whatever they look like, over as many empty lines
@@ -304,8 +342,8 @@ class MarkdownParser {
 }
 
 /// What the reader made of a file's lines: what each one [kinds] is, which
-/// lines [inBlock] an event holds as its description, and where the block of
-/// each event line [blockEnd]s — -1 for a line that is no event. See
+/// lines [inBlock] an item holds as its description, and where the block of
+/// each item line [blockEnd]s — -1 for a line that is no item. See
 /// `MarkdownParser._read`.
 typedef _Seen = ({
   List<_LineKind> kinds,
@@ -315,6 +353,13 @@ typedef _Seen = ({
 
 enum _LineKind { blank, header, todo, event, log, note, text }
 
+/// A line of the day that is free text: a log or a note, with whatever was
+/// indented under it as its [description].
+typedef DayLine = ({String text, String description});
+
+/// The free text of a day: its logs and its notes.
+typedef FreeText = ({List<DayLine> notes, List<DayLine> logs});
+
 class TaskItem {
   final String text;
   final bool isCompleted;
@@ -322,5 +367,14 @@ class TaskItem {
   /// Index of the task's line in the parsed content, -1 if unknown.
   final int line;
 
-  TaskItem({required this.text, required this.isCompleted, this.line = -1});
+  /// What was indented under the task's line, as [text] holds whatever the
+  /// day shows under an event's title.
+  final String description;
+
+  TaskItem({
+    required this.text,
+    required this.isCompleted,
+    this.line = -1,
+    this.description = '',
+  });
 }

@@ -76,7 +76,7 @@ Idea: one Markdown file per day, readable forever.
 
 The section headers are matched by configurable patterns, so you can rename them.
 
-A line can also say what it is: `- ! Bought the milk` is a log and `- & Idea: readable forever` a note, wherever they sit. A line that stays silent about it is a log in the Logs chapter and a note everywhere else.
+A line can also say what it is: `- ! Bought the milk` is a log and `- & Idea: readable forever` a note, wherever they sit. A line that stays silent about it is a log in the Logs chapter and a note everywhere else. A todo, a log or a note holds whatever you indent under it, as an event does, and shows it under its line.
 
 ## Install
 

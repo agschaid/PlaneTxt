@@ -27,13 +27,23 @@ List<String> _eventsOf(String content) =>
             '${e.description.replaceAll('\n', '⏎')}')
         .toList();
 
-/// One entry per todo, as `line index:text` in the whole file.
+/// One entry per todo, as `line index:text` in the whole file, with `|` and
+/// `⏎` around a description the todo holds.
 List<String> _todosOf(String content) =>
     MarkdownParser.parseTasks(content)
-        .map((t) => '${t.line}:${t.text}')
+        .map((t) => '${t.line}:${t.text}${_shown(t.description)}')
         .toList();
 
-List<String> _notesOf(String content) => MarkdownParser.parseNotes(content);
+List<String> _notesOf(String content) =>
+    MarkdownParser.parseNotes(content)
+        .map((n) => '${n.text}${_shown(n.description)}')
+        .toList();
+
+/// What an item holds under its line, in the readable form of the helpers
+/// above: nothing when it holds none, so a pin says no more than it has to.
+String _shown(String description) => description.isEmpty
+    ? ''
+    : '|${description.replaceAll('\n', '⏎')}';
 
 /// The events section of [content] after a quick-add of `- @12:00 new`.
 String _addEvent(String content) => DailyContentHelper.insertAfterLastEvent(
@@ -639,32 +649,33 @@ note''';
 - [ ] second task
 ''';
 
-    test('BUG: a new todo is written between a task and its continuation', () {
+    test('a new todo goes below the description of the last task', () {
+      // The empty line that ended the section does not survive: appending at
+      // its end has always dropped it.
       expect(
         _addTodo(oneTask),
         '''
 # ✅ Todos
 - [ ] first task
-- [ ] brand new
     continued task line
-''',
+- [ ] brand new''',
       );
-      // The continuation now reads as belonging to the new todo, and is not
-      // rendered with either of them: it is free text, so it lands in notes.
-      expect(_todosOf(_addTodo(oneTask)), ['1:first task', '2:brand new']);
-      expect(_notesOf(_addTodo(oneTask)), ['continued task line']);
+      // The description stayed with its task, and the new todo is a todo of
+      // its own with nothing under it.
+      expect(_todosOf(_addTodo(oneTask)),
+          ['1:first task|continued task line', '3:brand new']);
+      expect(_notesOf(_addTodo(oneTask)), isEmpty);
     });
 
-    test('BUG: the same happens in the middle of a longer list', () {
+    test('the same in the middle of a longer list', () {
       expect(
         _addTodo(twoTasks),
         '''
 # ✅ Todos
 - [ ] first task
-- [ ] brand new
     continued task line
 - [ ] second task
-''',
+- [ ] brand new''',
       );
     });
 
@@ -681,19 +692,22 @@ note''';
       expect(_todosOf(result), isEmpty);
     });
 
-    test('QUIRK: an indented sub-task is the last todo of the section', () {
-      // The new top-level todo is appended after the sub-task, at indent 0,
-      // so the section mixes both list levels at insertion time.
+    test('an indented sub-task is the outer task and a todo of the day', () {
+      // Dual membership: the sub-task reads as the outer task's description
+      // and stays a todo the day lists. The new top-level todo still goes
+      // after both, at indent 0, outside the block.
       const nested = '''
 # ✅ Todos
 - [ ] outer task
     - [ ] sub task
 ''';
-      expect(_todosOf(nested), ['1:outer task', '2:sub task']);
+      expect(_todosOf(nested), ['1:outer task|- [ ] sub task', '2:sub task']);
       expect(
         _addTodo(nested),
         '# ✅ Todos\n- [ ] outer task\n    - [ ] sub task\n- [ ] brand new',
       );
+      expect(_todosOf(_addTodo(nested)),
+          ['1:outer task|- [ ] sub task', '2:sub task', '3:brand new']);
     });
 
     test('BASELINE: toggling a todo only touches its checkbox', () {
