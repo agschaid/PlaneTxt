@@ -39,8 +39,8 @@ void main() {
       await provider.refillTodos(
         '20261011',
         {
-          '20261009': ['a'],
-          '20261010': ['b'],
+          '20261009': const [TaskItem(text: 'a', isCompleted: false)],
+          '20261010': const [TaskItem(text: 'b', isCompleted: false)],
         },
         template: template,
         todoHeaderRegex: todoHeader,
@@ -62,7 +62,9 @@ void main() {
         provider.refillTodos(
           '20261011',
           {
-            '20261009': ['a'],
+            '20261009': const [
+            TaskItem(text: 'a', isCompleted: false),
+          ],
           },
           template: template,
           todoHeaderRegex: todoHeader,
@@ -76,7 +78,9 @@ void main() {
       await provider.refillTodos(
         '20261011',
         {
-          '20261009': ['a'],
+          '20261009': const [
+            TaskItem(text: 'a', isCompleted: false),
+          ],
         },
         template: template,
         todoHeaderRegex: todoHeader,
@@ -139,7 +143,9 @@ void main() {
       await provider.refillTodos(
         '20261011',
         {
-          '20261009': ['a'],
+          '20261009': const [
+            TaskItem(text: 'a', isCompleted: false),
+          ],
         },
         template: template,
         todoHeaderRegex: todoHeader,
@@ -148,6 +154,34 @@ void main() {
 
       expect(daily('20261011').readAsStringSync(), '# Todos\n\n- [ ] a');
       expect(daily('20261009').readAsStringSync(), '# Todos\n- [ ] a');
+    });
+
+    test('a description travels with its todo', () async {
+      daily('20261009').writeAsStringSync('# Todos\n- [ ] book the train\n'
+          '    the 08:15 from platform 3\n');
+      daily('20261010').writeAsStringSync('# Todos\n- [ ] run\n    6 km\n\n'
+          '    faster than last week\n');
+      await provider.ensureDailyFileLoaded('20261009');
+      await provider.ensureDailyFileLoaded('20261010');
+
+      await provider.refillTodos(
+        '20261011',
+        {
+          '20261009': provider.getTasks('20261009'),
+          '20261010': provider.getTasks('20261010'),
+        },
+        template: template,
+        todoHeaderRegex: todoHeader,
+      );
+
+      // Written back the way it was read, its second paragraph and all —
+      // an empty line around a description is a separator, not a paragraph.
+      expect(
+          daily('20261011').readAsStringSync(),
+          '# Todos\n\n- [ ] book the train\n    the 08:15 from platform 3\n'
+          '- [ ] run\n    6 km\n\n    faster than last week');
+      expect(daily('20261009').readAsStringSync(), '# Todos\n');
+      expect(daily('20261010').readAsStringSync(), '# Todos\n');
     });
 
     test('finds the latest earlier day with undone todos', () async {

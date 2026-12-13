@@ -559,6 +559,7 @@ class _CalendarViewState extends State<CalendarView> {
         if (!task.isCompleted) {
           undoneTodos.add(RefillTodo(
             text: task.text,
+            description: task.description,
             sourceDate: dailyFile.date,
             sourceDateDisplay: DateFormat('EEE d MMM yyyy', l10n.dateLocale)
                 .format(_parseDateFromString(dailyFile.date)),
@@ -596,15 +597,21 @@ class _CalendarViewState extends State<CalendarView> {
       List<RefillTodo> selectedTodos, String targetDate,
       {required bool move}) async {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
-    final textsBySource = <String, List<String>>{};
+    final todosBySource = <String, List<TaskItem>>{};
     for (final todo in selectedTodos) {
-      textsBySource.putIfAbsent(todo.sourceDate, () => []).add(todo.text);
+      todosBySource
+          .putIfAbsent(todo.sourceDate, () => [])
+          .add(TaskItem(
+            text: todo.text,
+            isCompleted: false,
+            description: todo.description,
+          ));
     }
 
     try {
       await dailyFileProvider.refillTodos(
         targetDate,
-        textsBySource,
+        todosBySource,
         template: themeProvider.dailyTemplate,
         todoHeaderRegex: themeProvider.todoHeaderRegex,
         move: move,

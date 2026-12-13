@@ -1226,4 +1226,19 @@ loose two
       expect(MarkdownParser.blockEnd(lines, 2), 3);
     });
   });
+
+  group('ownBlockEnd, the block a write removes with one item', () {
+    test('an item inside a block takes its own lines and no more', () {
+      const content = '- @10:00 outer\n    prose\n    - [ ] inner\n'
+          '        its own\n    more prose';
+      final lines = content.split('\n');
+      // The inner task ends where its own description does ...
+      expect(MarkdownParser.ownBlockEnd(lines, 2), 4);
+      // ... while the writer's end steps over the block around it whole.
+      expect(MarkdownParser.blockEnd(lines, 2), 5);
+      // A line holding nothing of its own answers with the line after it.
+      expect(MarkdownParser.ownBlockEnd(lines, 1), 2);
+      expect(MarkdownParser.ownBlockEnd(lines, 3), 4);
+    });
+  });
 }

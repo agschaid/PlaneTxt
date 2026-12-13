@@ -215,6 +215,33 @@ void main() {
         );
       }
     });
+
+    test('a todo carried to another day arrives with what it held', () {
+      for (final day in _corpus) {
+        for (final todo in MarkdownParser.parseTasks(day.content)) {
+          if (todo.isCompleted) continue;
+          // A header is no block's text, so a description holding one is
+          // read back short of it — the limit `# Logs` ends a block, which
+          // a description of an event has always had too.
+          if (todo.description
+              .split('\n')
+              .any((line) => MarkdownParser.headerLine.hasMatch(line.trim()))) {
+            continue;
+          }
+          final target = DailyContentHelper.insertAfterLastTodo(
+              '# ✅ Todos\n', DailyContentHelper.todoBlock(todo), _todosChapter);
+          final carried = _todoSummaries(target);
+          // The block arrived whole, and what it holds of todos came along as
+          // todos of the new day besides — nothing else turned up.
+          expect(carried.first,
+              _summary(todo.isCompleted, todo.text, todo.description),
+              reason: '$day\n--- the todo at line ${todo.line}');
+          expect(carried.length,
+              1 + MarkdownParser.parseTasks(todo.description).length,
+              reason: '$day\n--- the todo at line ${todo.line}');
+        }
+      }
+    });
   });
 
   group('replaying a write that deduplicates changes nothing', () {
@@ -469,8 +496,13 @@ List<String> _eventSummaries(String content) =>
 
 List<String> _todoSummaries(String content) => [
       for (final t in MarkdownParser.parseTasks(content))
-        '${t.isCompleted ? 'x' : ' '} ${t.text}${_shown(t.description)}',
+        _summary(t.isCompleted, t.text, t.description),
     ];
+
+/// A todo as the day lists it: its state, its text, and what it holds under
+/// its line.
+String _summary(bool done, String text, String description) =>
+    '${done ? 'x' : ' '} $text${_shown(description)}';
 
 List<String> _freeText(String content) {
   final text =

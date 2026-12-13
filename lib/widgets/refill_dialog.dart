@@ -5,16 +5,19 @@ import 'package:planetxt/widgets/inline_markdown.dart';
 class RefillTodo {
   /// The task text, without its `- [ ]` marker.
   final String text;
+
+  /// What was indented under the task's line, shown under its text here and
+  /// written back with it where it goes.
+  final String description;
   final String sourceDate;
   final String sourceDateDisplay;
 
   RefillTodo({
     required this.text,
+    this.description = '',
     required this.sourceDate,
     required this.sourceDateDisplay,
   });
-
-  String get content => '- [ ] $text';
 }
 
 class RefillDialog extends StatefulWidget {
@@ -124,6 +127,12 @@ class _RefillDialogState extends State<RefillDialog> {
                   final todo = widget.undoneTodos[row];
                   return CheckboxListTile(
                     title: InlineMarkdown(data: todo.text),
+                    subtitle: todo.description.isEmpty
+                        ? null
+                        : Text(
+                            todo.description.replaceAll('\n', ' '),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                     value: _selected.contains(row),
                     onChanged: (value) => setState(() {
                       if (value ?? false) {

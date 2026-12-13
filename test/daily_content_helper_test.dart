@@ -87,6 +87,25 @@ something''';
       expect(lines[lines.indexOf('## Tasks') + 1], '- [ ] new');
     });
 
+    test('an empty line left at the end of the file does not stay under it',
+        () {
+      // A template ends with one, so this is the shape of a fresh day.
+      const content = '# Todos\n- [ ] first\n';
+      expect(DailyContentHelper.insertAfterLastTodo(
+          content, '- [ ] second', todoHeader),
+          '# Todos\n- [ ] first\n- [ ] second');
+    });
+
+    test('a multi-line item keeps its block whole under it', () {
+      // Several lines written at once: the second one is indented, so the
+      // reader keeps it with the item rather than listing it as its own.
+      const content = '# Todos\n- [ ] first\n';
+      final result = DailyContentHelper.insertAfterLastTodo(
+          content, '- [ ] second\n    under it', todoHeader);
+      expect(result, '# Todos\n- [ ] first\n- [ ] second\n    under it');
+      expect(_todosOf(result), ['1:first', '2:second|under it']);
+    });
+
     test('appends at end when no header matches', () {
       final result = DailyContentHelper.insertAfterLastTodo(
           'just text', '- [ ] new', todoHeader);
@@ -242,6 +261,44 @@ note''';
       const content = '- [ ] a\r\n- [ ] b\r\n';
       expect(DailyContentHelper.removeUndoneTodos(content, ['a']),
           '- [ ] b\r\n');
+    });
+
+    test('what the todo holds goes with it', () {
+      // The line indented under a todo is its description, so it is not left
+      // in the day as an orphan — which is to say a note — of a todo that is
+      // gone.
+      const content = '# ✅ Todos\n- [ ] book the train\n'
+          '    the 08:15 from platform 3\n- [ ] stay\n';
+      expect(
+          DailyContentHelper.removeUndoneTodos(content, ['book the train']),
+          '# ✅ Todos\n- [ ] stay\n');
+    });
+
+    test('a nested todo goes with the todo that holds it, block and all', () {
+      // Dual membership cuts both ways here: the sub-task is leaving with the
+      // todo around it, and it would make no sense in a day that kept nothing
+      // of the block it was written in.
+      const content = '# ✅ Todos\n- [ ] outer\n    - [ ] inner\n        note\n'
+          '- [ ] stay\n';
+      expect(DailyContentHelper.removeUndoneTodos(content, ['outer']),
+          '# ✅ Todos\n- [ ] stay\n');
+    });
+
+    test('a todo asked for on its own leaves the todo around it alone', () {
+      // The nested todo is a line of the outer one's description as much as a
+      // todo of the day: asked for by name it goes, the rest stays.
+      const content = '# ✅ Todos\n- [ ] outer\n    - [ ] inner\n        note\n'
+          '    prose\n';
+      expect(DailyContentHelper.removeUndoneTodos(content, ['inner']),
+          '# ✅ Todos\n- [ ] outer\n    prose\n');
+    });
+
+    test('the prose under a todo is the day\'s and stays', () {
+      // A plain line is no item, so it never was a description: the todo
+      // leaving takes nothing of it.
+      const content = '# ✅ Todos\n- [ ] gone\nwhat the day has to say\n';
+      expect(DailyContentHelper.removeUndoneTodos(content, ['gone']),
+          '# ✅ Todos\nwhat the day has to say\n');
     });
   });
   group('DailyContentHelper.setTodoDone', () {
@@ -679,17 +736,14 @@ note''';
       );
     });
 
-    test('BUG: carrying a task away leaves its continuation behind', () {
-      // refillTodos/removeUndoneTodos match on the task text only, so the
-      // moved todo loses its block and the day keeps an orphan line that is
-      // now rendered as a note.
+    test('a carried task takes its description with it', () {
+      // refillTodos/removeUndoneTodos work on the todo's block, so the moved
+      // todo keeps what was written under it and the day keeps no orphan.
       final result =
           DailyContentHelper.removeUndoneTodos(oneTask, ['first task']);
-      expect(result, '''
-# ✅ Todos
-    continued task line
-''');
+      expect(result, '# ✅ Todos\n');
       expect(_todosOf(result), isEmpty);
+      expect(_notesOf(result), isEmpty);
     });
 
     test('an indented sub-task is the outer task and a todo of the day', () {

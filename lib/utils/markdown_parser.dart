@@ -184,10 +184,10 @@ class MarkdownParser {
   /// The block the item at [from] holds, as the text of its description: every
   /// line trimmed, so an empty one is exactly `` — a block may hold empty lines
   /// between its paragraphs, never around them.
-  static String _descriptionOf(_Seen seen, List<String> lines, int from) => [
-        for (var j = from + 1; j < seen.blockEnd[from]; j++) //
-          lines[j].trim(),
-      ].join('\n').trim();
+  static String _descriptionOf(_Seen seen, List<String> lines, int from) {
+    final block = lines.sublist(from + 1, seen.blockEnd[from]);
+    return block.map((line) => line.trim()).join('\n').trim();
+  }
 
   /// Index just past the description of the item at [index] in [lines]: where
   /// a line written after that item must go. An item that sits inside another
@@ -199,6 +199,15 @@ class MarkdownParser {
       if (seen.blockEnd[i] > index) return seen.blockEnd[i];
     }
     return index + 1;
+  }
+
+  /// Index just past the description of the item at [index] itself, with no
+  /// thought for the block around it: what belongs to that item alone, which
+  /// is what a write that removes one item may take. A line that holds no
+  /// description of its own answers with the line after it.
+  static int ownBlockEnd(List<String> lines, int index) {
+    final seen = _read(lines);
+    return seen.blockEnd[index] >= 0 ? seen.blockEnd[index] : index + 1;
   }
 
   /// Lines after an event, indented no deeper than it, that still count as
@@ -371,7 +380,7 @@ class TaskItem {
   /// day shows under an event's title.
   final String description;
 
-  TaskItem({
+  const TaskItem({
     required this.text,
     required this.isCompleted,
     this.line = -1,

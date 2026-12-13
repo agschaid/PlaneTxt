@@ -426,6 +426,10 @@ class DailyContentHelper {
       // description. The end of the section is the one place where nothing
       // follows but the next chapter.
       insertAt = range.endExclusive;
+    }
+    if (insertAt >= range.endExclusive) {
+      // Writing at the end of the section: an empty line left there by a
+      // template or an earlier edit would only end up under the new item.
       while (insertAt > range.headerIndex + 1 &&
           lines[insertAt - 1].trim().isEmpty) {
         insertAt--;
@@ -474,28 +478,54 @@ class DailyContentHelper {
         return lines.join('\n');
       });
 
-  /// Removes one undone todo line per entry of [todoTexts], matched on the
-  /// parsed task text: `* [ ]` bullets or extra spaces still match.
-  /// Checked todos are left alone.
+  /// Removes one undone todo per entry of [todoTexts], matched on the parsed
+  /// task text: `* [ ]` bullets or extra spaces still match. Checked todos
+  /// are left alone, and so is a nested todo whose todo around it stays: what
+  /// is indented under a removed todo goes with it, being its description.
   static String removeUndoneTodos(String content, List<String> todoTexts) =>
       _keepingLineEndings(content, (c) {
         final remaining = <String, int>{};
         for (final text in todoTexts) {
           remaining[text] = (remaining[text] ?? 0) + 1;
         }
-        final kept = <String>[];
-        for (final line in c.split('\n')) {
-          final tasks = MarkdownParser.parseTasks(line);
-          final text = tasks.isEmpty ? null : tasks.single.text;
-          final left = text == null ? 0 : remaining[text] ?? 0;
-          if (left > 0 && !tasks.single.isCompleted) {
-            remaining[text!] = left - 1;
+        final lines = c.split('\n');
+        final dropped = List.filled(lines.length, false);
+        for (final task in MarkdownParser.parseTasks(c)) {
+          if (task.isCompleted || task.line < 0 || task.line >= lines.length) {
             continue;
           }
-          kept.add(line);
+          final left = remaining[task.text] ?? 0;
+          if (left == 0) continue;
+          remaining[task.text] = left - 1;
+          // The todo's own line and the block it holds: what the day showed
+          // under it travels with it. A todo written inside another's
+          // description takes its own block with it and leaves the rest of the
+          // block around it to the todo there, which is why the todo's own
+          // text decides: a todo nobody asked for keeps its description.
+          for (var j = task.line;
+              j < MarkdownParser.ownBlockEnd(lines, task.line);
+              j++) {
+            dropped[j] = true;
+          }
         }
-        return kept.join('\n');
+        return [
+          for (var i = 0; i < lines.length; i++) //
+            if (!dropped[i]) lines[i],
+        ].join('\n');
       });
+
+  /// [task] as the lines of a day: its `- [ ]` line with whatever it holds
+  /// indented under it, so a todo written elsewhere keeps its description.
+  static String todoBlock(TaskItem task) {
+    final lines = ['- [ ] ${task.text}'];
+    if (task.description.isNotEmpty) {
+      final described = task.description.replaceAll('\r\n', '\n');
+      for (final line in described.split('\n')) {
+        lines.add(line.isEmpty ? '' : '    $line');
+      }
+    }
+    return lines.join('\n');
+  }
 
   /// Inserts content at the end of a section (just before the next `#`
   /// header). If no matching section exists, appends to the end of the file.

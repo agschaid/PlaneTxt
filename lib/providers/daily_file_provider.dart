@@ -414,34 +414,37 @@ class DailyFileProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Move undone todos ([todoTextsBySource]: source date to todo texts) from
-  /// earlier days to [targetDate], or copy them without [move]. The target
-  /// is written first: if that fails, every todo is still in its source
+  /// Move undone todos ([todosBySource]: source date to todos) from earlier
+  /// days to [targetDate], or copy them without [move]. A todo arrives with
+  /// what was indented under it, so its description is not left behind. The
+  /// target is written first: if that fails, every todo is still in its source
   /// day. An interruption after it can leave a todo in both days, never in
   /// neither.
   Future<void> refillTodos(
     String targetDate,
-    Map<String, List<String>> todoTextsBySource, {
+    Map<String, List<TaskItem>> todosBySource, {
     required String template,
     required String todoHeaderRegex,
     bool move = true,
   }) async {
-    final texts = todoTextsBySource.values.expand((t) => t).toList();
+    final todos = todosBySource.values.expand((t) => t).toList();
     await updateDailyFile(targetDate, (content) {
       var updated = content;
-      for (final text in texts) {
-        updated = DailyContentHelper.insertAfterLastTodo(
-            updated, '- [ ] $text', todoHeaderRegex);
+      for (final todo in todos) {
+        updated = DailyContentHelper.insertAfterLastTodo(updated,
+            DailyContentHelper.todoBlock(todo), todoHeaderRegex);
       }
       return updated;
     }, template: template);
 
     if (!move) return;
-    for (final entry in todoTextsBySource.entries) {
-      await updateDailyFile(entry.key,
-          (content) => DailyContentHelper.removeUndoneTodos(content, entry.value));
+    for (final entry in todosBySource.entries) {
+      await updateDailyFile(
+          entry.key,
+          (content) => DailyContentHelper.removeUndoneTodos(
+              content, [for (final todo in entry.value) todo.text]));
     }
-    Log.i('📅 DailyFileProvider: Refilled ${texts.length} todo(s) '
+    Log.i('📅 DailyFileProvider: Refilled ${todos.length} todo(s) '
         'to $targetDate');
   }
 
