@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/models/note_file.dart';
@@ -266,13 +267,19 @@ class IntentHandlerService {
           Row(
             children: [
               Icon(
-                Icons.calendar_today,
+                // An event that runs the whole day is marked where the others
+                // show the hour they start at.
+                event.isAllDay
+                    ? AppConstants.allDayEventMark
+                    : Icons.calendar_today,
                 size: 16,
                 color: Colors.blue.shade600,
               ),
               const SizedBox(width: 8),
               Text(
-                '${event.formattedTime} - ${event.displayTitle}',
+                event.isAllDay
+                    ? event.displayTitle
+                    : '${event.formattedTime} - ${event.displayTitle}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ],

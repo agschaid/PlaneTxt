@@ -136,25 +136,25 @@ class IcsParserService {
       return null;
     }
 
-    final eventDateTime = _parseIcsDateTime(dtStart);
-    if (eventDateTime == null) {
+    final start = _parseIcsStart(dtStart);
+    if (start == null) {
       Log.w('⚠️  IcsParserService: Failed to parse DTSTART: ${dtStart.value}');
       return null;
     }
 
     // Format date as YYYYMMDD
-    final date =
-        '${eventDateTime.year}${eventDateTime.month.toString().padLeft(2, '0')}${eventDateTime.day.toString().padLeft(2, '0')}';
+    final date = _dailyDate(start.day);
 
     final description =
         _unescape(properties['DESCRIPTION']?.value ?? '').trim();
 
     Log.d(
-        '📅 IcsParserService: Parsed event - Title: $summary, Date: $date, Time: $eventDateTime');
+        '📅 IcsParserService: Parsed event - Title: $summary, Date: $date, '
+        'Time: ${start.moment ?? 'whole day'}');
 
     return CalendarEvent(
       title: summary,
-      time: eventDateTime,
+      time: start.moment,
       description: description,
       date: date,
     );
@@ -166,13 +166,23 @@ class IcsParserService {
         (m) => switch (m[1]) { 'n' || 'N' => '\n', final c => c! },
       );
 
+  /// What a daily file is called after [day]: `yyyyMMdd`.
+  static String _dailyDate(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}'
+      '${day.month.toString().padLeft(2, '0')}'
+      '${day.day.toString().padLeft(2, '0')}';
+
   static final RegExp _dateTime =
       RegExp(r'^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$');
 
-  /// Parse a DTSTART into the device's local time: a UTC time (`Z`) or a
-  /// time in its TZID zone is converted, a floating time is kept as
-  /// written, and a date without a time (all-day event) gets 09:00.
-  static DateTime? _parseIcsDateTime(_IcsProperty property) {
+  /// Where an event begins in the day: the day itself, and the moment it
+  /// starts when the calendar names one — converted to the device's local
+  /// time, a UTC time (`Z`) or a time in its TZID zone is converted and a
+  /// floating time is kept as written. A `DTSTART` written as a plain date
+  /// (`VALUE=DATE`) names a day and no hour: that event runs the whole day,
+  /// which is what a null moment says.
+  static ({DateTime day, DateTime? moment})? _parseIcsStart(
+      _IcsProperty property) {
     final m = _dateTime.firstMatch(property.value.trim());
     if (m == null) {
       Log.e('❌ IcsParserService: Error parsing datetime: ${property.value}');
@@ -181,21 +191,28 @@ class IcsParserService {
     final year = int.parse(m[1]!);
     final month = int.parse(m[2]!);
     final day = int.parse(m[3]!);
-    if (m[4] == null) return DateTime(year, month, day, 9, 0, 0);
+    final starts = DateTime(year, month, day);
+    if (m[4] == null) return (day: starts, moment: null);
 
     final hour = int.parse(m[4]!);
     final minute = int.parse(m[5]!);
     final second = int.parse(m[6] ?? '0');
     if (m[7] != null) {
-      return DateTime.utc(year, month, day, hour, minute, second).toLocal();
+      return (
+        day: starts,
+        moment: DateTime.utc(year, month, day, hour, minute, second).toLocal()
+      );
     }
     final tzid = property.params['TZID'];
     if (tzid != null) {
       final converted =
           _fromZone(tzid, year, month, day, hour, minute, second);
-      if (converted != null) return converted;
+      if (converted != null) return (day: starts, moment: converted);
     }
-    return DateTime(year, month, day, hour, minute, second);
+    return (
+      day: starts,
+      moment: DateTime(year, month, day, hour, minute, second)
+    );
   }
 
   /// The local time of [hour]:[minute] in the IANA zone [tzid], or null if

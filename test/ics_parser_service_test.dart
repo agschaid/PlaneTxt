@@ -36,16 +36,33 @@ END:VEVENT
       expect(events[0].time, DateTime.utc(2026, 12, 25, 10, 0).toLocal());
     });
 
-    test('date-only DTSTART defaults to 09:00', () {
+    test('a date-only DTSTART is an event that runs the whole day', () {
       final ics = _wrap('''
 BEGIN:VEVENT
-DTSTART:20261225
-SUMMARY:All day
+DTSTART;VALUE=DATE:20261225
+SUMMARY:Christmas
 END:VEVENT
 ''');
       final events = IcsParserService.parseIcsContent(ics);
       expect(events.length, 1);
-      expect(events[0].time, DateTime(2026, 12, 25, 9, 0));
+      expect(events[0].isAllDay, isTrue);
+      expect(events[0].time, isNull);
+      expect(events[0].date, '20261225');
+      // The line it lands on in the daily file keeps no hour either.
+      expect(events[0].fileLine, '- @ Christmas');
+    });
+
+    test('a date written without a parameter is a whole day too', () {
+      final ics = _wrap('''
+BEGIN:VEVENT
+DTSTART:20261225
+SUMMARY:Christmas
+END:VEVENT
+''');
+      final events = IcsParserService.parseIcsContent(ics);
+      expect(events.length, 1);
+      expect(events[0].time, isNull);
+      expect(events[0].date, '20261225');
     });
 
     test('handles property parameters like DTSTART;TZID=...', () {
