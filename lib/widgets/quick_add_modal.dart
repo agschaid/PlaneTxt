@@ -23,6 +23,10 @@ String insertQuickAdd(
           content, line, theme.eventHeaderRegex),
       QuickAddType.todo => DailyContentHelper.insertAfterLastTodo(
           content, line, theme.todoHeaderRegex),
+      // Writes a line of the logs chapter rather than an explicit `- ! <text>`:
+      // a quick-add should go on writing what it has always written. The
+      // reader understands both, so this can change whenever the day view says
+      // a log's marker out loud too.
       QuickAddType.log => DailyContentHelper.insertAtEndOfSection(
           content, line, theme.logHeaderRegex),
       QuickAddType.note =>

@@ -377,12 +377,12 @@ class _Days {
 
   /// Everything a person typing markdown leaves behind: chapters that only
   /// look like the app's, items at any indent, prose where an item should be,
-  /// times that almost parse, and both line endings.
+  /// times that almost parse, explicit markers, and both line endings.
   String byHand() {
     final lines = <String>[];
     final count = 6 + _random.nextInt(20);
     for (var i = 0; i < count; i++) {
-      switch (_random.nextInt(12)) {
+      switch (_random.nextInt(14)) {
         case 0:
         case 1:
           lines.add(_pick([
@@ -412,6 +412,12 @@ class _Days {
           lines.add('${_indent()}${_text()} ${_text()} ${_text()}');
         case 9:
           lines.add('${_indent()}- ${_text()}');
+        case 10: // an explicit log
+          lines.add('${_indent()}- ! ${_text()} ${_text()}');
+        case 11: // an explicit note, and prose a space short of one
+          lines.add('${_indent()}- ${_pick(['& ', '&'])}${_text()} ${_text()}');
+        case 12: // a marker with nothing to say
+          lines.add('${_indent()}- ${_pick(['!', '&'])}');
         default:
           lines.add('');
       }

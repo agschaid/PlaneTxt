@@ -76,6 +76,8 @@ Idea: one Markdown file per day, readable forever.
 
 The section headers are matched by configurable patterns, so you can rename them.
 
+A line can also say what it is: `- ! Bought the milk` is a log and `- & Idea: readable forever` a note, wherever they sit. A line that stays silent about it is a log in the Logs chapter and a note everywhere else.
+
 ## Install
 
 - **Android**: [Google Play](https://play.google.com/store/apps/details?id=fr.rvier.planetxt), [F-Droid](https://f-droid.org/packages/fr.rvier.planetxt/), or the APKs attached to each [GitHub release](https://github.com/brvier/PlaneTxt/releases).

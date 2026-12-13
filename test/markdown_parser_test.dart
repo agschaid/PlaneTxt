@@ -268,6 +268,139 @@ idea: plain text
     });
   });
 
+  group('an explicit marker says what a line is', () {
+    ({List<String> logs, List<String> notes}) freeText(String content) =>
+        MarkdownParser.parseFreeText(content, logHeaderRegex: _logsPattern);
+
+    // The same two lines, one of each marker, in the places a day has for
+    // them: inside an event's description, in the logs chapter, in the notes
+    // chapter, and among the logs with no chapter to help it.
+    const day = '''
+# 📅 Events
+- @09:30 Standup
+    - ! stood up
+
+# ✅ Todos
+- [x] Review pull request
+
+# 📝 Logs
+- ! bought the milk
+- & a note among the logs
+a line without a marker
+
+# 🗒️ Notes
+- & one idea
+plain prose
+''';
+
+    test('a marker says log or note wherever the line sits', () {
+      // `- &` in the logs chapter is a note, prose in it is still a log: the
+      // marker is said, so the chapter has nothing left to decide.
+      expect(freeText(day).logs, [
+        'stood up',
+        'bought the milk',
+        'a line without a marker',
+      ]);
+      expect(freeText(day).notes, [
+        'a note among the logs',
+        'one idea',
+        'plain prose',
+      ]);
+      expect(_todosOf(day), ['5:Review pull request']);
+    });
+
+    test('a marker in a description is the event text and a line of the day',
+        () {
+      // Dual membership, as for a task or another event written there.
+      expect(_eventsOf(day), ['09:30 Standup|- ! stood up']);
+      expect(freeText(day).logs.first, 'stood up');
+    });
+
+    test('placement still decides for a line that has no marker', () {
+      const content = '''
+# 📝 Logs
+a log by placement
+# 🗒️ Notes
+a note by placement
+''';
+      expect(freeText(content).logs, ['a log by placement']);
+      expect(freeText(content).notes, ['a note by placement']);
+    });
+
+    test('the marker needs a bullet, and a space or nothing after it', () {
+      // Prose that only looks like a marker is left alone.
+      expect(freeText('- !bought the milk').notes, ['!bought the milk']);
+      expect(freeText('- !! shouted').notes, ['!! shouted']);
+      expect(freeText('& no bullet').notes, ['& no bullet']);
+      expect(freeText('- !no space & nor one').notes,
+          ['!no space & nor one']);
+      expect(freeText('* ! star').logs, ['star']);
+      expect(freeText('\t- ! tabbed').logs, ['tabbed']);
+    });
+
+    test('a marker without its text says nothing at all', () {
+      // Like an empty checkbox, which is neither a task nor a note. Inside a
+      // description the line stays the event's own text.
+      expect(freeText('- !').logs, isEmpty);
+      expect(freeText('- !').notes, isEmpty);
+      expect(freeText('- & ').logs, isEmpty);
+      expect(freeText('- & ').notes, isEmpty);
+      const block = '- @10:00 a\n    - !\n    tail';
+      expect(freeText(block).logs, isEmpty);
+      expect(freeText(block).notes, isEmpty);
+      expect(_eventsOf(block), ['10:00 a|- !⏎tail']);
+    });
+
+    test('the marker is the outermost thing on its line', () {
+      // `- ! @10:00 ten` is a log about ten o'clock, not the ten o'clock
+      // event, and its text keeps whatever shape comes after the marker.
+      expect(freeText('- ! @10:00 ten').logs, ['@10:00 ten']);
+      expect(_eventsOf('- ! @10:00 ten'), isEmpty);
+      expect(freeText('- ! [ ] bracket').logs, ['[ ] bracket']);
+      expect(_todosOf('- ! [ ] bracket'), isEmpty);
+      expect(_eventsOf('- @10:00 ! ten'), ['10:00 ! ten|']);
+      expect(freeText('- @10:00 ! ten').logs, isEmpty);
+    });
+
+    test('a marker ends a description as any other item does', () {
+      // It is a line of the day at the event's own level, not lazy prose, so
+      // 10:00 keeps nothing and the marker keeps its own meaning.
+      const content = '- @10:00 a\n- ! a log\n- @23:59 marker';
+      expect(_eventsOf(content), ['10:00 a|', '23:59 marker|']);
+      expect(freeText(content).logs, ['a log']);
+    });
+
+    test('a marker deeper than its event belongs to the block around it too',
+        () {
+      const content = '''
+- @10:00 a
+    prose
+    - & deep note
+    more prose
+''';
+      expect(_eventsOf(content), ['10:00 a|prose⏎- & deep note⏎more prose']);
+      expect(freeText(content).notes, ['deep note']);
+    });
+
+    test('both line endings read their markers', () {
+      expect(freeText('- ! one\r\n- & two').logs, ['one']);
+      expect(freeText('- ! one\r\n- & two').notes, ['two']);
+    });
+
+    test('isLogLine and isNoteLine know the shapes', () {
+      expect(MarkdownParser.isLogLine('- ! a log'), isTrue);
+      expect(MarkdownParser.isLogLine('- !'), isTrue);
+      expect(MarkdownParser.isLogLine('* ! star'), isTrue);
+      expect(MarkdownParser.isLogLine('- !no space'), isFalse);
+      expect(MarkdownParser.isLogLine('- & a note'), isFalse);
+      expect(MarkdownParser.isLogLine('- [ ] a task'), isFalse);
+      expect(MarkdownParser.isNoteLine('- & a note'), isTrue);
+      expect(MarkdownParser.isNoteLine('& no bullet'), isFalse);
+      expect(MarkdownParser.isNoteLine('- &no space'), isFalse);
+      expect(MarkdownParser.isNoteLine('- ! a log'), isFalse);
+    });
+  });
+
   // --- Characterisation groups -------------------------------------------
   //
   // What the parser does TODAY, including the corners that are plainly wrong,

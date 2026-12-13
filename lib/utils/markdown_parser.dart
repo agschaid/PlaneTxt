@@ -22,6 +22,17 @@ class MarkdownParser {
   static final RegExp eventLine =
       RegExp(r'^\s*[-*+]\s*@(\d{1,2}):(\d{2})\b\s*(.*)$');
 
+  /// Matches the start of an explicit log: a bullet and `!`, with a space or
+  /// nothing after the marker — `- !` alone is a marker that says nothing, as
+  /// an empty checkbox is no task. A log is one wherever it sits, not only
+  /// under the header the user names the logs chapter.
+  static final RegExp logLine = RegExp(r'^\s*[-*+]\s*!(?:\s|$)');
+
+  /// Matches the start of an explicit note: a bullet and `&`, with a space or
+  /// nothing after the marker. A note is one wherever it sits, not only
+  /// outside the logs chapter.
+  static final RegExp noteLine = RegExp(r'^\s*[-*+]\s*&(?:\s|$)');
+
   /// Matches any header (level 1-6).
   static final RegExp headerLine = RegExp(r'^\s*#{1,6}\s+');
 
@@ -41,6 +52,12 @@ class MarkdownParser {
   /// True if [line] is an event line — a bullet followed by `@HH:MM`.
   static bool isEventLine(String line) => eventLine.hasMatch(line);
 
+  /// True if [line] is an explicit log, `- ! <text>`.
+  static bool isLogLine(String line) => logLine.hasMatch(line);
+
+  /// True if [line] is an explicit note, `- & <text>`.
+  static bool isNoteLine(String line) => noteLine.hasMatch(line);
+
   /// Parse tasks from markdown content.
   static List<TaskItem> parseTasks(String content) {
     final tasks = <TaskItem>[];
@@ -57,16 +74,16 @@ class MarkdownParser {
     return tasks;
   }
 
-  /// Parse "free text" notes from markdown — everything that isn't a task,
-  /// an event or its description, a header, or (with [logHeaderRegex]) a
-  /// line of the logs section. Bullet markers are stripped.
+  /// Parse the notes of [content] — the notes [parseFreeText] tells from the
+  /// logs.
   static List<String> parseNotes(String content, {String? logHeaderRegex}) =>
       parseFreeText(content, logHeaderRegex: logHeaderRegex).notes;
 
-  /// Split the free text of [content] between the logs section - the one
-  /// under the first header matching [logHeaderRegex], up to the next
-  /// header - and the notes, i.e. everything else. Bullet markers are
-  /// stripped.
+  /// Split the free text of [content] between logs and notes. A line that
+  /// says what it is — `- !` for a log, `- &` for a note — is one wherever it
+  /// sits; a line that does not is a log under the first header matching
+  /// [logHeaderRegex] and a note everywhere else. Bullet and marker are
+  /// stripped, so what the day shows is the text the user wrote.
   static ({List<String> notes, List<String> logs}) parseFreeText(
     String content, {
     String? logHeaderRegex,
@@ -79,24 +96,37 @@ class MarkdownParser {
     var inLogs = false;
     var logsSeen = false;
     for (var i = 0; i < lines.length; i++) {
-      if (seen.kinds[i] == _LineKind.header) {
+      final kind = seen.kinds[i];
+      if (kind == _LineKind.header) {
         // Only the first matching section holds the logs, as for inserts.
         inLogs = !logsSeen && logHeader != null && logHeader.hasMatch(lines[i]);
         logsSeen |= inLogs;
         continue;
       }
-      // A line of a description is the event's, not a note of its own, and a
-      // task line is a task even inside a description.
-      if (seen.kinds[i] != _LineKind.text || seen.inBlock[i]) continue;
       final trimmed = lines[i].trim();
-      final clean = _bulletLine.hasMatch(trimmed)
-          ? trimmed.replaceFirst(_bulletLine, '').trim()
-          : trimmed;
-      if (clean.isEmpty) continue;
-      (inLogs ? logs : notes).add(clean);
+      // A line of a description is the event's, not a note of its own, and a
+      // task line is a task even inside a description. A log or a note that
+      // says what it is says it wherever it sits, so the block around it
+      // holds the line as its text and the day lists it besides — as it does
+      // a task or an event written there.
+      final text = switch (kind) {
+        _LineKind.log => trimmed.replaceFirst(logLine, '').trim(),
+        _LineKind.note => trimmed.replaceFirst(noteLine, '').trim(),
+        _LineKind.text when !seen.inBlock[i] => _plainText(trimmed),
+        _ => '',
+      };
+      if (text.isEmpty) continue;
+      final isLog = kind == _LineKind.log ||
+          (kind == _LineKind.text && inLogs);
+      (isLog ? logs : notes).add(text);
     }
     return (notes: notes, logs: logs);
   }
+
+  /// A line of free text without the bullet it was written with.
+  static String _plainText(String trimmed) => _bulletLine.hasMatch(trimmed)
+      ? trimmed.replaceFirst(_bulletLine, '').trim()
+      : trimmed;
 
   /// Parse events from markdown content. Only lines shaped like
   /// `- @HH:MM <title>` (with bullet) are considered events; a stray
@@ -235,8 +265,8 @@ class MarkdownParser {
     return end;
   }
 
-  /// Whether [line] is, on its own: empty, a header, a task, an event, or
-  /// plain text.
+  /// Whether [line] is, on its own: empty, a header, a task, an event, an
+  /// explicit log or note, or plain text.
   static _LineKind _kindOf(String line) {
     final trimmed = line.trim();
     return trimmed.isEmpty
@@ -247,7 +277,11 @@ class MarkdownParser {
                 ? _LineKind.todo
                 : isEventLine(trimmed)
                     ? _LineKind.event
-                    : _LineKind.text;
+                    : isLogLine(trimmed)
+                        ? _LineKind.log
+                        : isNoteLine(trimmed)
+                            ? _LineKind.note
+                            : _LineKind.text;
   }
 
   /// Whether a line at the event's own level is still taken as its
@@ -279,7 +313,7 @@ typedef _Seen = ({
   List<int> blockEnd,
 });
 
-enum _LineKind { blank, header, todo, event, text }
+enum _LineKind { blank, header, todo, event, log, note, text }
 
 class TaskItem {
   final String text;
