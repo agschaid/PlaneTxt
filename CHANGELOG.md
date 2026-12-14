@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
 - An event's description holds several paragraphs: whatever is indented under `- @09:30 Team standup` belongs to it, empty lines and all
 - A task, or another event, written inside a description is a todo or an event of the day besides, and keeps what is indented under it
 - `- !` says a line is a log and `- &` that it is a note, wherever the line sits: in the open, or inside the description of an event

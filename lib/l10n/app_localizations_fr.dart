@@ -380,6 +380,47 @@ class AppLocalizationsFr extends AppLocalizations {
   String get storageResetDone => 'Dossier de stockage par défaut rétabli';
 
   @override
+  String get storageDailiesTitle => 'Dossier des jours personnalisé';
+
+  @override
+  String storageDailiesSubtitleDefault(String folder) {
+    return 'Par défaut : dossier $folder du dossier de stockage';
+  }
+
+  @override
+  String get storageDailiesHint =>
+      'Dossier des fichiers du jour, relatif au dossier de stockage. Il peut se trouver dans le dossier des notes : vos jours apparaîtront alors aussi comme notes.';
+
+  @override
+  String get storageDailiesFieldLabel => 'Dossier relatif';
+
+  @override
+  String get storageDailiesExample => 'notes/Dailies';
+
+  @override
+  String storageDailiesHelper(String folder) {
+    return 'Laisser vide pour utiliser le dossier $folder par défaut';
+  }
+
+  @override
+  String storageDailiesInvalid(String path) {
+    return '« $path » n’est pas un dossier à l’intérieur du dossier de stockage';
+  }
+
+  @override
+  String storageDailiesChanged(String folder) {
+    return 'Dossier des jours changé en : $folder';
+  }
+
+  @override
+  String storageDailiesResetDone(String folder) {
+    return 'Les jours sont de nouveau dans le dossier $folder par défaut';
+  }
+
+  @override
+  String get storageDailiesDefaultButton => 'Utiliser le dossier par défaut';
+
+  @override
   String get notesSearchHint => 'Rechercher dans les notes…';
 
   @override

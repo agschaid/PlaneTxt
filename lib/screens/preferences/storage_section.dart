@@ -10,6 +10,7 @@ import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/services/file_monitor_service.dart';
 import 'package:planetxt/services/file_store/saf_file_store.dart';
+import 'package:planetxt/services/storage_service.dart';
 import 'package:provider/provider.dart';
 
 class StorageSection extends StatelessWidget {
@@ -21,29 +22,168 @@ class StorageSection extends StatelessWidget {
       builder: (context, themeProvider, child) {
         final hasCustom = themeProvider.customStoragePath != null ||
             themeProvider.storageTreeUri != null;
-        return ListTile(
-          leading: const Icon(Icons.folder),
-          title: Text(context.l10n.storageLocationTitle),
-          subtitle: Text(hasCustom
-              ? themeProvider.getDisplayStoragePath()
-              : context.l10n.storageDefaultDisplay),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasCustom)
-                IconButton(
-                  onPressed: () =>
-                      _resetStorageLocation(context, themeProvider),
-                  icon: const Icon(Icons.refresh),
-                  tooltip: context.l10n.storageResetTooltip,
-                ),
-              const Icon(Icons.arrow_forward_ios),
-            ],
-          ),
-          onTap: () => _showStorageLocationDialog(context, themeProvider),
+        return Column(
+          children: [
+            _storageTile(context, themeProvider, hasCustom),
+            _dailiesTile(context, themeProvider, hasCustom),
+          ],
         );
       },
     );
+  }
+
+  Widget _storageTile(
+      BuildContext context, ThemeProvider themeProvider, bool hasCustom) {
+    return ListTile(
+      leading: const Icon(Icons.folder),
+      title: Text(context.l10n.storageLocationTitle),
+      subtitle: Text(hasCustom
+          ? themeProvider.getDisplayStoragePath()
+          : context.l10n.storageDefaultDisplay),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hasCustom)
+            IconButton(
+              onPressed: () => _resetStorageLocation(context, themeProvider),
+              icon: const Icon(Icons.refresh),
+              tooltip: context.l10n.storageResetTooltip,
+            ),
+          const Icon(Icons.arrow_forward_ios),
+        ],
+      ),
+      onTap: () => _showStorageLocationDialog(context, themeProvider),
+    );
+  }
+
+  /// The folder of the days' files, settable only once the storage folder
+  /// itself is a custom one - the dailies live inside it, relative to it.
+  Widget _dailiesTile(
+      BuildContext context, ThemeProvider themeProvider, bool hasCustom) {
+    final dailies = themeProvider.customDailiesPath;
+    return ListTile(
+      enabled: hasCustom,
+      leading: const Icon(Icons.today),
+      title: Text(context.l10n.storageDailiesTitle),
+      subtitle: Text(dailies ??
+          context.l10n
+              .storageDailiesSubtitleDefault(StorageService.dailiesDirName)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dailies != null) const Icon(Icons.check, color: Colors.green),
+          if (dailies != null)
+            IconButton(
+              onPressed: () => _resetDailiesFolder(context, themeProvider),
+              icon: const Icon(Icons.refresh),
+              tooltip: context.l10n.storageResetTooltip,
+            ),
+          const Icon(Icons.arrow_forward_ios),
+        ],
+      ),
+      onTap: () => _showDailiesDialog(context, themeProvider),
+    );
+  }
+
+  /// Type the dailies folder. As in the storage dialog, the switch runs
+  /// with the section's context once the dialog closed.
+  void _showDailiesDialog(
+      BuildContext context, ThemeProvider themeProvider) {
+    final l10n = context.l10n;
+    final current = themeProvider.customDailiesPath ?? '';
+    final controller = TextEditingController(text: current);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.storageDailiesTitle),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.storageDailiesHint,
+                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: l10n.storageDailiesFieldLabel,
+                  hintText: l10n.storageDailiesExample,
+                  helperText: l10n
+                      .storageDailiesHelper(StorageService.dailiesDirName),
+                  border: const OutlineInputBorder(),
+                ),
+                style:
+                    const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonCancel),
+          ),
+          if (current.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _resetDailiesFolder(context, themeProvider);
+              },
+              child: Text(l10n.storageDailiesDefaultButton),
+            ),
+          TextButton(
+            onPressed: () => _saveDailiesFolder(context, dialogContext,
+                themeProvider, controller.text),
+            child: Text(l10n.commonSave),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveDailiesFolder(BuildContext context,
+      BuildContext dialogContext, ThemeProvider themeProvider,
+      String raw) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    String? folder;
+    try {
+      folder = StorageService.normalizeDailiesSubPath(raw);
+    } on FormatException {
+      // The folder says nothing of itself: leave the dialog open for a fix.
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.storageDailiesInvalid(raw.trim())),
+        backgroundColor: errorColor,
+      ));
+      return;
+    }
+    Navigator.of(dialogContext).pop();
+    if (folder == themeProvider.customDailiesPath) return;
+    await themeProvider.setCustomDailiesPath(folder);
+    if (!context.mounted) return;
+    await reinitializeStorage(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(
+          l10n.storageDailiesChanged(folder ?? StorageService.dailiesDirName)),
+    ));
+  }
+
+  /// Move the days back into the default folder.
+  Future<void> _resetDailiesFolder(
+      BuildContext context, ThemeProvider themeProvider) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    await themeProvider.setCustomDailiesPath(null);
+    if (!context.mounted) return;
+    await reinitializeStorage(context);
+    messenger.showSnackBar(SnackBar(
+      content:
+          Text(l10n.storageDailiesResetDone(StorageService.dailiesDirName)),
+    ));
   }
 
   void _showStorageLocationDialog(

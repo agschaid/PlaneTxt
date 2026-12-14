@@ -734,6 +734,66 @@ abstract class AppLocalizations {
   /// **'Storage location reset to default'**
   String get storageResetDone;
 
+  /// Title of the tile setting the folder that holds the day files
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Dailies Folder'**
+  String get storageDailiesTitle;
+
+  /// Subtitle of the dailies folder tile while the default folder is used
+  ///
+  /// In en, this message translates to:
+  /// **'Default: {folder} folder in the storage folder'**
+  String storageDailiesSubtitleDefault(String folder);
+
+  /// Explanation in the dailies folder dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Folder for the day files, relative to the storage folder. It may sit inside the notes folder: your days then show up as notes too.'**
+  String get storageDailiesHint;
+
+  /// Label of the text field naming the dailies folder
+  ///
+  /// In en, this message translates to:
+  /// **'Relative folder'**
+  String get storageDailiesFieldLabel;
+
+  /// Example folder shown in the dailies folder field (a path, not to be translated)
+  ///
+  /// In en, this message translates to:
+  /// **'notes/Dailies'**
+  String get storageDailiesExample;
+
+  /// Helper text of the dailies folder field
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the default {folder} folder'**
+  String storageDailiesHelper(String folder);
+
+  /// Snack bar when the typed dailies folder is absolute or escapes the storage folder
+  ///
+  /// In en, this message translates to:
+  /// **'“{path}” is not a folder inside the storage folder'**
+  String storageDailiesInvalid(String path);
+
+  /// Snack bar after the dailies folder changed
+  ///
+  /// In en, this message translates to:
+  /// **'Dailies folder changed to: {folder}'**
+  String storageDailiesChanged(String folder);
+
+  /// Snack bar after the dailies folder went back to its default
+  ///
+  /// In en, this message translates to:
+  /// **'Days live in the default {folder} folder again'**
+  String storageDailiesResetDone(String folder);
+
+  /// Button of the dailies folder dialog going back to the default folder
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get storageDailiesDefaultButton;
+
   /// Hint of the search field above the notes list
   ///
   /// In en, this message translates to:

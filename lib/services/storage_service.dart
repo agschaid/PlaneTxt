@@ -35,6 +35,11 @@ class StorageService {
   FileStore? _store;
   Directory? _privateRoot;
 
+  /// Folder holding the days' files, relative to the root. The configured
+  /// custom folder while one is set, else [dailiesDirName]. It may sit
+  /// inside the notes folder - the days then read as notes too.
+  String _dailiesRel = dailiesDirName;
+
   /// Set when a configured SAF tree is no longer accessible (grant revoked,
   /// folder deleted). The UI should prompt the user to pick the folder again.
   bool storageAccessLost = false;
@@ -42,15 +47,52 @@ class StorageService {
   FileStore? get store => _store;
   bool get isInitialized => _store != null;
 
+  /// The folder the days' files live in, relative to the storage root.
+  String get dailiesRelDir => _dailiesRel;
+
   /// Human-readable description of the active storage root.
   String get storageDescription =>
       _store?.rootDescription ?? 'Not initialized';
 
+  /// [raw] typed as a custom dailies folder, turned into a root-relative
+  /// posix path: null when [raw] is empty (the default folder), a
+  /// [FormatException] when it is absolute or leaves the storage root.
+  static String? normalizeDailiesSubPath(String raw) {
+    final slashed = raw.trim().replaceAll(r'\', '/');
+    if (slashed.isEmpty) return null;
+    if (slashed.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(slashed)) {
+      throw const FormatException('not a relative folder');
+    }
+    final segments = slashed
+        .split('/')
+        .where((s) => s.isNotEmpty && s != '.')
+        .toList();
+    if (segments.isEmpty) throw const FormatException('no folder given');
+    if (segments.contains('..')) {
+      throw const FormatException('leaves the storage folder');
+    }
+    return segments.join('/');
+  }
+
+  /// The dailies folder for a configured [subPath], falling back to the
+  /// default when it is empty or unusable (a setting written by an older
+  /// or broken version must not stop the app from starting).
+  static String _dailiesOrDefault(String? subPath) {
+    if (subPath == null) return dailiesDirName;
+    try {
+      return normalizeDailiesSubPath(subPath) ?? dailiesDirName;
+    } catch (e) {
+      Log.e('❌ StorageService: Ignoring invalid dailies folder "$subPath"',
+          error: e);
+      return dailiesDirName;
+    }
+  }
+
   /// Relative path the configured naming gives the day [date] (`yyyyMMdd`).
   /// A day whose file is already on disk under another name keeps it: ask
   /// `DailyRepository.pathFor` rather than this when writing.
-  static String dailyPath(String date) =>
-      '$dailiesDirName/${DailyFileNaming.current.fileName(date)}';
+  String dailyPath(String date) =>
+      '$_dailiesRel/${DailyFileNaming.current.fileName(date)}';
 
   /// Relative note path for a path relative to the notes directory.
   static String notePath(String relativeToNotes) =>
@@ -60,6 +102,7 @@ class StorageService {
     String? customPath,
     String? safTreeUri,
     String? safDisplayName,
+    String? dailiesSubPath,
   }) async {
     Log.i('📁 StorageService: Initializing storage root...');
     // Looked up again at every initialisation: a machine that named no
@@ -67,6 +110,7 @@ class StorageService {
     final privateRoot = await _findPrivateRoot();
     if (privateRoot != null) _privateRoot = privateRoot;
     storageAccessLost = false;
+    _dailiesRel = _dailiesOrDefault(dailiesSubPath);
 
     if (safTreeUri != null) {
       if (await _safAccessible(safTreeUri)) {
@@ -90,7 +134,7 @@ class StorageService {
     }
 
     try {
-      await _store!.ensureDirectory(dailiesDirName);
+      await _store!.ensureDirectory(_dailiesRel);
       await _store!.ensureDirectory(archivesDirName);
       await _store!.ensureDirectory(notesDirName);
     } catch (e) {
@@ -98,7 +142,7 @@ class StorageService {
           'falling back to default root', error: e);
       storageAccessLost = true;
       _store = _defaultStore();
-      await _store!.ensureDirectory(dailiesDirName);
+      await _store!.ensureDirectory(_dailiesRel);
       await _store!.ensureDirectory(archivesDirName);
       await _store!.ensureDirectory(notesDirName);
     }
@@ -112,9 +156,11 @@ class StorageService {
   /// disk caches. Lets tests run repositories over a temp directory without
   /// the path_provider plugin.
   @visibleForTesting
-  void useStoreForTesting(FileStore store, Directory privateRoot) {
+  void useStoreForTesting(FileStore store, Directory privateRoot,
+      {String? dailiesSubPath}) {
     _store = store;
     _privateRoot = privateRoot;
+    _dailiesRel = _dailiesOrDefault(dailiesSubPath);
     storageAccessLost = false;
   }
 

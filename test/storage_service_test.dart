@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/services/file_store/file_store.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
+import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 
 void main() {
@@ -127,6 +128,49 @@ void main() {
     test('rejects parent-directory traversal', () {
       expect(() => normalizeRelPath('../x.md'), throwsArgumentError);
       expect(() => normalizeRelPath('a/../../x.md'), throwsArgumentError);
+    });
+  });
+
+  group('dailies folder setting', () {
+    test('normalises what the user typed', () {
+      expect(StorageService.normalizeDailiesSubPath('notes/Dailies'),
+          'notes/Dailies');
+      expect(StorageService.normalizeDailiesSubPath(r' notes\Dailies/ '),
+          'notes/Dailies');
+      expect(StorageService.normalizeDailiesSubPath('./a//b/'), 'a/b');
+    });
+
+    test('an empty setting means the default folder', () {
+      expect(StorageService.normalizeDailiesSubPath(''), isNull);
+      expect(StorageService.normalizeDailiesSubPath('   '), isNull);
+    });
+
+    test('refuses folders that are not inside the storage root', () {
+      expect(() => StorageService.normalizeDailiesSubPath('/etc'),
+          throwsA(isA<FormatException>()));
+      expect(() => StorageService.normalizeDailiesSubPath(r'C:\Windows'),
+          throwsA(isA<FormatException>()));
+      expect(() => StorageService.normalizeDailiesSubPath('../outside'),
+          throwsA(isA<FormatException>()));
+      expect(() => StorageService.normalizeDailiesSubPath('notes/../..'),
+          throwsA(isA<FormatException>()));
+      expect(() => StorageService.normalizeDailiesSubPath('.'),
+          throwsA(isA<FormatException>()));
+    });
+
+    test('a configured folder gives the days their path, empty default', () {
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          dailiesSubPath: 'notes/Dailies');
+      expect(StorageService().dailiesRelDir, 'notes/Dailies');
+      expect(StorageService().dailyPath('20261011'),
+          'notes/Dailies/20261011.md');
+
+      // An unusable stored value falls back to the default, not a crash.
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          dailiesSubPath: '../escape');
+      expect(StorageService().dailiesRelDir, 'dailies');
     });
   });
 }

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/themes/app_themes.dart';
 import 'package:planetxt/utils/logger.dart';
@@ -18,6 +19,7 @@ class ThemeProvider extends ChangeNotifier {
   String? _customStoragePath;
   String? _storageTreeUri;
   String? _storageTreeName;
+  String? _customDailiesPath;
   String _dailyTemplate = '';
   String _dailyFileNameTemplate = AppConstants.defaultDailyFileNameTemplate;
   bool _widgetDarkTheme = false;
@@ -48,6 +50,11 @@ class ThemeProvider extends ChangeNotifier {
   String? get customStoragePath => _customStoragePath;
   String? get storageTreeUri => _storageTreeUri;
   String? get storageTreeName => _storageTreeName;
+
+  /// The folder holding the days' files, relative to the storage root,
+  /// while the user picked a custom one (null: the default `dailies`
+  /// folder). Only meaningful with a custom storage folder.
+  String? get customDailiesPath => _customDailiesPath;
   String get dailyTemplate => _dailyTemplate;
 
   /// Template naming the days' files, e.g. `YYYY-MM-DD-Agenda`.
@@ -86,6 +93,7 @@ class ThemeProvider extends ChangeNotifier {
     _customStoragePath = prefs.getString(_storagePathKey);
     _storageTreeUri = prefs.getString(AppConstants.storageTreeUriKey);
     _storageTreeName = prefs.getString(AppConstants.storageTreeNameKey);
+    _customDailiesPath = prefs.getString(AppConstants.dailiesPathKey);
     _dailyTemplate = prefs.getString(_templateKey) ?? _getDefaultTemplate();
     _dailyFileNameTemplate =
         prefs.getString(AppConstants.dailyFileNameTemplateKey) ??
@@ -181,11 +189,13 @@ class ThemeProvider extends ChangeNotifier {
     _customStoragePath = path;
     _storageTreeUri = null;
     _storageTreeName = null;
+    if (path == null) _customDailiesPath = null;
     final prefs = SharedPrefsService.instance;
     if (path != null) {
       await prefs.setString(_storagePathKey, path);
     } else {
       await prefs.remove(_storagePathKey);
+      await prefs.remove(AppConstants.dailiesPathKey);
     }
     await prefs.remove(AppConstants.storageTreeUriKey);
     await prefs.remove(AppConstants.storageTreeNameKey);
@@ -200,6 +210,7 @@ class ThemeProvider extends ChangeNotifier {
     _storageTreeUri = treeUri;
     _storageTreeName = displayName;
     _customStoragePath = null;
+    if (treeUri == null) _customDailiesPath = null;
     final prefs = SharedPrefsService.instance;
     if (treeUri != null) {
       await prefs.setString(AppConstants.storageTreeUriKey, treeUri);
@@ -208,10 +219,30 @@ class ThemeProvider extends ChangeNotifier {
     } else {
       await prefs.remove(AppConstants.storageTreeUriKey);
       await prefs.remove(AppConstants.storageTreeNameKey);
+      await prefs.remove(AppConstants.dailiesPathKey);
     }
     await prefs.remove(_storagePathKey);
     await _syncWidgetStorageConfig();
     notifyListeners();
+  }
+
+  /// Move the days' files to [path], a folder relative to the storage root
+  /// (see [StorageService.normalizeDailiesSubPath]); null or empty puts them
+  /// back into the default `dailies` folder. Returns the folder now in
+  /// effect, null when the default took over. Throws [FormatException] for a
+  /// path that is not a folder inside the storage root, changing nothing.
+  Future<String?> setCustomDailiesPath(String? path) async {
+    final normalized = StorageService.normalizeDailiesSubPath(path ?? '');
+    Log.d('💾 ThemeProvider: Setting dailies folder to: $normalized');
+    _customDailiesPath = normalized;
+    final prefs = SharedPrefsService.instance;
+    if (normalized != null) {
+      await prefs.setString(AppConstants.dailiesPathKey, normalized);
+    } else {
+      await prefs.remove(AppConstants.dailiesPathKey);
+    }
+    notifyListeners();
+    return normalized;
   }
 
   Future<void> _syncWidgetStorageConfig() async {

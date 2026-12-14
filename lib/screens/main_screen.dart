@@ -252,10 +252,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         themeProvider.customStoragePath != null) {
       return;
     }
-    final store = StorageService().store;
+    final storage = StorageService();
+    final store = storage.store;
     if (store == null) return;
     try {
-      final hasFiles = (await store.list(StorageService.dailiesDirName,
+      final hasFiles = (await store.list(storage.dailiesRelDir,
                   recursive: true))
               .isNotEmpty ||
               (await store.list(StorageService.notesDirName, recursive: true))

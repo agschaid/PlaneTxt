@@ -27,6 +27,7 @@ class DirectoryProvider extends ChangeNotifier {
         customPath: themeProvider.customStoragePath,
         safTreeUri: themeProvider.storageTreeUri,
         safDisplayName: themeProvider.storageTreeName,
+        dailiesSubPath: themeProvider.customDailiesPath,
       );
 
       _initialized = true;

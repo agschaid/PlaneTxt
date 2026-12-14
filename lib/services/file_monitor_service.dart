@@ -69,7 +69,7 @@ class FileMonitorService {
     final store = _storageService.store;
     if (store == null || !store.supportsNativeWatch) return false;
     try {
-      final stream = store.watchDirectory(StorageService.dailiesDirName);
+      final stream = store.watchDirectory(_storageService.dailiesRelDir);
       if (stream == null) return false;
       _watchSubscription?.cancel();
       _watchSubscription = stream.listen(
@@ -129,8 +129,8 @@ class FileMonitorService {
     if (store == null) return;
 
     try {
-      final entries =
-          await store.list(StorageService.dailiesDirName, recursive: true);
+      final entries = await store.list(_storageService.dailiesRelDir,
+          recursive: true);
 
       // Track which dates still have files
       final existingDates = <String>{};
@@ -222,7 +222,7 @@ class FileMonitorService {
       // Review existing notifications first to remove invalid ones
       await _notificationService.reviewNotifications();
 
-      final entries = await store.list(StorageService.dailiesDirName,
+      final entries = await store.list(_storageService.dailiesRelDir,
           recursive: true);
 
       final today = _todayString();
@@ -273,7 +273,7 @@ class FileMonitorService {
       // is a full directory scan on SAF), so the change monitor won't treat
       // every existing file as "new" on its first poll.
       try {
-        final entries = await store.list(StorageService.dailiesDirName,
+        final entries = await store.list(_storageService.dailiesRelDir,
             recursive: true);
         for (final entry in entries) {
           final date = DailyFileNaming.current.dateOf(entry.relPath);

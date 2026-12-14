@@ -488,6 +488,76 @@
   "@storageResetDone": {
     "description": "Snack bar after going back to the default storage folder"
   },
+  "storageDailiesTitle": "Custom Dailies Folder",
+  "@storageDailiesTitle": {
+    "description": "Title of the tile setting the folder that holds the day files"
+  },
+  "storageDailiesSubtitleDefault": "Default: {folder} folder in the storage folder",
+  "@storageDailiesSubtitleDefault": {
+    "description": "Subtitle of the dailies folder tile while the default folder is used",
+    "placeholders": {
+      "folder": {
+        "type": "String",
+        "example": "dailies"
+      }
+    }
+  },
+  "storageDailiesHint": "Folder for the day files, relative to the storage folder. It may sit inside the notes folder: your days then show up as notes too.",
+  "@storageDailiesHint": {
+    "description": "Explanation in the dailies folder dialog"
+  },
+  "storageDailiesFieldLabel": "Relative folder",
+  "@storageDailiesFieldLabel": {
+    "description": "Label of the text field naming the dailies folder"
+  },
+  "storageDailiesExample": "notes/Dailies",
+  "@storageDailiesExample": {
+    "description": "Example folder shown in the dailies folder field (a path, not to be translated)"
+  },
+  "storageDailiesHelper": "Leave empty to use the default {folder} folder",
+  "@storageDailiesHelper": {
+    "description": "Helper text of the dailies folder field",
+    "placeholders": {
+      "folder": {
+        "type": "String",
+        "example": "dailies"
+      }
+    }
+  },
+  "storageDailiesInvalid": "\u201c{path}\u201d is not a folder inside the storage folder",
+  "@storageDailiesInvalid": {
+    "description": "Snack bar when the typed dailies folder is absolute or escapes the storage folder",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "../outside"
+      }
+    }
+  },
+  "storageDailiesChanged": "Dailies folder changed to: {folder}",
+  "@storageDailiesChanged": {
+    "description": "Snack bar after the dailies folder changed",
+    "placeholders": {
+      "folder": {
+        "type": "String",
+        "example": "notes/Dailies"
+      }
+    }
+  },
+  "storageDailiesResetDone": "Days live in the default {folder} folder again",
+  "@storageDailiesResetDone": {
+    "description": "Snack bar after the dailies folder went back to its default",
+    "placeholders": {
+      "folder": {
+        "type": "String",
+        "example": "dailies"
+      }
+    }
+  },
+  "storageDailiesDefaultButton": "Use default",
+  "@storageDailiesDefaultButton": {
+    "description": "Button of the dailies folder dialog going back to the default folder"
+  },
   "notesSearchHint": "Search notes...",
   "@notesSearchHint": {
     "description": "Hint of the search field above the notes list"

@@ -61,6 +61,9 @@ class AppConstants {
   static const String themeModeKey = 'theme_mode';
   static const String appThemeKey = 'app_theme';
   static const String storagePathKey = 'storage_path';
+  // Folder holding the days' files, relative to the storage root
+  // (unset: the default `dailies` folder).
+  static const String dailiesPathKey = 'dailies_path';
   // SAF document-tree URI of the user-selected storage folder (Android).
   static const String storageTreeUriKey = 'storage_tree_uri';
   // Human-readable name of that folder, for display.

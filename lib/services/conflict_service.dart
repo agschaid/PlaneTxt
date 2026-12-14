@@ -120,7 +120,7 @@ class ConflictService {
     final store = storageService.store;
     if (store != null && !await store.exists(named)) {
       final day = _dailyCopyName.firstMatch(_baseName(named));
-      if (day != null) return StorageService.dailyPath(day.group(1)!);
+      if (day != null) return storageService.dailyPath(day.group(1)!);
     }
     return named;
   }

@@ -56,6 +56,10 @@ Org/
         └── reading_list.md
 ```
 
+The `dailies` folder can live elsewhere in the storage folder (Settings →
+Custom Dailies Folder, e.g. `notes/Dailies`). Days kept inside `notes/` show
+up as notes too: the notes list and the search pick them up.
+
 A daily file looks like this:
 
 ```markdown

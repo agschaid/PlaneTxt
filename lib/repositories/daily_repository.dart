@@ -7,7 +7,7 @@ class DailyRepository extends BaseRepository<DailyFile> {
   DailyRepository(super.storageService);
 
   @override
-  String get scanDir => StorageService.dailiesDirName;
+  String get scanDir => storageService.dailiesRelDir;
 
   @override
   String get cacheFileName => '._daily_cache.json';
@@ -88,7 +88,7 @@ class DailyRepository extends BaseRepository<DailyFile> {
     final cached = cache[date]?.path;
     if (cached != null) return cached;
 
-    final templatePath = StorageService.dailyPath(date);
+    final templatePath = storageService.dailyPath(date);
     final store = storageService.store;
     if (store == null) return templatePath;
     if (await store.exists(templatePath)) return templatePath;

@@ -5,6 +5,7 @@ import 'package:planetxt/repositories/note_repository.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
+import 'package:planetxt/utils/search.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
@@ -123,6 +124,37 @@ void main() {
       expect(restored!.content, 'keep me');
       expect(noteFile('Plan.md').readAsStringSync(), 'keep me');
       expect(archived('Plan.md').existsSync(), isFalse);
+    });
+  });
+  group('dailies living inside the notes', () {
+    test('the notes list takes in a nested day', () async {
+      noteFile('Dailies/20261011.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# \u2705 Todos\n- [ ] nested plan');
+
+      final notes = await repository.loadAll();
+      expect(notes.map((n) => n.relativePath), contains('Dailies/20261011.md'));
+
+      // The notes side searches it: the day answers to a text query too.
+      final hits = searchAll('nested', dailies: const [], notes: notes);
+      expect(hits, hasLength(1));
+      expect(hits.single.note?.relativePath, 'Dailies/20261011.md');
+      expect(hits.single.lines, ['- [ ] nested plan']);
+    });
+
+    test('a day the dailies side also lists is hit as both', () async {
+      noteFile('Dailies/20261011.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('- [ ] nested plan');
+      final notes = await repository.loadAll();
+      final asDay = DailyFile(
+          path: 'notes/Dailies/20261011.md',
+          date: '20261011',
+          content: '- [ ] nested plan');
+
+      final hits = searchAll('nested', dailies: [asDay], notes: notes);
+      expect(hits.where((h) => h.date != null), hasLength(1));
+      expect(hits.where((h) => h.note != null), hasLength(1));
     });
   });
 }

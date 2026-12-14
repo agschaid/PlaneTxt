@@ -66,7 +66,7 @@ void main() {
 
   group('DailyRepository.save with an expected content', () {
     DailyFile file(String content) => DailyFile(
-        path: StorageService.dailyPath('20261011'),
+        path: StorageService().dailyPath('20261011'),
         date: '20261011',
         content: content);
 
@@ -235,6 +235,47 @@ void main() {
       await repository.save(files.single.copyWith(content: '- [ ] kept'));
       expect(daily('20261011').readAsStringSync(), '- [ ] kept');
       expect(nested('2026/10/11.md').existsSync(), isFalse);
+    });
+  });
+
+  group('DailyRepository with the dailies inside the notes', () {
+    late Directory root;
+
+    setUp(() {
+      // The outer setUp already built tempDir/Org and the private
+      // directory; point the service at them with the custom folder.
+      root = Directory('${tempDir.path}/Org');
+      StorageService().useStoreForTesting(
+          IoFileStore(root), Directory('${tempDir.path}/private'),
+          dailiesSubPath: 'notes/Dailies');
+      repository = DailyRepository(StorageService());
+    });
+
+    File nestedDaily(String date) =>
+        File('${root.path}/notes/Dailies/$date.md');
+
+    test('pathFor names the day under the custom folder', () async {
+      expect(await repository.pathFor('20261011'),
+          'notes/Dailies/20261011.md');
+    });
+
+    test('a day is written, listed and read back in the custom folder',
+        () async {
+      await repository.save(
+          DailyFile(
+              path: StorageService().dailyPath('20261011'),
+              date: '20261011',
+              content: '- [ ] nested day'),
+          expected: const ExpectedContent(null));
+      expect(nestedDaily('20261011').existsSync(), isTrue);
+
+      final file = await repository.loadByDate('20261011');
+      expect(file?.path, 'notes/Dailies/20261011.md');
+      expect(file?.content, '- [ ] nested day');
+
+      final all = await repository.loadAll();
+      expect(all.map((f) => f.date), ['20261011']);
+      expect(all.single.path, 'notes/Dailies/20261011.md');
     });
   });
 }

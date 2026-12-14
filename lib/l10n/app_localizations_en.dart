@@ -377,6 +377,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageResetDone => 'Storage location reset to default';
 
   @override
+  String get storageDailiesTitle => 'Custom Dailies Folder';
+
+  @override
+  String storageDailiesSubtitleDefault(String folder) {
+    return 'Default: $folder folder in the storage folder';
+  }
+
+  @override
+  String get storageDailiesHint =>
+      'Folder for the day files, relative to the storage folder. It may sit inside the notes folder: your days then show up as notes too.';
+
+  @override
+  String get storageDailiesFieldLabel => 'Relative folder';
+
+  @override
+  String get storageDailiesExample => 'notes/Dailies';
+
+  @override
+  String storageDailiesHelper(String folder) {
+    return 'Leave empty to use the default $folder folder';
+  }
+
+  @override
+  String storageDailiesInvalid(String path) {
+    return '“$path” is not a folder inside the storage folder';
+  }
+
+  @override
+  String storageDailiesChanged(String folder) {
+    return 'Dailies folder changed to: $folder';
+  }
+
+  @override
+  String storageDailiesResetDone(String folder) {
+    return 'Days live in the default $folder folder again';
+  }
+
+  @override
+  String get storageDailiesDefaultButton => 'Use default';
+
+  @override
   String get notesSearchHint => 'Search notes...';
 
   @override
