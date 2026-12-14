@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 
+import 'agenda_command.dart';
 import 'version_command.dart';
 
 /// PlaneTxt at the command line: one binary, a command per deed.
@@ -14,6 +15,7 @@ class PlanetTxtCli extends CommandRunner<int> {
         negatable: false,
         help: 'Write what the day logic logs to stderr.');
     addCommand(VersionCommand());
+    addCommand(AgendaCommand());
   }
 
   @override

@@ -4,6 +4,7 @@
 
 ### Added
 - Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
+- `planetxt-cli agenda` prints a day the way the day view shows it - the hour and its events, the todos with their boxes, the logs and the notes - from any shell, reading the very files the app writes; `--date` picks the day, the part flags which parts of it, and a small JSON config says where the days live
 - `planetxt-cli`, a command line built on the very logic the app follows; for now `planetxt-cli version` says which PlaneTxt it speaks
 - An event's description holds several paragraphs: whatever is indented under `- @09:30 Team standup` belongs to it, empty lines and all
 - A task, or another event, written inside a description is a todo or an event of the day besides, and keeps what is indented under it

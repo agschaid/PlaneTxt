@@ -112,8 +112,24 @@ The day itself - parsing a daily file, editing its items, naming the days' files
 
 ```
 dart pub global activate --source path packages/planetxt_cli
-planetxt-cli version    # the version of PlaneTxt it speaks
+planetxt-cli version                   # the version of PlaneTxt it speaks
+planetxt-cli agenda                    # today, as the day view shows it
+planetxt-cli agenda --date -1 --todos  # yesterday's tasks only
 ```
+
+The cli reads its settings from `~/.config/fr.rvier.planetxt/planetxt-cli.json` (or wherever `--config` points):
+
+```json
+{
+  "root": "/home/me/documents/Org",
+  "dailyFileNameTemplate": "YYYY/MM/DD",
+  "logHeaderRegex": "^#{1,2}\\s+.*(Journal|Logs?)",
+  "notesHeaderRegex": "^#{1,2}\\s+.*Notes?",
+  "notesOnlyInNotesChapter": false
+}
+```
+
+Only `root` - the Org folder holding the days - must be said; the rest defaults to what the app itself keeps. `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet.
 
 ## Roadmap
 

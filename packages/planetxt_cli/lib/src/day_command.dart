@@ -1,0 +1,42 @@
+import 'package:args/command_runner.dart';
+
+import 'config.dart';
+import 'day_date.dart';
+import 'days.dart';
+
+/// A command that acts on a single day: the options every such command
+/// shares, read once the parser has the words.
+abstract class DayCommand extends Command<int> {
+  DayCommand() {
+    argParser
+      ..addOption('config',
+          help: 'JSON config file; defaults to '
+              '~/.config/fr.rvier.planetxt/planetxt-cli.json')
+      ..addOption('root',
+          help: 'The Org folder holding dailies/, overriding the '
+              'config file')
+      ..addOption('date',
+          help: 'The day to work on: YYYY-MM-DD, or a number of days '
+              'from today (0 today, -1 yesterday); defaults to today')
+      ..addFlag('force',
+          negatable: false,
+          help: 'Work on a day that has no file: agenda then prints '
+              'nothing, append and replace write a fresh day from '
+              'the template');
+  }
+
+  /// The config file, with --root having the last word.
+  CliConfig loadConfig() {
+    final config = CliConfig.load(argResults!['config'] as String?);
+    final root = argResults!['root'] as String?;
+    return root == null ? config : config.copyWith(root: root);
+  }
+
+  DayStore openStore() => DayStore(loadConfig());
+
+  /// The day the command works on.
+  DayDate get day => DayDate.resolve(argResults!['date'] as String?);
+
+  /// Whether the command was told to work on a missing day.
+  bool get forced => argResults!['force'] as bool;
+}
