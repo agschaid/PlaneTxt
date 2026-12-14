@@ -14,7 +14,7 @@ abstract class DayCommand extends Command<int> {
           help: 'JSON config file; defaults to '
               '~/.config/fr.rvier.planetxt/planetxt-cli.json')
       ..addOption('root',
-          help: 'The Org folder holding dailies/, overriding the '
+          help: 'The Org folder holding the days, overriding the '
               'config file')
       ..addOption('date',
           help: 'The day to work on: YYYY-MM-DD, or a number of days '

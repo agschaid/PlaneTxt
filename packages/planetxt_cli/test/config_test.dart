@@ -20,6 +20,7 @@ void main() {
     test('no file at all leaves every choice at the app default', () {
       final config = CliConfig.load(configPath);
       expect(config.root, isNull);
+      expect(config.dailiesFolder, 'dailies');
       expect(config.dailyFileNameTemplate, 'YYYYMMDD');
       expect(config.logHeaderRegex, CliConfig.defaults.logHeaderRegex);
       expect(config.notesOnlyInNotesChapter, isFalse);
@@ -58,14 +59,27 @@ void main() {
       expect(() => CliConfig.load(configPath), throwsA(isA<CliFailure>()));
     });
 
+    test('the dailies folder is read, normalised and kept inside', () {
+      writeConfig(jsonEncode({'dailiesFolder': r'notes\Dailies/'}));
+      expect(CliConfig.load(configPath).dailiesFolder, 'notes/Dailies');
+
+      for (final outside in ['/etc', '../outside', r'C:\days', '.']) {
+        writeConfig(jsonEncode({'dailiesFolder': outside}));
+        expect(() => CliConfig.load(configPath),
+            throwsA(isA<CliFailure>()));
+      }
+    });
+
     test('copyWith replaces the root and keeps the rest', () {
       final before = CliConfig(
         root: '/old',
+        dailiesFolder: 'notes/Dailies',
         dailyFileNameTemplate: 'YYYY-MM-DD',
         notesOnlyInNotesChapter: true,
       );
       final after = before.copyWith(root: '/new');
       expect(after.root, '/new');
+      expect(after.dailiesFolder, 'notes/Dailies');
       expect(after.dailyFileNameTemplate, 'YYYY-MM-DD');
       expect(after.notesOnlyInNotesChapter, isTrue);
     });

@@ -12,8 +12,8 @@ class DayStore {
 
   DayStore(this.config);
 
-  /// Where the file of the day `yyyyMMdd` lies: the config's root, the
-  /// `dailies/` folder, the template's name.
+  /// Where the file of the day `yyyyMMdd` lies: the config's root, its
+  /// dailies folder, the template's name.
   File fileFor(String dateKey) {
     final root = config.root;
     if (root == null || root.isEmpty) {
@@ -27,7 +27,7 @@ class DayStore {
           '"${config.dailyFileNameTemplate}" of the config names no '
           'day');
     }
-    return File('$root/dailies/$name');
+    return File('$root/${config.dailiesFolder}/$name');
   }
 
   /// The text of the day. Absent, with [force], answers with an empty

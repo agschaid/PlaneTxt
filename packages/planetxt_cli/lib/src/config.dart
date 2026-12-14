@@ -17,8 +17,12 @@ class CliFailure implements Exception {
 /// How the days are kept: the handful of Settings the app also honours,
 /// read from a small JSON file beside the app's own.
 class CliConfig {
-  /// The Org folder that holds the `dailies/`, unset until configured.
+  /// The Org folder that holds the days, unset until configured.
   final String? root;
+
+  /// The folder the days live in, relative to [root]; the app keeps it
+  /// under the name `dailies` unless its Settings say otherwise.
+  final String dailiesFolder;
 
   /// The template naming the days' files, as the app's setting keeps it.
   final String dailyFileNameTemplate;
@@ -40,6 +44,7 @@ class CliConfig {
 
   const CliConfig({
     this.root,
+    this.dailiesFolder = 'dailies',
     this.dailyFileNameTemplate = 'YYYYMMDD',
     this.todoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)',
     this.eventHeaderRegex = r'^#{1,2}\s+.*Events?',
@@ -90,6 +95,9 @@ class CliConfig {
     }
 
     final root = text('root');
+    final dailiesFolder =
+        normaliseFolder(text('dailiesFolder'), file.path) ??
+            defaults.dailiesFolder;
     final onlyInChapter = json['notesOnlyInNotesChapter'];
     if (onlyInChapter != null && onlyInChapter is! bool) {
       throw CliFailure(
@@ -97,6 +105,7 @@ class CliConfig {
     }
     return CliConfig(
       root: root,
+      dailiesFolder: dailiesFolder,
       dailyFileNameTemplate:
           text('dailyFileNameTemplate') ?? defaults.dailyFileNameTemplate,
       todoHeaderRegex:
@@ -113,6 +122,7 @@ class CliConfig {
 
   static const _known = {
     'root',
+    'dailiesFolder',
     'dailyFileNameTemplate',
     'todoHeaderRegex',
     'eventHeaderRegex',
@@ -121,9 +131,32 @@ class CliConfig {
     'notesOnlyInNotesChapter',
   };
 
+  /// A dailies folder typed or configured, turned into a root-relative
+  /// posix path: null when [raw] is absent or empty, a [CliFailure] when
+  /// it is absolute or leaves the root.
+  static String? normaliseFolder(String? raw, String where) {
+    if (raw == null) return null;
+    final slashed = raw.trim().replaceAll(r'\', '/');
+    if (slashed.isEmpty) return null;
+    final segments = slashed
+        .split('/')
+        .where((s) => s.isNotEmpty && s != '.')
+        .toList();
+    final outside = slashed.startsWith('/') ||
+        RegExp(r'^[A-Za-z]:').hasMatch(slashed) ||
+        segments.isEmpty ||
+        segments.contains('..');
+    if (outside) {
+      throw CliFailure('the "dailiesFolder" in $where must name a folder '
+          'inside the root, not "$raw"');
+    }
+    return segments.join('/');
+  }
+
   /// This config with the given pieces replaced.
-  CliConfig copyWith({String? root}) => CliConfig(
+  CliConfig copyWith({String? root, String? dailiesFolder}) => CliConfig(
         root: root ?? this.root,
+        dailiesFolder: dailiesFolder ?? this.dailiesFolder,
         dailyFileNameTemplate: dailyFileNameTemplate,
         todoHeaderRegex: todoHeaderRegex,
         eventHeaderRegex: eventHeaderRegex,

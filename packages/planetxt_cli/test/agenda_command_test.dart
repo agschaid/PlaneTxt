@@ -200,6 +200,17 @@ void main() {
     expect(sectionOf(lines, 'Notes'), contains('- Buy gifts'));
   });
 
+  test('the dailies folder of the config is where the day lives', () async {
+    File(configPath).writeAsStringSync(
+        jsonEncode({'root': root, 'dailiesFolder': 'notes/Dailies'}));
+    File('$root/notes/Dailies/20261214.md')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(dayText);
+    final (code, lines) = await agenda([]);
+    expect(code, 0);
+    expect(sectionOf(lines, 'Notes'), contains('- Buy gifts'));
+  });
+
   test('an unusable template is refused, not guessed around', () async {
     File(configPath).writeAsStringSync(
         jsonEncode({'root': root, 'dailyFileNameTemplate': 'YYYY'}));

@@ -4,6 +4,7 @@
 
 ### Added
 - Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
+- The cli's config gains a `dailiesFolder`, so `planetxt-cli` finds the days wherever the app's Custom Dailies Folder keeps them
 - `planetxt-cli replace --notes` makes one part of a day hold exactly what the shell hands in, and `--clear` empties it - the chapters around it stand untouched
 - `planetxt-cli append --todos` and its part flags let the shell hand a day its lines - a todo, an event, a log, a note - and they land in the day's own chapters, described lines under the item above; `--force` first writes a missing day from the app's template
 - `planetxt-cli agenda` prints a day the way the day view shows it - the hour and its events, the todos with their boxes, the logs and the notes - from any shell, reading the very files the app writes; `--date` picks the day, the part flags which parts of it, and a small JSON config says where the days live
