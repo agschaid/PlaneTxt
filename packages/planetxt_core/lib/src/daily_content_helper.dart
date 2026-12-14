@@ -558,4 +558,45 @@ class DailyContentHelper {
       return _appendAtEnd(content, newContent);
     }
   }
+
+  /// Rewrites what the chapter named by [sectionHeaderRegex] holds: the
+  /// header stays, everything under it until the next header becomes
+  /// [body]. An empty [body] leaves the chapter standing empty. A day
+  /// without such a chapter sees [body] appended to its end, where a
+  /// line that says what it is — a `- [ ]`, an `@`, a `!` or a `&` —
+  /// keeps its meaning wherever it lies.
+  static String replaceSection(
+    String content,
+    String body,
+    String sectionHeaderRegex,
+  ) =>
+      _keepingLineEndings(
+          content, (c) => _replaceSection(c, body, sectionHeaderRegex));
+
+  static String _replaceSection(
+    String content,
+    String body,
+    String sectionHeaderRegex,
+  ) {
+    final text = body.trim();
+    if (sectionHeaderRegex.isEmpty) return _appendAtEnd(content, text);
+
+    try {
+      final regex = RegExp(sectionHeaderRegex, multiLine: true);
+      final lines = content.split('\n');
+      final range = _findSection(lines, regex);
+      if (!range.found) return _appendAtEnd(content, text);
+      return [
+        // The header, then the new body between blank lines, so the
+        // chapter keeps the shape the template gives it.
+        ...lines.sublist(0, range.headerIndex + 1),
+        if (text.isNotEmpty) ...['', text],
+        '',
+        ...lines.sublist(range.endExclusive),
+      ].join('\n');
+    } catch (e) {
+      CoreLog.e('DailyContentHelper: error replacing a section', error: e);
+      return content;
+    }
+  }
 }
