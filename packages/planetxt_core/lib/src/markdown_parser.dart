@@ -53,6 +53,14 @@ class MarkdownParser {
   /// Matches a non-task bullet line (used by parseNotes).
   static final RegExp _bulletLine = RegExp(r'^\s*[-*+]\s+');
 
+  /// Matches a line the day puts aside: a run of `>` over the line's own
+  /// indentation, each taking at most one space after it. `>` is markdown's
+  /// own way to set a passage apart, which is why a comment looks like a
+  /// quotation everywhere the day is read and not only here.
+  static final RegExp _setAside = RegExp(r'^(\s*)((?:\s*>\s*)+)(.*)$');
+
+  static final RegExp _setAsideMark = RegExp(r'>\s?');
+
   static final RegExp _lineBreak = RegExp(r'\r?\n');
 
   /// Split [content] into lines, accepting CRLF as well as LF: files edited
@@ -74,6 +82,21 @@ class MarkdownParser {
   /// True if [line] is an explicit note, `- & <text>`.
   static bool isNoteLine(String line) => noteLine.hasMatch(line);
 
+  /// True if [line] carries a `>` in front of it, whether what follows is an
+  /// item or a quotation. Both are lines the writer put aside, so a write that
+  /// edits the day leaves them as they are rather than doubling the mark.
+  static bool isSetAsideLine(String line) => _setAside.hasMatch(line);
+
+  /// How many `>` [line] is set aside with, `0` for a line the day shows: one
+  /// puts the line aside, two put the line and all it holds aside. See
+  /// [_lookThrough] and [_read].
+  static int setAsideDepthOf(String line) => _lookThrough(line).setAside;
+
+  /// How far [line] stands from the margin once the `>`s in front of it are
+  /// looked through: where the reader gives it a place among the lines of the
+  /// day, which is where it stood before it was put aside.
+  static int indentBehind(String line) => indentOf(_lookThrough(line).seen);
+
   /// Parse tasks from markdown content, each with whatever is indented under
   /// its line as its description.
   static List<TaskItem> parseTasks(String content) {
@@ -81,6 +104,7 @@ class MarkdownParser {
     final lines = splitLines(content);
     final seen = _read(lines);
     for (var i = 0; i < lines.length; i++) {
+      if (seen.hidden[i]) continue; // put aside: the day holds no task here
       final m = _todoLineWithText.firstMatch(lines[i]);
       if (m == null) continue;
       tasks.add(TaskItem(
@@ -138,6 +162,9 @@ class MarkdownParser {
         continue;
       }
       final trimmed = lines[i].trim();
+      // A line the day was told not to show shows nowhere: not as a log, not
+      // as a note, not as the prose of a chapter.
+      if (seen.hidden[i]) continue;
       // A line of a description is the event's, not a note of its own, and a
       // task line is a task even inside a description. A log or a note that
       // says what it is says it wherever it sits, so the block around it
@@ -193,6 +220,7 @@ class MarkdownParser {
 
     final seen = _read(lines);
     for (var i = 0; i < lines.length; i++) {
+      if (seen.hidden[i]) continue; // put aside: the day holds no event here
       if (seen.kinds[i] != _LineKind.event) continue;
       // The reader called the line an event on these same two patterns.
       final timed = eventLine.firstMatch(lines[i]);
@@ -258,10 +286,16 @@ class MarkdownParser {
 
   /// The block the item at [from] holds, as the text of its description: every
   /// line trimmed, so an empty one is exactly `` — a block may hold empty lines
-  /// between its paragraphs, never around them.
+  /// between its paragraphs, never around them. A line that was put aside is
+  /// left out: a thing the day does not show is no part of a description
+  /// either, here as everywhere.
   static String _descriptionOf(_Seen seen, List<String> lines, int from) {
-    final block = lines.sublist(from + 1, seen.blockEnd[from]);
-    return block.map((line) => line.trim()).join('\n').trim();
+    final block = <String>[];
+    for (var i = from + 1; i < seen.blockEnd[from]; i++) {
+      if (seen.hidden[i]) continue;
+      block.add(lines[i].trim());
+    }
+    return block.join('\n').trim();
   }
 
   /// Index just past the description of the item at [index] in [lines]: where
@@ -296,7 +330,38 @@ class MarkdownParser {
   /// A line deeper than another line belongs to it, whatever it looks like.
   static int indentOf(String line) => line.length - line.trimLeft().length;
 
-  /// Whether the description block [lines] had up to [from] goes on at [from]:
+  /// A line as the reader sees it: with how many `>` it was put aside
+  /// ([setAside]), what is left when they are looked through ([seen]), and
+  /// whether it opens a chapter ([header]) — which a put-aside line never
+  /// does, so a commented chapter title cannot move a chapter's bounds.
+  static ({bool header, int setAside, String seen}) _lookThrough(String line) {
+    final at = _setAside.firstMatch(line);
+    // A `>` with nothing behind it puts nothing aside: an empty quote is the
+    // quote line it always was.
+    if (at == null || at.group(3)!.isEmpty) {
+      return (header: headerLine.hasMatch(line), setAside: 0, seen: line);
+    }
+    final run = at.group(2)!;
+    return (
+      header: false,
+      setAside: run.split('').where((c) => c == '>').length,
+      // Each `>` and the one space it may take after it leave no trace, so
+      // what is written behind them stands where it stood before the line was
+      // put aside.
+      seen: '${at.group(1)}${run.replaceAll(_setAsideMark, '')}${at.group(3)}',
+    );
+  }
+
+  /// Whether the reader called [line] an item: a task, an event, a log or a
+  /// note. Prose, a bullet, a header and an empty line are not, and so are
+  /// never put aside — a `>` in front of them is a quotation, which shows.
+  static bool _isItem(_LineKind kind) => switch (kind) {
+        _LineKind.todo || _LineKind.event || _LineKind.log || _LineKind.note =>
+          true,
+        _ => false,
+      };
+
+  /// Whether the description block [looked] had up to [from] goes on at [from]:
   /// its first line that is not empty has to be indented deeper than the item
   /// the block belongs to and not be a header, which starts a new chapter
   /// wherever it sits. A task or an event found in the block is the block's
@@ -306,42 +371,81 @@ class MarkdownParser {
   /// and markdown knows no lazy *paragraph*: an empty line followed by a line
   /// that does not reach into the item ends the block. Only real indentation
   /// bridges an empty line.
-  static bool _resumesBlock(List<String> lines, int from, int itemIndent) {
-    for (var i = from; i < lines.length; i++) {
-      if (lines[i].trim().isEmpty) continue;
-      return indentOf(lines[i]) > itemIndent &&
-          !headerLine.hasMatch(lines[i].trim());
+  static bool _resumesBlock(List<_Look> looked, int from, int itemIndent) {
+    for (var i = from; i < looked.length; i++) {
+      if (looked[i].seen.trim().isEmpty) continue;
+      return indentOf(looked[i].seen) > itemIndent && !looked[i].header;
     }
     return false;
   }
 
   /// What [lines] say: what each line [kinds] is, where the description of
   /// each item line [blockEnd]s — the line just past its last one, -1 for a
-  /// line that is no item — and which lines [inBlock] an item holds.
+  /// line that is no item — which lines [inBlock] an item holds, and which
+  /// [hidden] the day was told not to show.
   ///
   /// Blocks nest: a task, a log, a note or an event written inside a
   /// description is the block's own text and a task, log, note or event of the
   /// day besides, and the lines under it reach into it as well, so it is an
   /// item with a description of its own and a line of the one around it. The
   /// block that was opened first holds everything the ones inside it hold.
+  ///
+  /// A line put aside with `>` is [hidden] and stays the owner of what it
+  /// holds, which is what keeps the prose of a hidden item from standing out
+  /// of the block as notes of its own — and the prose a hidden line holds goes
+  /// with it wherever it stands, so a hidden line inside a shown one leaves no
+  /// body behind. Put aside with `>>`, it takes the block it holds along:
+  /// everything under it is out of the day’s sight too, nested items
+  /// included.
   static _Seen _read(List<String> lines) {
+    final looked = [for (final line in lines) _lookThrough(line)];
     final kinds = List.filled(lines.length, _LineKind.text);
     final blockEnd = List.filled(lines.length, -1);
     final inBlock = List.filled(lines.length, false);
+    final hidden = List.filled(lines.length, false);
     var heldUntil = 0; // one past the deepest line a block above has taken
+    var setAsideUntil = 0; // one past a `>>` line's block
+    // The items whose block holds the line, the outer one first: the last of
+    // them is the one the line belongs to, since a block opened later reaches
+    // no further than the one around it.
+    final owners = <int>[];
     for (var i = 0; i < lines.length; i++) {
-      kinds[i] = _kindOf(lines[i]);
+      while (owners.isNotEmpty && blockEnd[owners.last] <= i) {
+        owners.removeLast();
+      }
+      kinds[i] = _kindOf(looked[i]);
+      // Only an item is put aside by a `>`; in front of anything else the
+      // mark is a quotation, and the day shows the quotation.
+      final setAside = _isItem(kinds[i]) ? looked[i].setAside : 0;
+      // The prose of a line that was put aside is that line's own, so it goes
+      // with it — even through the block around it, which would otherwise
+      // show what was hidden as the body of the item outside.
+      final holder = owners.isEmpty ? -1 : owners.last;
+      hidden[i] = setAside > 0 ||
+          i < setAsideUntil ||
+          (holder >= 0 &&
+              hidden[holder] &&
+              (kinds[i] == _LineKind.text || kinds[i] == _LineKind.blank));
       inBlock[i] = i < heldUntil;
-      if (!_opensBlock(kinds[i], lines[i].trim())) continue;
+      if (!_opensBlock(kinds[i], looked[i].seen.trim())) continue;
       // An item inside another item's description holds only what reaches
       // deeper than it: prose that stops there belongs to the outer one.
       final looseLines = inBlock[i] || kinds[i] != _LineKind.event
           ? 0
           : _maxLooseDescriptionLines;
-      blockEnd[i] = _descriptionEnd(lines, i, looseLines);
+      blockEnd[i] = _descriptionEnd(looked, i, looseLines);
       if (blockEnd[i] > heldUntil) heldUntil = blockEnd[i];
+      if (setAside > 1 && blockEnd[i] > setAsideUntil) {
+        setAsideUntil = blockEnd[i];
+      }
+      owners.add(i);
     }
-    return (kinds: kinds, blockEnd: blockEnd, inBlock: inBlock);
+    return (
+      kinds: kinds,
+      blockEnd: blockEnd,
+      inBlock: inBlock,
+      hidden: hidden,
+    );
   }
 
   /// Whether a line of [kind] is an item with something to say, and so holds
@@ -367,18 +471,18 @@ class MarkdownParser {
   /// and paragraphs as they like, up to a header or a line that does not reach
   /// deeper. [looseLines] is how many lines that do not reach deeper are
   /// taken as well, as long as they are plain text.
-  static int _descriptionEnd(List<String> lines, int from, int looseLines) {
-    final indent = indentOf(lines[from]);
+  static int _descriptionEnd(List<_Look> looked, int from, int looseLines) {
+    final indent = indentOf(looked[from].seen);
     var end = from + 1;
-    while (end < lines.length) {
-      final trimmed = lines[end].trim();
+    while (end < looked.length) {
+      final trimmed = looked[end].seen.trim();
       if (trimmed.isEmpty) {
-        if (!_resumesBlock(lines, end + 1, indent)) break;
-      } else if (headerLine.hasMatch(trimmed)) {
+        if (!_resumesBlock(looked, end + 1, indent)) break;
+      } else if (looked[end].header) {
         break; // the chapter is over, and with it the description
-      } else if (indentOf(lines[end]) <= indent) {
+      } else if (indentOf(looked[end].seen) <= indent) {
         final holdsIt = looseLines > 0 &&
-            _isLooseDescriptionLine(_kindOf(lines[end]), trimmed);
+            _isLooseDescriptionLine(_kindOf(looked[end]), trimmed);
         if (!holdsIt) break; // a sibling item, or prose the day keeps itself
         looseLines--;
       }
@@ -387,13 +491,15 @@ class MarkdownParser {
     return end;
   }
 
-  /// Whether [line] is, on its own: empty, a header, a task, an event, an
-  /// explicit log or note, or plain text.
-  static _LineKind _kindOf(String line) {
-    final trimmed = line.trim();
+  /// What the reader made of a line: empty, a header, a task, an event, an
+  /// explicit log or note, or plain text. A `>` is looked through first, so a
+  /// line the day was told not to show is still the item it was, and keeps the
+  /// lines under it.
+  static _LineKind _kindOf(_Look look) {
+    final trimmed = look.seen.trim();
     return trimmed.isEmpty
         ? _LineKind.blank
-        : headerLine.hasMatch(trimmed)
+        : look.header
             ? _LineKind.header
             : isTodoLine(trimmed)
                 ? _LineKind.todo
@@ -456,14 +562,18 @@ class _Chapter {
 }
 
 /// What the reader made of a file's lines: what each one [kinds] is, which
-/// lines [inBlock] an item holds as its description, and where the block of
-/// each item line [blockEnd]s — -1 for a line that is no item. See
-/// `MarkdownParser._read`.
+/// lines [inBlock] an item holds as its description, where the block of each
+/// item line [blockEnd]s — -1 for a line that is no item — and which [hidden]
+/// the day shows nowhere. See `MarkdownParser._read`.
 typedef _Seen = ({
   List<_LineKind> kinds,
   List<bool> inBlock,
   List<int> blockEnd,
+  List<bool> hidden,
 });
+
+/// A line as the reader sees it. See `MarkdownParser._lookThrough`.
+typedef _Look = ({bool header, int setAside, String seen});
 
 enum _LineKind { blank, header, todo, event, log, note, text }
 

@@ -379,13 +379,15 @@ class DailyContentHelper {
   /// Whether a line written at [index], indented by [indent], would take what
   /// follows as its description: an empty line bridges to a line that reaches
   /// deeper than it, and only a header — which no block holds — stops it.
-  /// A write has nowhere else to go than where it does not swallow.
+  /// A write has nowhere else to go than where it does not swallow. What the
+  /// reader sees behind a `>` is what reaches, since a line the day does not
+  /// show can still be given as a description.
   static bool _swallowsWhatFollows(
       List<String> lines, int index, int indent) {
     for (var i = index; i < lines.length; i++) {
       if (lines[i].trim().isEmpty) continue;
       return !MarkdownParser.headerLine.hasMatch(lines[i].trim()) &&
-          MarkdownParser.indentOf(lines[i]) > indent;
+          MarkdownParser.indentBehind(lines[i]) > indent;
     }
     return false;
   }
@@ -501,6 +503,40 @@ class DailyContentHelper {
           for (var i = 0; i < lines.length; i++) //
             if (!dropped[i]) lines[i],
         ].join('\n');
+      });
+
+  /// Puts one undone todo per entry of [todoTexts] aside, matched as
+  /// [removeUndoneTodos] matches them, by writing the line again behind `>>`:
+  /// the item, all it holds and everything indented under it are out of the
+  /// day's sight. The lines under it keep their own shape — `>>` reaches them
+  /// by itself, and a mark on each of them would be a mark to keep for
+  /// nothing. Checked todos are left alone, and a todo put aside already is
+  /// no todo of the day's anymore, so it is never marked twice.
+  ///
+  /// What is put aside stays in the file to be read there and found by a
+  /// search, which is the whole point of hiding a day's line rather than
+  /// dropping it.
+  static String hideUndoneTodos(String content, List<String> todoTexts) =>
+      _keepingLineEndings(content, (c) {
+        final remaining = <String, int>{};
+        for (final text in todoTexts) {
+          remaining[text] = (remaining[text] ?? 0) + 1;
+        }
+        final lines = c.split('\n');
+        for (final task in MarkdownParser.parseTasks(c)) {
+          if (task.isCompleted || task.line < 0 || task.line >= lines.length) {
+            continue;
+          }
+          final left = remaining[task.text] ?? 0;
+          if (left == 0) continue;
+          remaining[task.text] = left - 1;
+          // The mark goes behind the line's own indentation, so the todo keeps
+          // the place its nesting gave it.
+          final line = lines[task.line];
+          final at = line.length - line.trimLeft().length;
+          lines[task.line] = '${line.substring(0, at)}>> ${line.substring(at)}';
+        }
+        return lines.join('\n');
       });
 
   /// [task] as the lines of a day: its `- [ ]` line with whatever it holds

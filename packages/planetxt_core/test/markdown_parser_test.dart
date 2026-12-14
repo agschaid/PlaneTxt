@@ -1550,4 +1550,181 @@ loose two
       expect(MarkdownParser.ownBlockEnd(lines, 3), 4);
     });
   });
+
+  group('a line set aside behind >', () {
+    test('no kind of line is in the day once it is set aside', () {
+      const content = '''
+- [ ] a todo, open
+- [x] a todo, done
+> - [ ] a todo, set aside
+> - [x] a todo, set aside and done
+- @10:00 an event
+> - @11:00 an event, set aside
+- @ an all day event
+> - @ an all day event, set aside
+- ! a log
+> - ! a log, set aside
+- & a note
+> - & a note, set aside
+''';
+      expect(_todosOf(content), ['0:a todo, open', '1:a todo, done']);
+      expect(_eventsOf(content), ['10:00 an event|', '@ an all day event|']);
+      expect(_logsOf(content), ['a log']);
+      expect(_notesOf(content), ['a note']);
+    });
+
+    test('the mark counts as one whatever spaces stand between the marks', () {
+      for (final depth in ['>>', '> >', '>>>', '>  >']) {
+        const body = '    - & a nested note';
+        final content = '$depth - [ ] a todo\n$body';
+        expect(_todosOf(content), isEmpty, reason: depth);
+        expect(_notesOf(content), isEmpty, reason: depth);
+      }
+    });
+
+    test('the prose a set-aside item holds goes with it, and stays held', () {
+      // The trap this pins: were the line no longer the owner of its block,
+      // its two prose lines would walk out of it as notes of their own.
+      const content = '> - ! The meeting was wrong\n'
+          '    Nothing they said held up\n'
+          '    Especially the second part';
+      expect(_logsOf(content), isEmpty);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('... and it goes with it from inside a shown item as well', () {
+      // The body of a hidden line is that line's own: a hidden event written
+      // inside a live todo leaves no prose in the todo's body.
+      const content = '- [ ] Book tickets\n'
+          '    Compare prices\n'
+          '    > - @10:00 Call the agency\n'
+          '            and what it was about\n'
+          '    Finish the sheet';
+      expect(_todosOf(content),
+          ['0:Book tickets|Compare prices⏎Finish the sheet']);
+    });
+
+    test('what is nested in a set-aside item is the day’s and stays', () {
+      const content = '> - [ ] Call the garage\n'
+          '    Ask about the brakes\n'
+          '    - & Bring the old part';
+      expect(_todosOf(content), isEmpty);
+      expect(_notesOf(content), ['Bring the old part']);
+    });
+
+    test('... until it is set aside as well, one line at a time', () {
+      const content = '> - [ ] Call the garage\n'
+          '    Ask about the brakes\n'
+          '    > - & Bring the old part';
+      expect(_todosOf(content), isEmpty);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('> > sets the whole block aside, the nested note included', () {
+      const content = '>> - [ ] Call the garage\n'
+          '    Ask about the brakes\n'
+          '    - & Bring the old part\n'
+          '        and what was written under it';
+      expect(_todosOf(content), isEmpty);
+      expect(_notesOf(content), isEmpty);
+    });
+
+    test('a set-aside line keeps the place its indentation gave it', () {
+      // Behind the indentation ...
+      const behind = '- [ ] Book tickets\n'
+          '    Compare prices\n'
+          '    - & The agency one\n'
+          '    > - @10:00 Call the agency\n'
+          '    >> - @11:00 Send the file\n'
+          '            and the attachment\n'
+          '- [ ] The next todo';
+      expect(
+          _todosOf(behind),
+          [
+            '0:Book tickets|Compare prices⏎- & The agency one',
+            '6:The next todo',
+          ]);
+      expect(_eventsOf(behind), isEmpty);
+      expect(_notesOf(behind), ['The agency one']);
+      // ... and in front of it, with the indentation kept behind the mark,
+      // the very same line is read in the very same place.
+      const inFront = '- [ ] Book tickets\n'
+          '    Compare prices\n'
+          '    - & The agency one\n'
+          '        > - @10:00 Call the agency\n'
+          '    >> - @11:00 Send the file\n'
+          '            and the attachment\n'
+          '- [ ] The next todo';
+      expect(_todosOf(inFront), _todosOf(behind));
+      expect(_notesOf(inFront), _notesOf(behind));
+    });
+
+    test('a mark written over the margin spends the space it stands on', () {
+      // The form to write: behind the indentation, so the line keeps the depth
+      // it had while it showed.
+      expect(MarkdownParser.indentBehind('    > - @10:00 a'), 4);
+      // This one says the same: the mark stands in front, but the indentation
+      // it left behind still counts.
+      expect(MarkdownParser.indentBehind('>     - @10:00 a'), 4);
+      // And this is the form to avoid: what the mark spends is exactly the
+      // space that counted, so the line stands two deep instead of four.
+      expect(MarkdownParser.indentBehind('>   - @10:00 a'), 2);
+      // The day shows the line as little either way — but which block it then
+      // belongs to is decided by those spaces, and that is what a write that
+      // removes or inserts a line asks.
+      const content = '- [ ] Book tickets\n'
+          '    - & The agency one\n'
+          '>   - @10:00 Call the agency\n'
+          '        and what it was about';
+      expect(_eventsOf(content), isEmpty);
+      expect(_todosOf(content), ['0:Book tickets|- & The agency one']);
+    });
+
+    test('dead is dead: a set-aside line is no part of a description', () {
+      const content = '- [ ] Book tickets\n'
+          '    Compare prices\n'
+          '    > - @10:00 Call the agency\n'
+          '    Finish the sheet';
+      expect(_todosOf(content),
+          ['0:Book tickets|Compare prices⏎Finish the sheet']);
+      expect(_eventsOf(content), isEmpty);
+    });
+
+    test('a quotation is no comment, and keeps its mark', () {
+      const content = '> Churchill said it\n>\n> and so he did';
+      expect(_notesOf(content),
+          ['> Churchill said it', '>', '> and so he did']);
+      expect(_todosOf(content), isEmpty);
+    });
+
+    test('an item behind a quotation is an item, and is set aside', () {
+      const content = '> The checklist they sent:\n> - [ ] Sign the form';
+      expect(_notesOf(content), ['> The checklist they sent:']);
+      expect(_todosOf(content), isEmpty);
+    });
+
+    test('a set-aside header opens no chapter', () {
+      const content = '## Anything\n> ## Logs\njust prose';
+      expect(_freeText(content).logs, isEmpty);
+      expect(_freeText(content).notes, ['> ## Logs', 'just prose']);
+    });
+
+    test('... and ends no block: it is a line of the description', () {
+      const content = '- @09:00 meeting\n    notes\n    > ## later\n    more';
+      expect(_eventsOf(content), ['09:00 meeting|notes⏎> ## later⏎more']);
+    });
+
+    test('the reader tells the marks apart from the margin', () {
+      expect(MarkdownParser.setAsideDepthOf('- [ ] a todo'), 0);
+      expect(MarkdownParser.setAsideDepthOf('> - [ ] a todo'), 1);
+      expect(MarkdownParser.setAsideDepthOf('    >> - [ ] a todo'), 2);
+      expect(MarkdownParser.setAsideDepthOf('> just prose'), 1);
+      expect(MarkdownParser.isSetAsideLine('- [ ] a todo'), isFalse);
+      expect(MarkdownParser.isSetAsideLine('  > just prose'), isTrue);
+      // Where a line stands is where it stood before it was set aside.
+      expect(MarkdownParser.indentBehind('    > - [ ] a todo'), 4);
+      expect(MarkdownParser.indentBehind('>     - [ ] a todo'), 4);
+      expect(MarkdownParser.indentBehind('>> - [ ] a todo'), 0);
+    });
+  });
 }

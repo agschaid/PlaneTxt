@@ -926,4 +926,112 @@ note''';
       );
     });
   });
+
+  group('hideUndoneTodos, the write that puts a todo aside', () {
+    const day = '# ✅ Todos\n'
+        '- [ ] Pay the invoice\n'
+        '- [ ] Call the garage\n'
+        '- [x] Done one\n';
+
+    test('the todo asked for is written again behind two marks', () {
+      expect(
+        DailyContentHelper.hideUndoneTodos(day, ['Pay the invoice']),
+        '# ✅ Todos\n'
+        '>> - [ ] Pay the invoice\n'
+        '- [ ] Call the garage\n'
+        '- [x] Done one\n',
+      );
+    });
+
+    test('a todo put aside is no todo of the day’s anymore', () {
+      final hidden = DailyContentHelper.hideUndoneTodos(day, [
+        'Pay the invoice',
+        'Call the garage',
+      ]);
+      expect(_todosOf(hidden), ['3:Done one']);
+    });
+
+    test('what it held stays in the file and out of the day', () {
+      const withBody = '# ✅ Todos\n'
+          '- [ ] Call the garage\n'
+          '    Ask about the brakes\n'
+          '    - & Bring the old part\n'
+          '- [ ] The next todo\n';
+      final hidden =
+          DailyContentHelper.hideUndoneTodos(withBody, ['Call the garage']);
+      expect(
+          hidden,
+          '# ✅ Todos\n'
+          '>> - [ ] Call the garage\n'
+          '    Ask about the brakes\n'
+          '    - & Bring the old part\n'
+          '- [ ] The next todo\n');
+      // `>>` sets the block aside on its own: nothing under the todo needed a
+      // mark of its own to disappear, the nested note included.
+      expect(_todosOf(hidden), ['4:The next todo']);
+      expect(_notesOf(hidden), isEmpty);
+    });
+
+    test('a todo put aside already is not put aside again', () {
+      final once = DailyContentHelper.hideUndoneTodos(day, ['Pay the invoice']);
+      expect(DailyContentHelper.hideUndoneTodos(once, ['Pay the invoice']),
+          once);
+    });
+
+    test('a checked todo is left as it stands', () {
+      expect(DailyContentHelper.hideUndoneTodos(day, ['Done one']), day);
+    });
+
+    test('one todo is put aside per time its text was asked for', () {
+      const twice = '# ✅ Todos\n- [ ] Same text\n- [ ] Same text\n';
+      expect(DailyContentHelper.hideUndoneTodos(twice, ['Same text']),
+          '# ✅ Todos\n>> - [ ] Same text\n- [ ] Same text\n');
+      expect(
+          DailyContentHelper.hideUndoneTodos(twice, ['Same text', 'Same text']),
+          '# ✅ Todos\n>> - [ ] Same text\n>> - [ ] Same text\n');
+    });
+
+    test('the mark stands behind the indentation, so depth is kept', () {
+      const nested = '# ✅ Todos\n- [ ] outer task\n    - [ ] sub task\n';
+      expect(DailyContentHelper.hideUndoneTodos(nested, ['sub task']),
+          '# ✅ Todos\n- [ ] outer task\n    >> - [ ] sub task\n');
+    });
+
+    test('a file written with CRLF keeps it', () {
+      const crlf = '# ✅ Todos\r\n- [ ] Pay the invoice\r\n';
+      expect(DailyContentHelper.hideUndoneTodos(crlf, ['Pay the invoice']),
+          '# ✅ Todos\r\n>> - [ ] Pay the invoice\r\n');
+    });
+
+    test('nothing toggles a todo the day no longer shows', () {
+      const only = '# ✅ Todos\n>> - [ ] Pay the invoice\n';
+      // The line is no todo, so a toggle asked for its text finds no todo at
+      // all and the file stays as it is.
+      const task = TaskItem(text: 'Pay the invoice', isCompleted: false);
+      expect(DailyContentHelper.setTodoDone(only, task, true), only);
+      expect(DailyContentHelper.removeUndoneTodos(only, ['Pay the invoice']),
+          only);
+    });
+
+    test('a line put aside is no anchor to write after', () {
+      const trailing = '# ✅ Todos\n- [ ] one\n>> - [ ] hidden\n    its body\n';
+      // The last todo of the day is the shown one, so the new todo takes the
+      // place right after it.
+      expect(
+          _addTodo(trailing),
+          '# ✅ Todos\n- [ ] one\n- [ ] brand new\n>> - [ ] hidden\n'
+          '    its body\n');
+    });
+
+    test('... and a write steps over a hidden block whole', () {
+      const held = '# ✅ Todos\n- [ ] one\n    body\n    >> - [ ] hidden\n';
+      // The hidden line is part of the shown todo's block, so the new todo
+      // goes past it whole — and, as the QUIRK test above records, a write at
+      // the end of a section leaves no final newline behind.
+      expect(
+          _addTodo(held),
+          '# ✅ Todos\n- [ ] one\n    body\n'
+          '    >> - [ ] hidden\n- [ ] brand new');
+    });
+  });
 }

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- A line put aside behind a `>`, `> - [ ] Book tickets`, is out of the day: no row, no count, no dot on the calendar, no carry-over - it stays in the file to read there and find by a search, and shows as a quotation everywhere else; `>>` puts its whole block aside, the items indented under it included
 - Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
 - The cli's config gains a `dailiesFolder`, so `planetxt-cli` finds the days wherever the app's Custom Dailies Folder keeps them
 - `planetxt-cli` reads the settings the desktop app stored for itself as its default config - root, dailies folder, naming, chapters and the daily template a `--force` writes from - with the config file and the flags above it and `--no-app-prefs` leaving them unread
