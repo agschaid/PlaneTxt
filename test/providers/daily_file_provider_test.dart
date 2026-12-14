@@ -232,11 +232,37 @@ a line of a sub-chapter
         },
         template: template,
         todoHeaderRegex: todoHeader,
-        move: false,
+        carryOver: CarryOver.copy,
       );
 
       expect(daily('20261011').readAsStringSync(), '# Todos\n\n- [ ] a');
       expect(daily('20261009').readAsStringSync(), '# Todos\n- [ ] a');
+    });
+
+    test('a copy and a hide leaves the todo behind, put aside', () async {
+      daily('20261009').writeAsStringSync('# Todos\n- [ ] a\n'
+          '    what was written under it\n');
+      await provider.ensureDailyFileLoaded('20261009');
+
+      await provider.refillTodos(
+        '20261011',
+        {'20261009': provider.getTasks('20261009')},
+        template: template,
+        todoHeaderRegex: todoHeader,
+        carryOver: CarryOver.copyAndHide,
+      );
+
+      // The todo arrived where it was asked for, description and all ...
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n\n- [ ] a\n    what was written under it');
+      // ... and its day keeps the lines it was written on, behind the mark
+      // that spends the day's sight on them and nothing else.
+      expect(daily('20261009').readAsStringSync(), '# Todos\n'
+          '>> - [ ] a\n    what was written under it\n');
+      // Which is why the day no longer has it: nothing to carry over again,
+      // no count, no dot on the calendar.
+      expect(MarkdownParser.parseTasks(daily('20261009').readAsStringSync()),
+          isEmpty);
     });
 
     test('a description travels with its todo', () async {

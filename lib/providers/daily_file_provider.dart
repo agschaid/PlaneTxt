@@ -411,17 +411,19 @@ class DailyFileProvider extends ChangeNotifier {
   }
 
   /// Move undone todos ([todosBySource]: source date to todos) from earlier
-  /// days to [targetDate], or copy them without [move]. A todo arrives with
-  /// what was indented under it, so its description is not left behind. The
-  /// target is written first: if that fails, every todo is still in its source
-  /// day. An interruption after it can leave a todo in both days, never in
-  /// neither.
+  /// days to [targetDate], following [carryOver]: [CarryOver.move] drops their
+  /// lines where they were, [CarryOver.copy] leaves them standing, and
+  /// [CarryOver.copyAndHide] puts them aside behind `>>` — the day shows them
+  /// no more, the file keeps them to read. A todo arrives with what was
+  /// indented under it, so its description is not left behind. The target is
+  /// written first: if that fails, every todo is still in its source day. An
+  /// interruption after it can leave a todo in both days, never in neither.
   Future<void> refillTodos(
     String targetDate,
     Map<String, List<TaskItem>> todosBySource, {
     required String template,
     required String todoHeaderRegex,
-    bool move = true,
+    CarryOver carryOver = CarryOver.move,
   }) async {
     final todos = todosBySource.values.expand((t) => t).toList();
     await updateDailyFile(targetDate, (content) {
@@ -433,12 +435,16 @@ class DailyFileProvider extends ChangeNotifier {
       return updated;
     }, template: template);
 
-    if (!move) return;
+    // What the day each todo came from does with the line it handed over: a
+    // copy is left standing, so there is nothing to write there at all.
+    if (carryOver == CarryOver.copy) return;
     for (final entry in todosBySource.entries) {
-      await updateDailyFile(
-          entry.key,
-          (content) => DailyContentHelper.removeUndoneTodos(
-              content, [for (final todo in entry.value) todo.text]));
+      final texts = [for (final todo in entry.value) todo.text];
+      await updateDailyFile(entry.key, (content) {
+        return carryOver == CarryOver.move
+            ? DailyContentHelper.removeUndoneTodos(content, texts)
+            : DailyContentHelper.hideUndoneTodos(content, texts);
+      });
     }
     Log.i('📅 DailyFileProvider: Refilled ${todos.length} todo(s) '
         'to $targetDate');

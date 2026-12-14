@@ -588,16 +588,16 @@ class _CalendarViewState extends State<CalendarView> {
           for (var i = 0; i < undoneTodos.length; i++)
             if (undoneTodos[i].sourceDate == preselectDate) i,
         },
-        onRefill: (selectedTodos, {required move}) => _performRefill(
+        onRefill: (selectedTodos, {required carryOver}) => _performRefill(
             context, dailyFileProvider, selectedTodos, currentDate,
-            move: move),
+            carryOver: carryOver),
       ),
     );
   }
 
   void _performRefill(BuildContext context, DailyFileProvider dailyFileProvider,
       List<RefillTodo> selectedTodos, String targetDate,
-      {required bool move}) async {
+      {required CarryOver carryOver}) async {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final todosBySource = <String, List<TaskItem>>{};
     for (final todo in selectedTodos) {
@@ -616,7 +616,7 @@ class _CalendarViewState extends State<CalendarView> {
         todosBySource,
         template: themeProvider.dailyTemplate,
         todoHeaderRegex: themeProvider.todoHeaderRegex,
-        move: move,
+        carryOver: carryOver,
       );
     } catch (e) {
       if (context.mounted) _showSaveError(context, e);
@@ -630,9 +630,11 @@ class _CalendarViewState extends State<CalendarView> {
           _parseDateFromString(targetDate), l10n.dateLocale);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(move
-                ? l10n.calendarTodosMoved(count, date)
-                : l10n.calendarTodosCopied(count, date))),
+            content: Text(switch (carryOver) {
+          CarryOver.move => l10n.calendarTodosMoved(count, date),
+          CarryOver.copy => l10n.calendarTodosCopied(count, date),
+          CarryOver.copyAndHide => l10n.calendarTodosHidden(count, date),
+        })),
       );
     }
   }

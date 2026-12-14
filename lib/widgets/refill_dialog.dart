@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/widgets/inline_markdown.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class RefillTodo {
   /// The task text, without its `- [ ]` marker.
@@ -24,9 +25,11 @@ class RefillDialog extends StatefulWidget {
   /// Undone todos, grouped by [RefillTodo.sourceDate] in the order given.
   final List<RefillTodo> undoneTodos;
 
-  /// Called with the chosen todos, and whether they leave their day
-  /// ([move]) or are copied.
-  final void Function(List<RefillTodo> todos, {required bool move}) onRefill;
+  /// Called with the chosen todos and the [CarryOver] the day is asked to
+  /// follow: whether they leave their day, are copied, or are copied and put
+  /// aside where they were.
+  final void Function(List<RefillTodo> todos, {required CarryOver carryOver})
+      onRefill;
 
   /// Indexes into [undoneTodos] selected when the dialog opens.
   final Set<int> initiallySelected;
@@ -45,7 +48,7 @@ class RefillDialog extends StatefulWidget {
 class _RefillDialogState extends State<RefillDialog> {
   // Indexes into undoneTodos: the same text can be undone on several days.
   late final Set<int> _selected = {...widget.initiallySelected};
-  bool _move = true;
+  CarryOver _carryOver = CarryOver.move;
 
   /// Rows of the list: a day's header (its first todo's index, negated
   /// minus one) followed by that day's todo indexes.
@@ -76,50 +79,63 @@ class _RefillDialogState extends State<RefillDialog> {
       content: SizedBox(
         width: double.maxFinite,
         height: 420,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: true,
-                    label: Text(l10n.refillMove),
-                    icon: const Icon(Icons.drive_file_move_outline),
+        // A short screen, a long title or help text, and the fixed height is
+        // no height at all: the whole content scrolls rather than overflow,
+        // and the list of todos stands in it at its own length.
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Three choices that must fit a phone's dialog in every
+              // language: chips, which step onto a second line when the
+              // width runs out, where segments would only overflow it.
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final carryOver in CarryOver.values)
+                    ChoiceChip(
+                      label: Text(switch (carryOver) {
+                        CarryOver.move => l10n.refillMove,
+                        CarryOver.copy => l10n.refillCopy,
+                        CarryOver.copyAndHide => l10n.refillCopyAndHide,
+                      }),
+                      selected: _carryOver == carryOver,
+                      onSelected: (_) => setState(() {
+                        _carryOver = carryOver;
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                switch (_carryOver) {
+                  CarryOver.move => l10n.refillMoveHelp,
+                  CarryOver.copy => l10n.refillCopyHelp,
+                  CarryOver.copyAndHide => l10n.refillCopyAndHideHelp,
+                },
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              // A dialog is narrow on a phone, and these labels are the first
+              // thing the width runs out for — so they wrap onto a second
+              // line rather than overflow.
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => _selected.addAll(
+                        List.generate(widget.undoneTodos.length, (i) => i))),
+                    child: Text(l10n.refillSelectAll),
                   ),
-                  ButtonSegment(
-                    value: false,
-                    label: Text(l10n.refillCopy),
-                    icon: const Icon(Icons.copy),
+                  TextButton(
+                    onPressed: () => setState(_selected.clear),
+                    child: Text(l10n.refillSelectNone),
                   ),
                 ],
-                selected: {_move},
-                onSelectionChanged: (value) =>
-                    setState(() => _move = value.first),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _move ? l10n.refillMoveHelp : l10n.refillCopyHelp,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => setState(() => _selected.addAll(
-                      List.generate(widget.undoneTodos.length, (i) => i))),
-                  child: Text(l10n.refillSelectAll),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () => setState(_selected.clear),
-                  child: Text(l10n.refillSelectNone),
-                ),
-              ],
-            ),
-            Expanded(
-              child: ListView.builder(
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
                 itemCount: rows.length,
                 itemBuilder: (context, index) {
                   final row = rows[index];
@@ -145,8 +161,8 @@ class _RefillDialogState extends State<RefillDialog> {
                   );
                 },
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [
@@ -162,10 +178,14 @@ class _RefillDialogState extends State<RefillDialog> {
                     for (var i = 0; i < widget.undoneTodos.length; i++)
                       if (_selected.contains(i)) widget.undoneTodos[i],
                   ];
-                  widget.onRefill(selectedTodos, move: _move);
+                  widget.onRefill(selectedTodos, carryOver: _carryOver);
                   Navigator.of(context).pop();
                 },
-          child: Text(_move ? l10n.refillMoveHere : l10n.refillCopyHere),
+          child: Text(switch (_carryOver) {
+            CarryOver.move => l10n.refillMoveHere,
+            CarryOver.copy => l10n.refillCopyHere,
+            CarryOver.copyAndHide => l10n.refillCopyAndHideHere,
+          }),
         ),
       ],
     );

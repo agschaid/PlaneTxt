@@ -12,6 +12,23 @@ class _SectionRange {
   bool get found => headerIndex >= 0;
 }
 
+/// What a todo carried to another day leaves behind where it was written.
+enum CarryOver {
+  /// Its line goes, and the lines indented under it: the todo belongs to the
+  /// day it was carried to, and to no other. See [DailyContentHelper
+  /// .removeUndoneTodos].
+  move,
+
+  /// Its line stands where it was: the todo is the day's and the other's.
+  copy,
+
+  /// Its line is put aside behind `>>`, and with it all it holds: the todo
+  /// belongs to the day it was carried to, and what was written where it stood
+  /// stays there to read and to find, out of the day's sight. See
+  /// [DailyContentHelper.hideUndoneTodos].
+  copyAndHide,
+}
+
 /// Utility functions for working with daily file content.
 class DailyContentHelper {
   // ---- shared helpers ------------------------------------------------------

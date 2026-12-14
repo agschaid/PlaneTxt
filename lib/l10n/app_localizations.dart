@@ -1454,6 +1454,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Copied 1 todo to {date}} other{Copied {count} todos to {date}}}'**
   String calendarTodosCopied(int count, String date);
 
+  /// Snack bar after todos were copied to a day and put aside behind a > in the day they came from
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Copied 1 todo to {date} and set it aside in its day} other{Copied {count} todos to {date} and set them aside in their days}}'**
+  String calendarTodosHidden(int count, String date);
+
   /// Title of the quick add dialog
   ///
   /// In en, this message translates to:
@@ -1609,6 +1615,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy here'**
   String get refillCopyHere;
+
+  /// Choice: the todos are copied to the selected day and put aside in their own
+  ///
+  /// In en, this message translates to:
+  /// **'Copy and hide'**
+  String get refillCopyAndHide;
+
+  /// Explains the Copy and hide choice
+  ///
+  /// In en, this message translates to:
+  /// **'They appear on the selected one, and are put aside in their day, which keeps them to read and shows them nowhere.'**
+  String get refillCopyAndHideHelp;
+
+  /// Button that copies the ticked todos to the selected day and puts them aside in the day they came from
+  ///
+  /// In en, this message translates to:
+  /// **'Copy and hide here'**
+  String get refillCopyAndHideHere;
 
   /// Title of the week review screen
   ///

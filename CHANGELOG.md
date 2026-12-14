@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The carry-over dialog offers a third choice, "Copy and hide": the todos arrive on the selected day and their lines are put aside behind `>>` where they were, kept in the file to read and shown nowhere
 - A line put aside behind a `>`, `> - [ ] Book tickets`, is out of the day: no row, no count, no dot on the calendar, no carry-over - it stays in the file to read there and find by a search, and shows as a quotation everywhere else; `>>` puts its whole block aside, the items indented under it included
 - Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
 - The cli's config gains a `dailiesFolder`, so `planetxt-cli` finds the days wherever the app's Custom Dailies Folder keeps them

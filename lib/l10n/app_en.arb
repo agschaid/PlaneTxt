@@ -1167,6 +1167,19 @@
       }
     }
   },
+  "calendarTodosHidden": "{count, plural, =1{Copied 1 todo to {date} and set it aside in its day} other{Copied {count} todos to {date} and set them aside in their days}}",
+  "@calendarTodosHidden": {
+    "description": "Snack bar after todos were copied to a day and put aside behind a > in the day they came from",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String",
+        "example": "15/10/2026"
+      }
+    }
+  },
   "quickAddTitle": "Quick Add",
   "@quickAddTitle": {
     "description": "Title of the quick add dialog"
@@ -1277,6 +1290,18 @@
   "refillCopyHere": "Copy here",
   "@refillCopyHere": {
     "description": "Button that copies the ticked todos to the selected day"
+  },
+  "refillCopyAndHide": "Copy and hide",
+  "@refillCopyAndHide": {
+    "description": "Choice: the todos are copied to the selected day and put aside in their own"
+  },
+  "refillCopyAndHideHelp": "They appear on the selected one, and are put aside in their day, which keeps them to read and shows them nowhere.",
+  "@refillCopyAndHideHelp": {
+    "description": "Explains the Copy and hide choice"
+  },
+  "refillCopyAndHideHere": "Copy and hide here",
+  "@refillCopyAndHideHere": {
+    "description": "Button that copies the ticked todos to the selected day and puts them aside in the day they came from"
   },
   "weekReviewTitle": "Week review",
   "@weekReviewTitle": {

@@ -856,6 +856,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String calendarTodosHidden(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tâches copiées au $date et masquées dans leur jour',
+      one: '$count tâche copiée au $date et masquée dans son jour',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get quickAddTitle => 'Ajout rapide';
 
   @override
@@ -936,6 +947,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get refillCopyHere => 'Copier ici';
+
+  @override
+  String get refillCopyAndHide => 'Copier et masquer';
+
+  @override
+  String get refillCopyAndHideHelp =>
+      'Elles apparaissent sur le jour sélectionné et sont mises de côté dans leur jour, qui les garde à lire sans les montrer.';
+
+  @override
+  String get refillCopyAndHideHere => 'Copier et masquer ici';
 
   @override
   String get weekReviewTitle => 'Revue de la semaine';
