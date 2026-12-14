@@ -137,5 +137,15 @@ void main() {
           find.widgetWithText(CheckboxListTile, 'call the bank'));
       expect(tile.value, isTrue);
     });
+    testWidgets('holds its tongue about a day whose todos are put aside',
+        (tester) async {
+      // The todo is in the file to read and to find by a search, and the day
+      // is none the less quiet: no todo of the day's is left undone.
+      await withYesterday(tester, '> - [ ] call the bank\n');
+      await tester.pumpWidget(calendar());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('left undone'), findsNothing);
+    });
   });
 }

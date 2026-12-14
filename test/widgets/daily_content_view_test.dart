@@ -145,6 +145,40 @@ void main() {
     expect(find.text('ran 5 km'), findsOneWidget);
   });
 
+  testWidgets('shows a line put aside behind a > nowhere, and a quotation '
+      'where it stands', (tester) async {
+    File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync('# Todos\n'
+        '- [ ] buy milk\n'
+        '> - [ ] hidden milk\n'
+        '    the todo that was hidden\n'
+        '    - & a note of the hidden one\n'
+        '- @09:00 an event of the day\n'
+        '    > - @10:00 within its body\n'
+        '\n# Logs\n> - ! a hidden log\n- ! a log of the day\n\n'
+        '# Notes\n> Churchill said it\n');
+    await pumpDay(tester);
+
+    // The day's own lines, and the quotation: prose behind a mark is quoted,
+    // which the day shows as the prose of the chapter it stands in.
+    expect(find.text('buy milk'), findsOneWidget);
+    expect(find.text('an event of the day'), findsOneWidget);
+    expect(find.text('a log of the day'), findsOneWidget);
+    expect(find.textContaining('Churchill said it'), findsOneWidget);
+    // What was put aside is nowhere: the line, and the prose it held, which
+    // goes with it.
+    expect(find.text('hidden milk'), findsNothing);
+    expect(find.text('a hidden log'), findsNothing);
+    expect(find.text('the todo that was hidden'), findsNothing);
+    expect(find.textContaining('within its body'), findsNothing);
+    // One mark spends itself on its own line: the note written under the
+    // hidden todo is the day's and shows, though its todo does not.
+    expect(find.text('a note of the hidden one'), findsOneWidget);
+    // The one todo left is the day's, and toggles.
+    await tester.tap(find.text('buy milk'));
+    await tester.pump();
+    expect(toggles, [(text: 'buy milk', done: true)]);
+  });
+
   testWidgets('renders the markdown of an event and of its description',
       (tester) async {
     File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync(

@@ -243,8 +243,12 @@ class WidgetService {
     }
   }
 
-  /// Extract todos from daily content
-  static List<String> _extractTodos(String content) {
+  /// The day's todos as the widget lists them: a box drawn as a mark, and the
+  /// text of the line. A line the day was told not to show is not one of them,
+  /// so a todo put aside behind a `>` never reaches the home screen. The widget
+  /// shows five at most.
+  @visibleForTesting
+  static List<String> widgetTodos(String content) {
     final lines = content.split('\n');
     final todos = <String>[];
 
@@ -298,7 +302,7 @@ class WidgetService {
   /// Create a more detailed widget content with structured layout
   static String _createStructuredWidgetContent(String date, String content) {
     final events = widgetEvents(date, content);
-    final tasks = _extractTodos(content);
+    final tasks = widgetTodos(content);
 
     final buffer = StringBuffer();
 

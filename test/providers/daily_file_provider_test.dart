@@ -278,5 +278,23 @@ a line of a sub-chapter
       expect(latest?.todos.map((t) => t.text), ['old']);
       expect(provider.latestUndoneBefore('20261008'), isNull);
     });
+
+    test('counts a todo the day put aside as none at all', () async {
+      daily('20261009').writeAsStringSync(
+          '- [ ] shown\n> - [ ] hidden\n>> - [ ] hidden with its body\n'
+          '    the body\n');
+      daily('20261010')
+          .writeAsStringSync('> - [ ] nothing but a hidden todo\n');
+      await provider.loadDailyFiles();
+
+      expect(provider.getTasks('20261009').map((t) => t.text), ['shown']);
+      expect(provider.getUndoneTodoCount('20261009'), 1);
+      // A day whose only todo stands behind a mark holds no todo: no count,
+      // no dot on the calendar, no one to carry over.
+      expect(provider.hasUndoneTodos('20261010'), isFalse);
+      expect(provider.hasTodos('20261010'), isFalse);
+      expect(provider.getUndoneTodoCount('20261010'), 0);
+      expect(provider.latestUndoneBefore('20261011')?.date, '20261009');
+    });
   });
 }

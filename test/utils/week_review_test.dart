@@ -46,4 +46,30 @@ void main() {
     expect(review(DateTime(2026, 10, 6)).events.single.displayTitle,
         'Standup');
   });
+
+  test('holds no todo the day put aside, and no event either', () {
+    final withHidden = {
+      ...files,
+      '20261008': '- [ ] shown one\n> - [ ] hidden one\n'
+          '>> - [ ] hidden with its body\n    the body\n'
+          '> - @11:00 an event, set aside',
+    };
+    final week = WeekReview.of(
+      DateTime(2026, 10, 8),
+      tasksOf: (date) => MarkdownParser.parseTasks(withHidden[date] ?? ''),
+      eventsOf: (date) =>
+          MarkdownParser.parseEvents(date, withHidden[date] ?? ''),
+    );
+
+    // One open todo for the day, the shown one: what stands behind a mark is
+    // neither open, nor done, nor carried, whatever day it was written on.
+    expect(week.open.where((t) => t.date == '20261008').map((t) => t.task.text),
+        ['shown one']);
+    expect(week.done.map((t) => t.task.text), isNot(contains('hidden one')));
+    expect(week.carried.map((c) => c.text), isNot(contains('hidden one')));
+    // The event behind a mark is no event of the week, and the body of a todo
+    // put aside with two marks goes with it — still in the file to read there.
+    expect(withHidden['20261008'], contains('the body'));
+    expect(week.events.map((e) => e.displayTitle), ['Standup']);
+  });
 }

@@ -46,5 +46,33 @@ meet me at @09:00
 
       expect(WidgetService.widgetEvents(_date, content), isEmpty);
     });
+
+    test('leaves out the event the day put aside', () {
+      const content = '''
+# Events
+- @09:30 standup
+> - @10:00 standup, again
+''';
+
+      expect(WidgetService.widgetEvents(_date, content), ['09:30 standup']);
+    });
+  });
+
+  group('WidgetService.widgetTodos', () {
+    test('draws the box of each todo as a mark', () {
+      const content = '# Todos\n- [ ] buy milk\n- [x] call mom\n';
+
+      expect(WidgetService.widgetTodos(content), ['○ buy milk', '✓ call mom']);
+    });
+
+    test('leaves out the todo the day put aside', () {
+      // A line behind a `>` is no todo, so the home screen never sees it. What
+      // the mark hides is prose, a quotation, which the widget never listed
+      // either: it lists the day's boxes and nothing else.
+      const content = '# Todos\n- [ ] buy milk\n> - [ ] hidden milk\n'
+          '> Churchill said: buy milk\n';
+
+      expect(WidgetService.widgetTodos(content), ['○ buy milk']);
+    });
   });
 }
