@@ -2,6 +2,7 @@ import 'package:args/command_runner.dart';
 
 import 'config.dart';
 import 'day_date.dart';
+import 'day_parts.dart';
 import 'days.dart';
 
 /// A command that acts on a single day: the options every such command
@@ -39,4 +40,28 @@ abstract class DayCommand extends Command<int> {
 
   /// Whether the command was told to work on a missing day.
   bool get forced => argResults!['force'] as bool;
+
+  /// Asks the caller for the parts of the day, as the commands that
+  /// work on one part of it want them.
+  void addPartFlags() {
+    for (final part in DayPart.values) {
+      argParser.addFlag(part.flag,
+          negatable: false, help: 'Work on the ${part.title} part.');
+    }
+  }
+
+  /// The one part the command was named with; using none or several is
+  /// the shell's own mistake.
+  DayPart singleChosenPart() {
+    final chosen = DayPart.values
+        .where((part) => argResults![part.flag] as bool)
+        .toList();
+    if (chosen.length != 1) {
+      throw UsageException(
+          'name exactly one part of the day: '
+          '${DayPart.values.map((p) => '--${p.flag}').join(', ')}',
+          usage);
+    }
+    return chosen.single;
+  }
 }

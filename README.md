@@ -115,7 +115,10 @@ dart pub global activate --source path packages/planetxt_cli
 planetxt-cli version                   # the version of PlaneTxt it speaks
 planetxt-cli agenda                    # today, as the day view shows it
 planetxt-cli agenda --date -1 --todos  # yesterday's tasks only
+echo Buy milk | planetxt-cli append --todos    # a todo, from anywhere
 ```
+
+`append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `--force` writes a missing day from the app's own template first.
 
 The cli reads its settings from `~/.config/fr.rvier.planetxt/planetxt-cli.json` (or wherever `--config` points):
 

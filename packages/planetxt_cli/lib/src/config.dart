@@ -23,6 +23,12 @@ class CliConfig {
   /// The template naming the days' files, as the app's setting keeps it.
   final String dailyFileNameTemplate;
 
+  /// The pattern naming the todos chapter.
+  final String todoHeaderRegex;
+
+  /// The pattern naming the events chapter.
+  final String eventHeaderRegex;
+
   /// The pattern naming the logs chapter.
   final String logHeaderRegex;
 
@@ -35,6 +41,8 @@ class CliConfig {
   const CliConfig({
     this.root,
     this.dailyFileNameTemplate = 'YYYYMMDD',
+    this.todoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)',
+    this.eventHeaderRegex = r'^#{1,2}\s+.*Events?',
     this.logHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)',
     this.notesHeaderRegex = r'^#{1,2}\s+.*Notes?',
     this.notesOnlyInNotesChapter = false,
@@ -73,33 +81,31 @@ class CliConfig {
         throw CliFailure('the config ${file.path} holds no key "$key"');
       }
     }
-    final root = json['root'];
-    final template = json['dailyFileNameTemplate'];
-    final log = json['logHeaderRegex'];
-    final notes = json['notesHeaderRegex'];
+    String? text(String key) {
+      final value = json[key];
+      if (value != null && value is! String) {
+        throw CliFailure('the "$key" in ${file.path} is no text');
+      }
+      return value as String?;
+    }
+
+    final root = text('root');
     final onlyInChapter = json['notesOnlyInNotesChapter'];
-    if (root != null && root is! String) {
-      throw CliFailure('the "root" in ${file.path} is no text');
-    }
-    if (template != null && template is! String) {
-      throw CliFailure('"dailyFileNameTemplate" in ${file.path} is no text');
-    }
-    if (log != null && log is! String) {
-      throw CliFailure('"logHeaderRegex" in ${file.path} is no text');
-    }
-    if (notes != null && notes is! String) {
-      throw CliFailure('"notesHeaderRegex" in ${file.path} is no text');
-    }
     if (onlyInChapter != null && onlyInChapter is! bool) {
       throw CliFailure(
           '"notesOnlyInNotesChapter" in ${file.path} is no true or false');
     }
     return CliConfig(
-      root: root as String?,
+      root: root,
       dailyFileNameTemplate:
-          template as String? ?? defaults.dailyFileNameTemplate,
-      logHeaderRegex: log as String? ?? defaults.logHeaderRegex,
-      notesHeaderRegex: notes as String? ?? defaults.notesHeaderRegex,
+          text('dailyFileNameTemplate') ?? defaults.dailyFileNameTemplate,
+      todoHeaderRegex:
+          text('todoHeaderRegex') ?? defaults.todoHeaderRegex,
+      eventHeaderRegex:
+          text('eventHeaderRegex') ?? defaults.eventHeaderRegex,
+      logHeaderRegex: text('logHeaderRegex') ?? defaults.logHeaderRegex,
+      notesHeaderRegex:
+          text('notesHeaderRegex') ?? defaults.notesHeaderRegex,
       notesOnlyInNotesChapter: onlyInChapter as bool? ??
           defaults.notesOnlyInNotesChapter,
     );
@@ -108,6 +114,8 @@ class CliConfig {
   static const _known = {
     'root',
     'dailyFileNameTemplate',
+    'todoHeaderRegex',
+    'eventHeaderRegex',
     'logHeaderRegex',
     'notesHeaderRegex',
     'notesOnlyInNotesChapter',
@@ -117,6 +125,8 @@ class CliConfig {
   CliConfig copyWith({String? root}) => CliConfig(
         root: root ?? this.root,
         dailyFileNameTemplate: dailyFileNameTemplate,
+        todoHeaderRegex: todoHeaderRegex,
+        eventHeaderRegex: eventHeaderRegex,
         logHeaderRegex: logHeaderRegex,
         notesHeaderRegex: notesHeaderRegex,
         notesOnlyInNotesChapter: notesOnlyInNotesChapter,

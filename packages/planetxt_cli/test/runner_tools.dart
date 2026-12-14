@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:planetxt_cli/src/cli.dart';
 
 /// Runs the cli, gathering everything it prints on stdout.
-Future<(int?, List<String>)> runCli(List<String> args) async {
+Future<(int?, List<String>)> runCli(List<String> args,
+    {Future<String> Function()? readInput}) async {
   final lines = <String>[];
   int? code;
   await runZoned(() async {
-    code = await PlanetTxtCli().run(args);
+    code = await PlanetTxtCli(readInput: readInput).run(args);
   }, zoneSpecification: ZoneSpecification(
     print: (self, parent, zone, line) => lines.addAll(line.split('\n')),
   ));
   return (code, lines);
 }
+
+/// A source of stdin for the commands that read one.
+Future<String> Function() input(String text) => () async => text;
 
 /// The body of [text] between the heading [title] and the next one.
 List<String> sectionOf(List<String> printed, String title) {

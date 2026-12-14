@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// Application-wide constants
 class AppConstants {
@@ -39,14 +40,7 @@ class AppConstants {
   static const String defaultDailyFileNameTemplate = 'YYYYMMDD';
 
   // Default template
-  static const String defaultDailyTemplate = '''# 📅 Events
-
-# ✅ Todos
-
-# 📝 Logs
-
-# 🗒️ Notes
-''';
+  static const String defaultDailyTemplate = planetxtDailyTemplate;
 
   // Default regex patterns
   static const String defaultTodoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)';
