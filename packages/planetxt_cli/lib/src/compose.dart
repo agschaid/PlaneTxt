@@ -19,6 +19,13 @@ List<String> composeItems(DayPart part, String input) {
       lines.add('    $line');
       continue;
     }
+    // A line the shell hands in behind a `>` says what it is behind the mark
+    // and asks to be put aside: it is handed on as it stands, its own marker
+    // and its mark alike, rather than written again as an item the day shows.
+    if (MarkdownParser.isSetAsideItemLine(line)) {
+      lines.add(line);
+      continue;
+    }
     lines.add(switch (part) {
       DayPart.todos => _asTodo(line),
       DayPart.events => _asEvent(line),

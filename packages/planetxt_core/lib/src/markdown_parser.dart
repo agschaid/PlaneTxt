@@ -82,15 +82,14 @@ class MarkdownParser {
   /// True if [line] is an explicit note, `- & <text>`.
   static bool isNoteLine(String line) => noteLine.hasMatch(line);
 
-  /// True if [line] carries a `>` in front of it, whether what follows is an
-  /// item or a quotation. Both are lines the writer put aside, so a write that
-  /// edits the day leaves them as they are rather than doubling the mark.
-  static bool isSetAsideLine(String line) => _setAside.hasMatch(line);
-
-  /// How many `>` [line] is set aside with, `0` for a line the day shows: one
-  /// puts the line aside, two put the line and all it holds aside. See
-  /// [_lookThrough] and [_read].
-  static int setAsideDepthOf(String line) => _lookThrough(line).setAside;
+  /// True if [line] is a line the day was told not to show: a `>` in front of
+  /// a task, an event, a log or a note. A `>` in front of anything else quotes
+  /// it, which the day shows, so a write that edits the day leaves a line put
+  /// aside as it was written rather than marking it twice.
+  static bool isSetAsideItemLine(String line) {
+    final look = _lookThrough(line);
+    return look.setAside > 0 && _isItem(_kindOf(look));
+  }
 
   /// How far [line] stands from the margin once the `>`s in front of it are
   /// looked through: where the reader gives it a place among the lines of the

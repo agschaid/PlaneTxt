@@ -111,6 +111,27 @@ void main() {
     expect(sectionOf(lines, 'Tasks'), contains('[x] Pay rent'));
   });
 
+  test('a line the day put aside is printed nowhere', () async {
+    writeDay('''$dayText
+
+> - [ ] a todo behind a mark
+>> - [ ] one behind two, with its body
+    the body
+> - @16:00 an event behind a mark
+> - ! a log behind a mark
+> - & a note behind a mark
+> Churchill said it
+''');
+    final (_, lines) = await agenda(['--show-done-todos']);
+    // Every part holds its own lines and none of the day's comments — which
+    // is why `agenda` needs to know nothing about the mark at all.
+    expect(lines.join('\n'), isNot(contains('behind a mark')));
+    expect(lines.join('\n'), isNot(contains('the body')));
+    // Prose behind a mark is a quotation, which the day shows as it always
+    // did: a line of prose that carries its mark into the text.
+    expect(sectionOf(lines, 'Notes'), contains('- > Churchill said it'));
+  });
+
   test('a log and a note stand plainly, markers left out', () async {
     writeDay(dayText);
     final (_, lines) = await agenda([]);

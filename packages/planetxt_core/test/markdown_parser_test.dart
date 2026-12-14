@@ -1714,13 +1714,15 @@ loose two
       expect(_eventsOf(content), ['09:00 meeting|notes⏎> ## later⏎more']);
     });
 
-    test('the reader tells the marks apart from the margin', () {
-      expect(MarkdownParser.setAsideDepthOf('- [ ] a todo'), 0);
-      expect(MarkdownParser.setAsideDepthOf('> - [ ] a todo'), 1);
-      expect(MarkdownParser.setAsideDepthOf('    >> - [ ] a todo'), 2);
-      expect(MarkdownParser.setAsideDepthOf('> just prose'), 1);
-      expect(MarkdownParser.isSetAsideLine('- [ ] a todo'), isFalse);
-      expect(MarkdownParser.isSetAsideLine('  > just prose'), isTrue);
+    test('the reader tells a comment from a quotation', () {
+      // An item behind a mark is a line the day shows nowhere; prose behind it
+      // is a quotation, which the day shows.
+      expect(MarkdownParser.isSetAsideItemLine('- [ ] a todo'), isFalse);
+      expect(MarkdownParser.isSetAsideItemLine('> - [ ] a todo'), isTrue);
+      expect(MarkdownParser.isSetAsideItemLine('    >> - [ ] a todo'), isTrue);
+      expect(MarkdownParser.isSetAsideItemLine('> just prose'), isFalse);
+      expect(MarkdownParser.isSetAsideItemLine('> - a bullet'), isFalse);
+      expect(MarkdownParser.isSetAsideItemLine('> ## Logs'), isFalse);
       // Where a line stands is where it stood before it was set aside.
       expect(MarkdownParser.indentBehind('    > - [ ] a todo'), 4);
       expect(MarkdownParser.indentBehind('>     - [ ] a todo'), 4);

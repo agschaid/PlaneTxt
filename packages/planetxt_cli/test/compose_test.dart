@@ -41,6 +41,28 @@ void main() {
       );
     });
 
+    test('a line put aside is handed on as it stands', () {
+      // The shell wrote the mark itself: the item keeps its own marker and
+      // gains no second one, and the day is told not to show the line.
+      expect(composeItems(DayPart.todos, '> - [ ] Buy milk'),
+          ['> - [ ] Buy milk']);
+      expect(composeItems(DayPart.todos, '>> - [x] Buy milk'),
+          ['>> - [x] Buy milk']);
+      expect(composeItems(DayPart.events, '> - @09:30 Standup'),
+          ['> - @09:30 Standup']);
+      expect(composeItems(DayPart.logs, '> - ! Called the council'),
+          ['> - ! Called the council']);
+      expect(composeItems(DayPart.notes, '> - & Ring Alice'),
+          ['> - & Ring Alice']);
+      // A description under it describes it, unmarked, as any other.
+      expect(composeItems(DayPart.todos, '>> - [ ] Buy milk\n  cold'),
+          ['>> - [ ] Buy milk', '    cold']);
+      // Prose behind a mark is a quotation, which the day shows: the part it
+      // was handed to says what the line is, mark and all.
+      expect(composeItems(DayPart.notes, '> Churchill said it'),
+          ['- & > Churchill said it']);
+    });
+
     test('empty lines say nothing at all', () {
       expect(composeItems(DayPart.todos, 'one\n\n  \ntwo'),
           ['- [ ] one', '- [ ] two']);

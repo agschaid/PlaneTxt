@@ -89,6 +89,30 @@ void main() {
         contains('- [ ] Buy milk\n    cold\n\n# 📝 Logs'));
   });
 
+  test('a line handed in behind a > is written as it came and shows nowhere',
+      () async {
+    final file = writeDay();
+    final (code, _) =
+        await append('> - [ ] Buy milk\n  cold', ['--todos']);
+    expect(code, 0);
+    // The mark and the box it hides are kept as the shell wrote them, and the
+    // line under them is a description like any other: no second mark.
+    expect(file.readAsStringSync(),
+        contains('- [ ] Old one\n> - [ ] Buy milk\n    cold'));
+
+    final (_, lines) = await runCli([
+      'agenda',
+      '--config',
+      configPath,
+      '--date',
+      '2026-12-14',
+      '--todos',
+      '--show-done-todos',
+    ]);
+    // The day shows the todo it had and not the one it put aside.
+    expect(lines, ['Tasks', '[ ] Old one']);
+  });
+
   test('a timed event joins the events chapter and stands in order',
       () async {
     final file = writeDay('''# 📅 Events
