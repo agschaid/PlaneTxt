@@ -1,5 +1,4 @@
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// A todo of the week, with the day (`yyyyMMdd`) it is written in.
 typedef DatedTask = ({String date, TaskItem task});

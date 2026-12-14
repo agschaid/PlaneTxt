@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/utils/text_direction.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class NoteListItem extends StatelessWidget {
   final NoteFile note;

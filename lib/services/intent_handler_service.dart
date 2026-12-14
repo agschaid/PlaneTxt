@@ -3,17 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/services/ics_parser_service.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/note_names.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
 class IntentHandlerService {

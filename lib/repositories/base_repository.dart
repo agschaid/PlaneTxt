@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/conflict_files.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// Base class for file-backed repositories with caching, parallel loading,
 /// incremental updates, and disk-persisted cache.

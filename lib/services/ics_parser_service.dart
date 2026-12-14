@@ -1,5 +1,5 @@
-import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 

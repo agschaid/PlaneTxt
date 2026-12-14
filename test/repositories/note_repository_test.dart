@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/repositories/note_repository.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   late Directory tempDir;

@@ -15,7 +15,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/constants/app_constants.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 const eventHeader = AppConstants.defaultEventHeaderRegex;
 const todoHeader = AppConstants.defaultTodoHeaderRegex;

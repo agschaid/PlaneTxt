@@ -11,9 +11,26 @@ import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/widgets/theme_selector.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
+
+/// Puts a template problem from the core into the language of [l10n].
+String? templateProblemText(AppLocalizations l10n, TemplateProblem? problem) {
+  if (problem == null) return null;
+  return switch (problem.code) {
+    TemplateProblemCode.empty => l10n.errorTemplateEmpty,
+    TemplateProblemCode.pathSeparator => l10n.errorTemplatePathSeparator,
+    TemplateProblemCode.folderName => l10n.errorTemplateFolderName,
+    TemplateProblemCode.illegalCharacters =>
+      l10n.errorTemplateIllegalCharacters,
+    TemplateProblemCode.leadingDot => l10n.errorTemplateLeadingDot,
+    TemplateProblemCode.missingPlaceholder =>
+      l10n.errorTemplateMissing(problem.placeholder),
+    TemplateProblemCode.repeatedPlaceholder =>
+      l10n.errorTemplateRepeated(problem.placeholder),
+  };
+}
 
 class PreferencesScreen extends StatefulWidget {
   const PreferencesScreen({super.key});
@@ -486,7 +503,8 @@ class _DailyFileNameDialogState extends State<_DailyFileNameDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final template = _controller.text;
-    final error = DailyFileNaming.validate(template, l10n: l10n);
+    final error = templateProblemText(
+        l10n, DailyFileNaming.validate(template));
     final preview = DailyFileNaming.nameFrom(template, _today());
 
     return AlertDialog(

@@ -8,13 +8,11 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/services/in_app_reminder_scheduler.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/utils/logger.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 

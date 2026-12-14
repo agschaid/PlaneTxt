@@ -1,5 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
+import 'package:test/test.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   tearDown(() => DailyFileNaming.useTemplate(DailyFileNaming.defaultTemplate));

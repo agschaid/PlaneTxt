@@ -1,11 +1,9 @@
 import 'dart:async';
 
-import 'package:planetxt/models/daily_file.dart';
 import 'package:planetxt/services/notification_service.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/utils/logger.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class FileMonitorService {
   static final FileMonitorService _instance = FileMonitorService._internal();

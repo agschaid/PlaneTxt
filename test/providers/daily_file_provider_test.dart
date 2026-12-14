@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

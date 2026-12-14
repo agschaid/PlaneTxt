@@ -100,6 +100,8 @@ flutter test                        # unit tests
 
 Release builds are signed with the key described in `android/key.properties`, and fall back to the debug key when that file is absent.
 
+The day itself - parsing a daily file, editing its items, naming the days' files - lives in `packages/planetxt_core`, a pure Dart package without any UI or file access that the app builds on. The rules of a day thus live in one place, shared by every front that reads and writes one.
+
 ## Roadmap
 
 Done:

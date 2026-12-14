@@ -1,6 +1,6 @@
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/utils/logger.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'calendar_event.dart';
+import 'log.dart';
+import 'markdown_parser.dart';
 
 /// Bounds of a markdown section: the index of its `## Header` line and the
 /// index just past the section's last line.
@@ -115,7 +115,7 @@ class DailyContentHelper {
       }
       return '$beforeInsert\n$newContent';
     } catch (e) {
-      Log.e('DailyContentHelper: invalid regex "$headerRegex"', error: e);
+      CoreLog.e('DailyContentHelper: invalid regex "$headerRegex"', error: e);
       return _appendAtEnd(content, newContent);
     }
   }
@@ -248,7 +248,7 @@ class DailyContentHelper {
       final regex = RegExp(pattern, multiLine: true);
       return lines.indexWhere(regex.hasMatch);
     } on FormatException catch (e) {
-      Log.e('DailyContentHelper: invalid regex "$pattern"', error: e);
+      CoreLog.e('DailyContentHelper: invalid regex "$pattern"', error: e);
       return -1;
     }
   }
@@ -370,7 +370,7 @@ class DailyContentHelper {
         itemMatcher: _isTodoLine,
       );
     } catch (e) {
-      Log.e('DailyContentHelper: error inserting todo after last todo',
+      CoreLog.e('DailyContentHelper: error inserting todo after last todo',
           error: e);
       return _appendAtEnd(content, todoContent);
     }
@@ -553,7 +553,8 @@ class DailyContentHelper {
       final after = lines.sublist(insertIndex).join('\n');
       return after.isNotEmpty ? '$before\n$newContent\n$after' : '$before\n$newContent';
     } catch (e) {
-      Log.e('DailyContentHelper: error inserting at end of section', error: e);
+      CoreLog.e('DailyContentHelper: error inserting at end of section',
+          error: e);
       return _appendAtEnd(content, newContent);
     }
   }

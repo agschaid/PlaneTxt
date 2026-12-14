@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/calendar_event.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
 import 'package:planetxt/widgets/auto_direction.dart';
 import 'package:planetxt/widgets/inline_markdown.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class DailyContentView extends StatelessWidget {
   final DailyFileProvider dailyFileProvider;

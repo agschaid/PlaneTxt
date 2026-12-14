@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:home_widget/home_widget.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/themes/app_themes.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/utils/logger.dart';
 
 class ThemeProvider extends ChangeNotifier {

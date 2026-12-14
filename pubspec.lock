@@ -637,6 +637,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
+  planetxt_core:
+    dependency: "direct main"
+    description:
+      path: "packages/planetxt_core"
+      relative: true
+    source: path
+    version: "2.4.0+14"
   platform:
     dependency: transitive
     description:

@@ -1,5 +1,26 @@
-import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/utils/logger.dart';
+import 'log.dart';
+
+/// Which rule a daily-file template breaks, and for the placeholder rules
+/// which placeholder is missing or repeated. The core names the problem;
+/// only the apps put it into words.
+enum TemplateProblemCode {
+  empty,
+  pathSeparator,
+  folderName,
+  illegalCharacters,
+  leadingDot,
+  missingPlaceholder,
+  repeatedPlaceholder,
+}
+
+/// Why a template cannot name the days' files, as [TemplateProblemCode]
+/// plus the [placeholder] the code speaks about, if any.
+class TemplateProblem {
+  final TemplateProblemCode code;
+  final String placeholder;
+
+  const TemplateProblem(this.code, [this.placeholder = '']);
+}
 
 /// Names the file of a day, and recognises the days' files by their name,
 /// from a user-configured template such as `YYYYMMDD` (the default) or
@@ -71,12 +92,12 @@ class DailyFileNaming {
     if (normalized == _current.template) return;
     final naming = _build(normalized, _default);
     if (naming == null) {
-      Log.w('⚠️ DailyFileNaming: Invalid template "$template", '
+      CoreLog.w('⚠️ DailyFileNaming: Invalid template "$template", '
           'keeping the default naming');
       _current = _default;
       return;
     }
-    Log.i('📅 DailyFileNaming: Daily files named after "$normalized"');
+    CoreLog.i('📅 DailyFileNaming: Daily files named after "$normalized"');
     _current = naming;
   }
 
@@ -88,38 +109,44 @@ class DailyFileNaming {
         : trimmed;
   }
 
-  /// Why [template] cannot name the days' files, or null when it can; in
-  /// the language of [l10n], the device's when not given.
-  static String? validate(String template, {AppLocalizations? l10n}) {
-    AppLocalizations strings() => l10n ?? deviceL10n;
+  /// Why [template] cannot name the days' files, or null when it can.
+  static TemplateProblem? validate(String template) {
     final normalized = normalize(template);
-    if (normalized.isEmpty) return strings().errorTemplateEmpty;
+    if (normalized.isEmpty) {
+      return const TemplateProblem(TemplateProblemCode.empty);
+    }
     if (normalized.contains('\\')) {
-      return strings().errorTemplatePathSeparator;
+      return const TemplateProblem(TemplateProblemCode.pathSeparator);
     }
     // `/` groups the day into folders; every segment needs a plain name.
     if (normalized.contains('/')) {
       for (final segment in normalized.split('/')) {
         if (segment.isEmpty || segment == '.' || segment == '..') {
-          return strings().errorTemplateFolderName;
+          return const TemplateProblem(TemplateProblemCode.folderName);
         }
       }
     }
     // A name that no synced filesystem would take, or that the stores use
     // for the temporary copy of a write in progress.
     if (_illegalInName.hasMatch(normalized)) {
-      return strings().errorTemplateIllegalCharacters;
+      return const TemplateProblem(TemplateProblemCode.illegalCharacters);
     }
     if (normalized.startsWith('.')) {
-      return strings().errorTemplateLeadingDot;
+      return const TemplateProblem(TemplateProblemCode.leadingDot);
     }
     for (final placeholder in const ['YYYY', 'MM', 'DD']) {
       final count = _placeholder
           .allMatches(normalized)
           .where((m) => m.group(0) == placeholder)
           .length;
-      if (count == 0) return strings().errorTemplateMissing(placeholder);
-      if (count > 1) return strings().errorTemplateRepeated(placeholder);
+      if (count == 0) {
+        return TemplateProblem(
+            TemplateProblemCode.missingPlaceholder, placeholder);
+      }
+      if (count > 1) {
+        return TemplateProblem(
+            TemplateProblemCode.repeatedPlaceholder, placeholder);
+      }
     }
     return null;
   }

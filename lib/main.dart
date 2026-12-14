@@ -8,11 +8,27 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/main_screen.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/widget_service.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
+import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The day logic in the core logs through CoreLog; pipe it into the
+  // app's own logging.
+  CoreLog.handler = (level, message, error) {
+    switch (level) {
+      case CoreLogLevel.debug:
+        Log.d(message, error: error);
+      case CoreLogLevel.info:
+        Log.i(message, error: error);
+      case CoreLogLevel.warning:
+        Log.w(message, error: error);
+      case CoreLogLevel.error:
+        Log.e(message, error: error);
+    }
+  };
 
   // Initialize shared preferences (must be first)
   await SharedPrefsService.initialize();

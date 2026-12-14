@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/models/daily_file.dart';
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/models/note_file.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

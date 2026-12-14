@@ -1,7 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:test/test.dart';
+
+import 'package:planetxt_core/planetxt_core.dart';
 
 const todoHeader = r'^#{1,2}\s+.*Tasks?';
 const eventHeader = r'^#{1,2}\s+.*Events?';

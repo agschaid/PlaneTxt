@@ -1,9 +1,7 @@
-import 'package:planetxt/models/daily_file.dart';
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/repositories/base_repository.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class DailyRepository extends BaseRepository<DailyFile> {
   DailyRepository(super.storageService);

@@ -21,6 +21,8 @@ dependencies:
   provider: ^6.1.1
   path: ^1.8.3
   permission_handler: ^12.0.1
+  planetxt_core:
+    path: packages/planetxt_core
   device_info_plus: ^13.1.0
   home_widget: ^0.9.1
   flutter_local_notifications: ^21.0.0

@@ -1,10 +1,9 @@
 import 'package:path/path.dart' as path;
-import 'package:planetxt/models/expected_content.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/repositories/base_repository.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class NoteRepository extends BaseRepository<NoteFile> {
   NoteRepository(super.storageService);

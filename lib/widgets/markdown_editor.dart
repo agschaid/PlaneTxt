@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 enum EditorMode {
   embedded, // For use within other widgets (like DailyEditor)

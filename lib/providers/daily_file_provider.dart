@@ -1,18 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/models/daily_file.dart';
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/repositories/daily_repository.dart';
 import 'package:planetxt/services/file_monitor_service.dart';
 import 'package:planetxt/services/notification_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/services/widget_service.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// Cached parse result for one daily file. The [contentHash] is used to
 /// detect when [content] has changed and invalidate.

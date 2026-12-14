@@ -17,6 +17,7 @@
 - Settings: a pattern for the notes chapter, and a switch that keeps the lines with no marker in it alone, so the rest of the day is prose rather than a note
 
 ### Changed
+- The day logic - parsing a day, editing its items, naming its files - now lives in `packages/planetxt_core`, a plain Dart package that a command line can build on as the app does; nothing a day holds or shows changed
 - A chapter now holds the chapters written under it, so a line under `## Yesterday`, itself under `# 📝 Logs`, is a log where it used to be a note
 
 ### Fixed

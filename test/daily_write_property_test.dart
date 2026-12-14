@@ -31,9 +31,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/constants/app_constants.dart';
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 const _date = '20261212';
 const _eventsChapter = AppConstants.defaultEventHeaderRegex;

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
 import 'package:planetxt/utils/week_review.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   // Monday 5 to Sunday 11 October 2026, plus days around it.

@@ -1,14 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:planetxt/models/expected_content.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/repositories/note_repository.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/note_names.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class NoteFileProvider extends ChangeNotifier {
   final StorageService _storageService = StorageService();

@@ -1,5 +1,4 @@
-import 'package:planetxt/models/daily_file.dart';
-import 'package:planetxt/models/note_file.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// One day or note matching a search, with the lines that matched.
 class SearchHit {

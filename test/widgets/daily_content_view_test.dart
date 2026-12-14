@@ -6,9 +6,9 @@ import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
 import 'package:planetxt/widgets/daily_content_view.dart';
 import 'package:planetxt/widgets/inline_markdown.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   late Directory tempDir;

@@ -1,5 +1,5 @@
-import 'package:planetxt/models/calendar_event.dart';
-import 'package:planetxt/utils/logger.dart';
+import 'calendar_event.dart';
+import 'log.dart';
 
 /// Single source of truth for the regular expressions used to recognise
 /// task and event lines in daily markdown. Keeping these as `static final`
@@ -187,7 +187,7 @@ class MarkdownParser {
       month = int.parse(date.substring(4, 6));
       day = int.parse(date.substring(6, 8));
     } catch (e) {
-      Log.e('MarkdownParser: invalid date "$date"', error: e);
+      CoreLog.e('MarkdownParser: invalid date "$date"', error: e);
       return events;
     }
 
@@ -211,7 +211,8 @@ class MarkdownParser {
           date: date,
         ));
       } catch (e) {
-        Log.e('MarkdownParser: error parsing event on line ${i + 1}', error: e);
+        CoreLog.e('MarkdownParser: error parsing event on line ${i + 1}',
+            error: e);
       }
     }
     return events;
@@ -418,7 +419,8 @@ class MarkdownParser {
     try {
       return RegExp(pattern, multiLine: true);
     } on FormatException catch (e) {
-      Log.w('MarkdownParser: invalid header pattern "$pattern"', error: e);
+      CoreLog.w('MarkdownParser: invalid header pattern "$pattern"',
+          error: e);
       return null;
     }
   }

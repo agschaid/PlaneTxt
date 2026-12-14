@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/models/daily_file.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/utils/search.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   DailyFile day(String date, String content) =>

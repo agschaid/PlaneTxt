@@ -5,9 +5,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:planetxt/services/file_store/file_store.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/file_store/saf_file_store.dart';
-import 'package:planetxt/utils/daily_file_naming.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 export 'package:planetxt/services/file_store/file_store.dart'
     show FileStore, StoreEntry;

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/theme_provider.dart';
-import 'package:planetxt/utils/daily_content_helper.dart';
 import 'package:planetxt/utils/text_direction.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 enum QuickAddType {
   event,

@@ -3,14 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
-import 'package:planetxt/models/expected_content.dart';
-import 'package:planetxt/models/note_file.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/note_names.dart';
 import 'package:planetxt/widgets/note_editor.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
 class NotesView extends StatefulWidget {

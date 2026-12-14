@@ -1,5 +1,5 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/utils/markdown_parser.dart';
+import 'package:test/test.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 const _date = '20261212';
 const _logsPattern = r'^#{1,2}\s+.*(Journal|Logs?)';

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/models/expected_content.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 /// One save the editor attempted: the text and the base it was checked
 /// against.
