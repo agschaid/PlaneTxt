@@ -102,9 +102,10 @@ void main() {
     File(configPath).writeAsStringSync(
         jsonEncode({'root': root, 'dailiesFolder': 'dailies'}));
 
-    final (code, lines) =
-        await runCli(['agenda', '--config', configPath],
-            appPrefs: storedApp);
+    final (code, lines) = await runCli(
+      ['agenda', '--date', '2026-12-14', '--config', configPath],
+      appPrefs: storedApp,
+    );
 
     expect(code, 0);
     expect(sectionOf(lines, 'Notes'), contains('- From the file'));
