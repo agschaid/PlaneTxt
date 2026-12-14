@@ -128,13 +128,16 @@ The cli reads its settings from `~/.config/fr.rvier.planetxt/planetxt-cli.json` 
   "root": "/home/me/documents/Org",
   "dailiesFolder": "notes/Dailies",
   "dailyFileNameTemplate": "YYYY/MM/DD",
+  "dailyTemplate": "# 📅 Agenda\n\n# ✅ Todos\n",
   "logHeaderRegex": "^#{1,2}\\s+.*(Journal|Logs?)",
   "notesHeaderRegex": "^#{1,2}\\s+.*Notes?",
   "notesOnlyInNotesChapter": false
 }
 ```
 
-Only `root` - the Org folder holding the days - must be said; the rest defaults to what the app itself keeps, `dailiesFolder` among them (the folder of the days, relative to `root`, wherever the app's Custom Dailies Folder puts them). `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet.
+Only `root` - the Org folder holding the days - must be said; the rest defaults to what the app itself keeps, `dailiesFolder` among them (the folder of the days, relative to `root`, wherever the app's Custom Dailies Folder puts them). `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet - from the app's own `dailyTemplate`, which the config may carry too.
+
+Under the config file stand the settings the desktop app stored for itself - its storage folder, custom dailies folder, file naming, chapter patterns and daily template: where the app was told once, the shell need not be told twice (on Linux that is `~/.local/share/fr.rvier.planetxt/shared_preferences.json`, on macOS and Windows the app's own settings there). A stored setting the cli cannot use stops it, naming the app's key; `--no-app-prefs` leaves the app's settings unread, trusting only the config file, the flags and the defaults.
 
 ## Roadmap
 

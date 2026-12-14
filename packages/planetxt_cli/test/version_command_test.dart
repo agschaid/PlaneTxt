@@ -19,6 +19,6 @@ void main() {
   });
 
   test('an unknown command is usage, not a crash', () async {
-    expect(runCli(['frobnicate']), throwsA(isA<Exception>()));
+    expect((await runCli(['frobnicate'])).$1, isUsage);
   });
 }

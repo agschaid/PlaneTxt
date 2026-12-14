@@ -52,10 +52,10 @@ class AppendCommand extends DayCommand {
           'day from the template)',
           exitCode: 1);
     }
-    // A missing day starts from the template of a fresh install, so the
-    // item lands among its chapters rather than in a bare file.
+    // A missing day starts from the app's own template, so the item
+    // lands among its chapters rather than in a bare file.
     var content =
-        exists ? store.read(date, force: true) : planetxtDailyTemplate;
+        exists ? store.read(date, force: true) : config.dailyTemplate;
     final block = items.join('\n');
     content = switch (part) {
       DayPart.todos => DailyContentHelper.insertAfterLastTodo(

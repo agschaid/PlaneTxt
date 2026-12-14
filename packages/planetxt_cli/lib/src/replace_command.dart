@@ -57,11 +57,10 @@ class ReplaceCommand extends DayCommand {
           'day from the template)',
           exitCode: 1);
     }
-    // A missing day starts from the template of a fresh install, so the
-    // part keeps the shape of a day even when it is emptied.
-    final content = exists
-        ? store.read(date, force: true)
-        : planetxtDailyTemplate;
+    // A missing day starts from the app's own template, so the part
+    // keeps the shape of a day even when it is emptied.
+    final content =
+        exists ? store.read(date, force: true) : config.dailyTemplate;
     final updated = DailyContentHelper.replaceSection(
         content, block, headerRegexFor(config, part));
     store.write(date, updated, create: forced);

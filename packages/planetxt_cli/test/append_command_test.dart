@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:args/command_runner.dart';
-import 'package:planetxt_cli/src/config.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:test/test.dart';
 
@@ -131,21 +129,22 @@ void main() {
 
   test('no part, or more than one, is the shell\'s mistake', () async {
     writeDay();
-    await expectLater(append('x', []), throwsA(isA<UsageException>()));
-    await expectLater(
-        append('x', ['--todos', '--logs']), throwsA(isA<UsageException>()));
+    expect((await append('x', [])).$1, isUsage);
+    expect((await append('x', ['--todos', '--logs'])).$1, isUsage);
   });
 
-  test('nothing on stdin is refused, and the day stays as it was', () async {
+  test('nothing on stdin is refused, and the day stays as it was',
+      () async {
     final file = writeDay();
-    await expectLater(append('  \n', ['--todos']),
-        throwsA(isA<UsageException>()));
+    final (code, _) = await append('  \n', ['--todos']);
+    expect(code, isUsage);
     expect(file.readAsStringSync(), baseDay);
   });
 
   test('a missing day refuses the write, unless forced', () async {
-    await expectLater(append('x', ['--todos']),
-        throwsA(isA<CliFailure>()));
+    final (refused, lines) = await append('x', ['--todos']);
+    expect(refused, 1);
+    expect(lines.join('\n'), contains('--force'));
     final (code, _) = await append('First light', ['--todos', '--force']);
     expect(code, 0);
     final written = File('$root/dailies/20261214.md').readAsStringSync();

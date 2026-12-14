@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:args/command_runner.dart';
-import 'package:planetxt_cli/src/config.dart';
 import 'package:test/test.dart';
 
 import 'runner_tools.dart';
@@ -80,22 +78,22 @@ void main() {
   test('nothing on stdin, without --clear, is the shell\'s mistake',
       () async {
     final file = writeDay();
-    await expectLater(
-        replace('', ['--todos']), throwsA(isA<UsageException>()));
+    final (code, _) = await replace('', ['--todos']);
+    expect(code, isUsage);
     expect(file.readAsStringSync(), baseDay);
   });
 
   test('exactly one part must be named', () async {
     writeDay();
-    await expectLater(
-        replace('x', []), throwsA(isA<UsageException>()));
-    await expectLater(replace('x', ['--todos', '--notes', '--clear']),
-        throwsA(isA<UsageException>()));
+    expect((await replace('x', [])).$1, isUsage);
+    expect((await replace('x', ['--todos', '--notes', '--clear'])).$1,
+        isUsage);
   });
 
   test('a missing day refuses, unless forced to a fresh template', () async {
-    await expectLater(
-        replace('x', ['--todos']), throwsA(isA<CliFailure>()));
+    final (refused, lines) = await replace('x', ['--todos']);
+    expect(refused, 1);
+    expect(lines.join('\n'), contains('--force'));
     final (code, _) = await replace('First light', ['--todos', '--force']);
     expect(code, 0);
     final written = File('$root/dailies/20261214.md').readAsStringSync();

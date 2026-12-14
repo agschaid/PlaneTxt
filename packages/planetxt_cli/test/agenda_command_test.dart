@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:planetxt_cli/src/config.dart';
 import 'package:test/test.dart';
 
 import 'runner_tools.dart';
@@ -159,15 +158,13 @@ void main() {
     expect(headingsOf(lines), ['Events', 'Tasks', 'Logs', 'Notes']);
   });
 
-  test('a missing day fails with code 1 and says where it looked', () async {
-    try {
-      await agenda([]);
-      fail('the missing day should have stopped the cli');
-    } on CliFailure catch (failure) {
-      expect(failure.exitCode, 1);
-      expect(failure.message, contains('2026-12-14'));
-      expect(failure.message, contains('20261214.md'));
-    }
+  test('a missing day fails with code 1 and says where it looked',
+      () async {
+    final (code, lines) = await agenda([]);
+    expect(code, 1);
+    final said = lines.join('\n');
+    expect(said, contains('2026-12-14'));
+    expect(said, contains('20261214.md'));
   });
 
   test('--force on a missing day is silence and success', () async {
@@ -178,7 +175,9 @@ void main() {
 
   test('a root nowhere named stops every part of the day', () async {
     File(configPath).writeAsStringSync('{}');
-    await expectLater(agenda([]), throwsA(isA<CliFailure>()));
+    final (code, lines) = await agenda([]);
+    expect(code, 2);
+    expect(lines.join('\n'), contains('no root folder'));
   });
 
   test('--root overrides the config file', () async {
@@ -215,7 +214,9 @@ void main() {
     File(configPath).writeAsStringSync(
         jsonEncode({'root': root, 'dailyFileNameTemplate': 'YYYY'}));
     writeDay(dayText);
-    await expectLater(agenda([]), throwsA(isA<CliFailure>()));
+    final (code, lines) = await agenda([]);
+    expect(code, 2);
+    expect(lines.join('\n'), contains('names no'));
   });
 
   test('notes kept to their chapter hide the prose outside it', () async {

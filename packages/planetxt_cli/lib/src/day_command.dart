@@ -1,5 +1,6 @@
 import 'package:args/command_runner.dart';
 
+import 'app_prefs.dart';
 import 'config.dart';
 import 'day_date.dart';
 import 'day_parts.dart';
@@ -23,12 +24,21 @@ abstract class DayCommand extends Command<int> {
           negatable: false,
           help: 'Work on a day that has no file: agenda then prints '
               'nothing, append and replace write a fresh day from '
-              'the template');
+              'the template')
+      ..addFlag('no-app-prefs',
+          negatable: false,
+          help: 'Leave the settings the desktop app stored unread: trust '
+              'only the config file, the flags and the defaults');
   }
 
-  /// The config file, with --root having the last word.
+  /// The config file, with --root having the last word. Under the file
+  /// stand the settings the desktop app stored itself, unless
+  /// --no-app-prefs says to leave them be.
   CliConfig loadConfig() {
-    final config = CliConfig.load(argResults!['config'] as String?);
+    final prefs =
+        argResults!['no-app-prefs'] as bool ? null : AppPrefs.reader();
+    final config = CliConfig.load(argResults!['config'] as String?,
+        appValues: prefs?.asCliSettings() ?? const {});
     final root = argResults!['root'] as String?;
     return root == null ? config : config.copyWith(root: root);
   }

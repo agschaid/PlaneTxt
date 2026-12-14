@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:planetxt_core/planetxt_core.dart';
+
 /// A thing the shell can act on: why the cli stopped, and the exit code
 /// that says so. Code 2 is "the cli could not even try"; 1 is reserved
 /// for the day a command asked for not being there.
@@ -42,6 +44,10 @@ class CliConfig {
   /// Whether unmarked lines are notes only inside the notes chapter.
   final bool notesOnlyInNotesChapter;
 
+  /// The text a missing day is written from, as the app's own setting
+  /// keeps it.
+  final String dailyTemplate;
+
   const CliConfig({
     this.root,
     this.dailiesFolder = 'dailies',
@@ -51,6 +57,7 @@ class CliConfig {
     this.logHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)',
     this.notesHeaderRegex = r'^#{1,2}\s+.*Notes?',
     this.notesOnlyInNotesChapter = false,
+    this.dailyTemplate = planetxtDailyTemplate,
   });
 
   /// The app's own defaults, as its constants name them.
@@ -66,25 +73,34 @@ class CliConfig {
     return '$base/fr.rvier.planetxt/planetxt-cli.json';
   }
 
-  /// The config at [path], or at [defaultPath]; a file that is absent
-  /// simply leaves every choice at the app's default.
-  factory CliConfig.load(String? path) {
+  /// The settings to work with: the defaults, under them what the desktop
+  /// app stored itself ([appValues], the words of
+  /// [AppPrefs.asCliSettings]), under that the config file at [path], or
+  /// at [defaultPath]. A file that is absent simply leaves every choice
+  /// to the layers below it.
+  factory CliConfig.load(String? path,
+      {Map<String, Object?> appValues = const {}}) {
     final file = File(path ?? defaultPath());
-    if (!file.existsSync()) return defaults;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(file.readAsStringSync());
-    } on FormatException catch (e) {
-      throw CliFailure('the config ${file.path} is no JSON: ${e.message}');
-    }
-    if (decoded is! Map) {
-      throw CliFailure('the config ${file.path} holds no object');
-    }
-    final json = decoded.cast<String, Object?>();
-    for (final key in json.keys) {
-      if (!_known.contains(key)) {
-        throw CliFailure('the config ${file.path} holds no key "$key"');
+    final json = Map<String, Object?>.of(appValues);
+    if (file.existsSync()) {
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(file.readAsStringSync());
+      } on FormatException catch (e) {
+        throw CliFailure(
+            'the config ${file.path} is no JSON: ${e.message}');
       }
+      if (decoded is! Map) {
+        throw CliFailure('the config ${file.path} holds no object');
+      }
+      final fromFile = decoded.cast<String, Object?>();
+      for (final key in fromFile.keys) {
+        if (!_known.contains(key)) {
+          throw CliFailure(
+              'the config ${file.path} holds no key "$key"');
+        }
+      }
+      json.addAll(fromFile);
     }
     String? text(String key) {
       final value = json[key];
@@ -95,9 +111,9 @@ class CliConfig {
     }
 
     final root = text('root');
-    final dailiesFolder =
-        normaliseFolder(text('dailiesFolder'), file.path) ??
-            defaults.dailiesFolder;
+    final dailiesFolder = normaliseFolder(text('dailiesFolder'),
+            where: 'the "dailiesFolder" in ${file.path}') ??
+        defaults.dailiesFolder;
     final onlyInChapter = json['notesOnlyInNotesChapter'];
     if (onlyInChapter != null && onlyInChapter is! bool) {
       throw CliFailure(
@@ -117,6 +133,7 @@ class CliConfig {
           text('notesHeaderRegex') ?? defaults.notesHeaderRegex,
       notesOnlyInNotesChapter: onlyInChapter as bool? ??
           defaults.notesOnlyInNotesChapter,
+      dailyTemplate: text('dailyTemplate') ?? defaults.dailyTemplate,
     );
   }
 
@@ -129,12 +146,13 @@ class CliConfig {
     'logHeaderRegex',
     'notesHeaderRegex',
     'notesOnlyInNotesChapter',
+    'dailyTemplate',
   };
 
   /// A dailies folder typed or configured, turned into a root-relative
-  /// posix path: null when [raw] is absent or empty, a [CliFailure] when
-  /// it is absolute or leaves the root.
-  static String? normaliseFolder(String? raw, String where) {
+  /// posix path: null when [raw] is absent or empty, a [CliFailure]
+  /// naming [where] it came from when it is absolute or leaves the root.
+  static String? normaliseFolder(String? raw, {required String where}) {
     if (raw == null) return null;
     final slashed = raw.trim().replaceAll(r'\', '/');
     if (slashed.isEmpty) return null;
@@ -147,8 +165,8 @@ class CliConfig {
         segments.isEmpty ||
         segments.contains('..');
     if (outside) {
-      throw CliFailure('the "dailiesFolder" in $where must name a folder '
-          'inside the root, not "$raw"');
+      throw CliFailure(
+          '$where must name a folder inside the root, not "$raw"');
     }
     return segments.join('/');
   }
@@ -163,5 +181,6 @@ class CliConfig {
         logHeaderRegex: logHeaderRegex,
         notesHeaderRegex: notesHeaderRegex,
         notesOnlyInNotesChapter: notesOnlyInNotesChapter,
+        dailyTemplate: dailyTemplate,
       );
 }
