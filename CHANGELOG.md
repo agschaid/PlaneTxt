@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches
+
 ## [2.4.0] - 2026-12-08
 
 ### Added

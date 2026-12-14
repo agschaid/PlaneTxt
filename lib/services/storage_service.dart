@@ -6,6 +6,7 @@ import 'package:planetxt/services/file_store/file_store.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/file_store/saf_file_store.dart';
 import 'package:planetxt/utils/daily_file_naming.dart';
+import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 
 export 'package:planetxt/services/file_store/file_store.dart'
@@ -61,7 +62,10 @@ class StorageService {
     String? safDisplayName,
   }) async {
     Log.i('📁 StorageService: Initializing storage root...');
-    _privateRoot ??= await getApplicationDocumentsDirectory();
+    // Looked up again at every initialisation: a machine that named no
+    // such folder at the first start may name one later.
+    final privateRoot = await _findPrivateRoot();
+    if (privateRoot != null) _privateRoot = privateRoot;
     storageAccessLost = false;
 
     if (safTreeUri != null) {
@@ -114,8 +118,40 @@ class StorageService {
     storageAccessLost = false;
   }
 
-  IoFileStore _defaultStore() =>
-      IoFileStore(Directory('${_privateRoot!.path}/Org'));
+  /// The app-private folder: home of the disk caches and of the default
+  /// `Org` the app falls back to. Neither directory is a given - Linux
+  /// asks `xdg-user-dir` for the documents one, which is simply absent
+  /// where xdg-user-dirs is not installed - and a chosen storage folder
+  /// needs neither, so a missing one is logged rather than fatal.
+  Future<Directory?> _findPrivateRoot() async {
+    try {
+      return await getApplicationDocumentsDirectory();
+    } catch (e) {
+      Log.w('📁 StorageService: No app documents directory, trying the '
+          'support directory', error: e);
+    }
+    try {
+      return await getApplicationSupportDirectory();
+    } catch (e) {
+      Log.w('📁 StorageService: No app support directory either',
+          error: e);
+      return null;
+    }
+  }
+
+  /// The private `Org`, the last resort when no storage folder can be
+  /// used. Without any private folder there is none to fall back to, and
+  /// that is said plainly rather than as a null-pointer failure.
+  IoFileStore _defaultStore() {
+    final privateRoot = _privateRoot;
+    if (privateRoot == null) {
+      throw const InitializationException(
+        'No storage folder, and no app-private folder to fall back to',
+        details: 'Pick a storage folder in the Settings.',
+      );
+    }
+    return IoFileStore(Directory('${privateRoot.path}/Org'));
+  }
 
   Future<bool> _safAccessible(String treeUri) async {
     try {
@@ -140,8 +176,16 @@ class StorageService {
   /// Repository disk caches live in the app-private directory: always
   /// directly writable, never synced to the user's folder by tools like
   /// Syncthing, and safe to read/write from isolates with plain dart:io.
-  String cacheFilePath(String cacheFileName) =>
-      '${_privateRoot!.path}/$cacheFileName';
+  /// A machine naming no such directory keeps them in the storage folder
+  /// instead; SAF trees never host them.
+  String cacheFilePath(String cacheFileName) {
+    final privateRoot = _privateRoot;
+    if (privateRoot != null) return '${privateRoot.path}/$cacheFileName';
+    final store = _store;
+    if (store is IoFileStore) return '${store.root.path}/$cacheFileName';
+    throw const InitializationException('No place for the disk caches',
+        details: 'Pick a storage folder in the Settings.');
+  }
 
   /// Older versions wrote repository caches inside the user's Org folder.
   /// Remove them so they stop being synced around (best effort, io roots
