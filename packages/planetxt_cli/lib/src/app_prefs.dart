@@ -6,11 +6,13 @@ import 'config.dart';
 /// The settings the desktop app stores for itself, read where the app
 /// writes them: its own shared-settings file, under the app's name.
 ///
-/// They are the cli's default config: whatever the app was told - where
-/// the days live, how they are named, how their chapters are known - the
-/// shell may act on without being told twice. What the app knows and the
-/// cli has no use for (themes, widget colours, reminders) is left
-/// exactly where it is.
+/// The cli looks one thing up here: which root folder the app was told
+/// to keep its days in. Where the days live *within* that folder, how
+/// they are named and how their chapters are known are no longer read
+/// from here either - the folder says all of that itself, in its
+/// `.planetxt.json` ([FolderConfig]), so that every reader of the files
+/// hears the same. What the app knows and the cli has no use for
+/// (themes, widget colours, reminders) is left exactly where it is.
 class AppPrefs {
   /// The stored values, named as the app names them: the `flutter.`
   /// prefix the settings plugin adds is already stripped.
@@ -143,49 +145,17 @@ class AppPrefs {
       .replaceAll('&apos;', "'")
       .replaceAll('&amp;', '&');
 
-  /// The settings the app stored, in the words the cli's own config
-  /// speaks: keys as [CliConfig] names them, values as its config file
-  /// would hold them. A stored value the cli cannot use is refused,
-  /// naming the app's own key for it; a setting the app spells as an
-  /// empty string says nothing and is left out.
+  /// The one word the cli still looks up in the app's settings: the
+  /// storage root the app was told to work in, in the words the cli's
+  /// own config speaks. A stored root the cli cannot use is refused,
+  /// naming the app's key for it; an empty string says nothing.
   Map<String, Object?> asCliSettings() {
-    final out = <String, Object?>{};
-    String? text(String appKey, String cliKey) {
-      final value = values[appKey];
-      if (value == null) return null;
-      if (value is! String) {
-        throw CliFailure('the app setting "$appKey" is no text');
-      }
-      if (value.trim().isEmpty) return null;
-      out[cliKey] = value;
-      return value;
+    final root = values['storage_path'];
+    if (root == null) return const {};
+    if (root is! String) {
+      throw CliFailure('the app setting "storage_path" is no text');
     }
-
-    text('storage_path', 'root');
-    final dailies = values['dailies_path'];
-    if (dailies != null) {
-      if (dailies is! String) {
-        throw CliFailure('the app setting "dailies_path" is no text');
-      }
-      final folder = CliConfig.normaliseFolder(dailies,
-          where: 'the app setting "dailies_path"');
-      if (folder != null) out['dailiesFolder'] = folder;
-    }
-    text('daily_file_name_template', 'dailyFileNameTemplate');
-    text('daily_template', 'dailyTemplate');
-    text('todo_header_regex', 'todoHeaderRegex');
-    text('event_header_regex', 'eventHeaderRegex');
-    text('log_header_regex', 'logHeaderRegex');
-    text('notes_header_regex', 'notesHeaderRegex');
-
-    final only = values['notes_only_in_notes_chapter'];
-    if (only != null) {
-      if (only is! bool) {
-        throw CliFailure('the app setting '
-            '"notes_only_in_notes_chapter" is no true or false');
-      }
-      out['notesOnlyInNotesChapter'] = only;
-    }
-    return out;
+    if (root.trim().isEmpty) return const {};
+    return {'root': root};
   }
 }

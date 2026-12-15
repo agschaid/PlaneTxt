@@ -16,8 +16,16 @@ class CliFailure implements Exception {
   String toString() => message;
 }
 
-/// How the days are kept: the handful of Settings the app also honours,
-/// read from a small JSON file beside the app's own.
+/// How the days are kept: the handful of Settings the app also honours.
+///
+/// What a folder of files *is* - where the days live, how they are
+/// named, which chapters they hold - the folder itself says in its
+/// `.planetxt.json` (a [FolderConfig]); what one machine works on - the
+/// root folder, where the app keeps its days - is no business of the
+/// files and stays in the cli's own config file, under the flags. The
+/// layers, from first word to last: the defaults, under them the
+/// settings the desktop app stored (only the root), under them the
+/// config file, under all of them the words of the folder itself.
 class CliConfig {
   /// The Org folder that holds the days, unset until configured.
   final String? root;
@@ -183,4 +191,87 @@ class CliConfig {
         notesOnlyInNotesChapter: notesOnlyInNotesChapter,
         dailyTemplate: dailyTemplate,
       );
+
+  /// This config with the storage folder's own words over it: what the
+  /// root's `.planetxt.json` says, and the template file beside it, take
+  /// every setting they speak of - the files outvote any one machine's
+  /// memory. Without a root there is no folder to hear, and without a
+  /// voice the config stands as it was. A file that is there yet no JSON
+  /// is named as such: the cli would rather stop than read a folder
+  /// under words it only half understood.
+  CliConfig withFolderWords() {
+    final base = root;
+    if (base == null || base.isEmpty) return this;
+
+    var folder = FolderConfig.empty;
+    final configFile = File('$base/${FolderConfig.fileName}');
+    if (configFile.existsSync()) {
+      final source = _readStrict(configFile);
+      final read = FolderConfig.tryParse(source);
+      if (read == null) {
+        throw CliFailure(
+            'the folder config ${configFile.path} is no JSON object');
+      }
+      _checkKinds(source, configFile.path);
+      folder = read;
+    }
+    // The prose stands alone by convention: a `.templates/daily.md` is
+    // heard whether or not the JSON ever mentioned a template. A text
+    // file ends in a newline, which a template is not.
+    final templateFile = File('$base/${FolderConfig.templateFileName}');
+    String? template;
+    if (templateFile.existsSync()) {
+      template = _readStrict(templateFile);
+      if (template.endsWith('\n')) {
+        template = template.substring(0, template.length - 1);
+      }
+    }
+
+    return CliConfig(
+      root: root,
+      dailiesFolder: CliConfig.normaliseFolder(folder.dailiesFolder,
+              where: 'the "dailiesFolder" in ${configFile.path}') ??
+          dailiesFolder,
+      dailyFileNameTemplate:
+          folder.dailyFileNameTemplate ?? dailyFileNameTemplate,
+      todoHeaderRegex: folder.todoHeaderRegex ?? todoHeaderRegex,
+      eventHeaderRegex: folder.eventHeaderRegex ?? eventHeaderRegex,
+      logHeaderRegex: folder.logHeaderRegex ?? logHeaderRegex,
+      notesHeaderRegex: folder.notesHeaderRegex ?? notesHeaderRegex,
+      notesOnlyInNotesChapter:
+          folder.notesOnlyInNotesChapter ?? notesOnlyInNotesChapter,
+      dailyTemplate:
+          template ?? folder.dailyTemplate ?? dailyTemplate,
+    );
+  }
+
+  /// The file's text, or a [CliFailure] naming it: silence is a missing
+  /// file, not an unreadable one.
+  static String _readStrict(File file) {
+    try {
+      return file.readAsStringSync();
+    } on FileSystemException catch (e) {
+      throw CliFailure('cannot read ${file.path}: ${e.message}');
+    }
+  }
+
+  /// That a key the cli knows holds a value the cli can read: the core
+  /// reading lets a key of the wrong kind pass for silence, the cli
+  /// would rather stop than work off a default a number was meant to
+  /// overrule. Only the keys' kinds are weighed, [source] having just
+  /// parsed as an object.
+  static void _checkKinds(String source, String path) {
+    final raw = (jsonDecode(source) as Map).cast<String, Object?>();
+    for (final key in _known) {
+      final value = raw[key];
+      if (value == null || key == 'version') continue;
+      if (key == 'notesOnlyInNotesChapter') {
+        if (value is! bool) {
+          throw CliFailure('the "$key" in $path is no true or false');
+        }
+      } else if (value is! String) {
+        throw CliFailure('the "$key" in $path is no text');
+      }
+    }
+  }
 }

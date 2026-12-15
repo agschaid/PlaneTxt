@@ -27,12 +27,13 @@ abstract class DayCommand extends Command<int> {
               'the template')
       ..addFlag('no-app-prefs',
           negatable: false,
-          help: 'Leave the settings the desktop app stored unread: trust '
-              'only the config file, the flags and the defaults');
+          help: 'Leave the root folder the desktop app stored unread: '
+              'trust only the config file, the flags and the defaults');
   }
 
-  /// The config file, with --root having the last word. Under the file
-  /// stand the settings the desktop app stored itself, unless
+  /// The config file, with --root having the last word, and the storage
+  /// folder itself having the last word about its files. Under the file
+  /// stand the settings the desktop app stored - only its root - unless
   /// --no-app-prefs says to leave them be.
   CliConfig loadConfig() {
     final prefs =
@@ -40,7 +41,8 @@ abstract class DayCommand extends Command<int> {
     final config = CliConfig.load(argResults!['config'] as String?,
         appValues: prefs?.asCliSettings() ?? const {});
     final root = argResults!['root'] as String?;
-    return root == null ? config : config.copyWith(root: root);
+    final told = root == null ? config : config.copyWith(root: root);
+    return told.withFolderWords();
   }
 
   DayStore openStore() => DayStore(loadConfig());

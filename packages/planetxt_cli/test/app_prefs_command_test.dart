@@ -18,11 +18,12 @@ void main() {
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
-  /// What the desktop app stored: its root, its custom dailies folder.
-  AppPrefs storedApp() => appPrefs({
-        'storage_path': root,
-        'dailies_path': 'notes/Dailies',
-      });
+  /// What the desktop app stored: only the root it was told to work in.
+  AppPrefs storedApp() => appPrefs({'storage_path': root});
+
+  /// The folder's own words, said at its root.
+  void folderSpeaks(Map<String, Object?> json) =>
+      File('$root/.planetxt.json').writeAsStringSync(jsonEncode(json));
 
   File storedDay(String text) {
     final file = File('$root/notes/Dailies/20261214.md')
@@ -31,8 +32,9 @@ void main() {
     return file;
   }
 
-  test('agenda reads the day where the app keeps it', () async {
+  test('agenda reads the day where the folder says it lives', () async {
     storedDay('# 🗒️ Notes\n- Buy gifts\n');
+    folderSpeaks({'dailiesFolder': 'notes/Dailies'});
 
     final (code, lines) = await runCli(
       ['agenda', '--date', '2026-12-14'],
@@ -43,20 +45,21 @@ void main() {
     expect(sectionOf(lines, 'Notes'), contains('- Buy gifts'));
   });
 
-  test('append writes a missing day from the template the app holds',
+  test('append writes a missing day from the template the folder keeps',
       () async {
     Directory('$root/notes/Dailies').createSync(recursive: true);
-    final template = '# 📅 Agenda\n\n# ✅ Things\n\n# 📔 Lines\n';
+    folderSpeaks({
+      'dailiesFolder': 'notes/Dailies',
+      'todoHeaderRegex': r'^#\s+Things',
+    });
+    File('$root/.templates/daily.md')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('# 📅 Agenda\n\n# ✅ Things\n\n# 📔 Lines\n');
 
     final (code, _) = await runCli(
       ['append', '--todos', '--force', '--date', '2026-12-14'],
       readInput: input('- [ ] From the shell\n'),
-      appPrefs: () => appPrefs({
-        'storage_path': root,
-        'dailies_path': 'notes/Dailies',
-        'daily_template': template,
-        'todo_header_regex': r'^#\s+Things',
-      }),
+      appPrefs: storedApp,
     );
 
     expect(code, 0);
@@ -64,25 +67,28 @@ void main() {
         File('$root/notes/Dailies/20261214.md').readAsStringSync();
     expect(written, startsWith('# 📅 Agenda'));
     expect(written, contains('- [ ] From the shell'));
-    // The line landed among the app's own chapters, not at the top.
+    // The line landed among the folder's own chapters, not at the top.
     expect(written.indexOf('- [ ] From the shell'),
         greaterThan(written.indexOf('# ✅ Things')));
   });
 
-  test('--root overrides the app, and only the root', () async {
+  test('--root overrides the app, and the folder\'s words travel with '
+      'the folder', () async {
     storedDay('# 🗒️ Notes\n- Buy gifts\n');
+    folderSpeaks({'dailiesFolder': 'notes/Dailies'});
 
     final (code, lines) = await runCli(
       ['agenda', '--date', '2026-12-14', '--root', '${temp.path}/Else'],
       appPrefs: storedApp,
     );
 
-    // The custom folder stands, under the other root: no file there.
+    // The other root holds no folder config, so its days sit where the
+    // silence means them: the default folder.
     expect(code, 1);
-    expect(lines.join('\n'), contains('Else/notes/Dailies/20261214.md'));
+    expect(lines.join('\n'), contains('Else/dailies/20261214.md'));
   });
 
-  test('--no-app-prefs leaves the stored settings unread', () async {
+  test('--no-app-prefs leaves the stored root unread', () async {
     storedDay('# 🗒️ Notes\n- Buy gifts\n');
 
     final (code, _) = await runCli(
@@ -93,8 +99,9 @@ void main() {
     expect(code, 2);
   });
 
-  test('the config file keeps the last word over the app', () async {
-    storedDay('# 🗒️ Notes\n- Buy gifts\n');
+  test('the folder keeps the last word over the config file', () async {
+    storedDay('# 🗒️ Notes\n- From the folder\n');
+    folderSpeaks({'dailiesFolder': 'notes/Dailies'});
     final elsewhere = Directory('$root/dailies')
       ..createSync(recursive: true);
     File('${elsewhere.path}/20261214.md')
@@ -108,17 +115,17 @@ void main() {
     );
 
     expect(code, 0);
-    expect(sectionOf(lines, 'Notes'), contains('- From the file'));
+    expect(sectionOf(lines, 'Notes'), contains('- From the folder'));
   });
 
-  test('a stored setting the cli cannot use is refused by name', () async {
+  test('a stored root the cli cannot use is refused by name', () async {
     final (code, lines) = await runCli(
       ['agenda', '--date', '2026-12-14'],
-      appPrefs: () => appPrefs({'dailies_path': '/etc'}),
+      appPrefs: () => appPrefs({'storage_path': 7}),
     );
 
     expect(code, 2);
-    expect(lines.join('\n'), contains('dailies_path'));
+    expect(lines.join('\n'), contains('storage_path'));
   });
 
   test('a machine where the app stored nothing simply goes on', () async {

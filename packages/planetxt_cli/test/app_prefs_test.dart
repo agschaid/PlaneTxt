@@ -88,55 +88,35 @@ void main() {
     });
   });
 
-  group('the settings in the cli\'s words', () {
-    test('what the cli can act on is translated, the rest stays out', () {
+  group('what the cli looks up in the app\'s settings', () {
+    test('only the root the app was told to work in', () {
       final settings = prefs({
         'storage_path': '/srv/Org',
-        'dailies_path': r'notes\Dailies',
-        'daily_file_name_template': 'YYYY-MM-DD',
-        'daily_template': '# My own day',
-        'todo_header_regex': r'^#\s+Tasks',
-        'event_header_regex': r'^#\s+Agenda',
-        'log_header_regex': r'^#\s+Journal',
-        'notes_header_regex': r'^#\s+Memo',
-        'notes_only_in_notes_chapter': true,
         'theme_mode': 1,
         'widget_dark_theme': true,
       }).asCliSettings();
-
-      expect(settings, {
-        'root': '/srv/Org',
-        'dailiesFolder': 'notes/Dailies',
-        'dailyFileNameTemplate': 'YYYY-MM-DD',
-        'dailyTemplate': '# My own day',
-        'todoHeaderRegex': r'^#\s+Tasks',
-        'eventHeaderRegex': r'^#\s+Agenda',
-        'logHeaderRegex': r'^#\s+Journal',
-        'notesHeaderRegex': r'^#\s+Memo',
-        'notesOnlyInNotesChapter': true,
-      });
+      expect(settings, {'root': '/srv/Org'});
     });
 
-    test('an empty setting says nothing at all', () {
+    test('what the files are is no longer read from here', () {
+      // The folder says all of that itself, in its .planetxt.json.
+      final settings = prefs({
+        'dailies_path': 'notes/Dailies',
+        'daily_file_name_template': 'YYYY-MM-DD',
+        'daily_template': '# My own day',
+        'todo_header_regex': r'^#\s+Tasks',
+        'notes_only_in_notes_chapter': true,
+      }).asCliSettings();
+      expect(settings, isEmpty);
+    });
+
+    test('an empty root says nothing at all', () {
       expect(prefs({'storage_path': '  '}).asCliSettings(), isEmpty);
-      expect(prefs({'dailies_path': ''}).asCliSettings(), isEmpty);
+      expect(prefs({}).asCliSettings(), isEmpty);
     });
 
-    test('an outside dailies folder is refused by the app\'s key', () {
-      expect(() => prefs({'dailies_path': '/etc'}).asCliSettings(),
-          throwsA(isA<CliFailure>()));
-      expect(() => prefs({'dailies_path': '../out'}).asCliSettings(),
-          throwsA(isA<CliFailure>()));
-    });
-
-    test('a truth that is no truth is refused', () {
-      expect(
-          () => prefs({'notes_only_in_notes_chapter': 'yes'}).asCliSettings(),
-          throwsA(isA<CliFailure>()));
-    });
-
-    test('a text that is no text is refused', () {
-      expect(() => prefs({'daily_template': 7}).asCliSettings(),
+    test('a root that is no root is refused by the app\'s key', () {
+      expect(() => prefs({'storage_path': 7}).asCliSettings(),
           throwsA(isA<CliFailure>()));
     });
   });
@@ -144,27 +124,20 @@ void main() {
   group('the app settings under the config file', () {
     test('they answer when the file says nothing', () {
       final missing = '${temp.path}/nowhere.json';
-      final config = CliConfig.load(missing, appValues: {
-        'root': '/from/app',
-        'dailiesFolder': 'notes/Dailies',
-        'dailyTemplate': '# My own day',
-      });
+      final config = CliConfig.load(missing,
+          appValues: {'root': '/from/app'});
 
       expect(config.root, '/from/app');
-      expect(config.dailiesFolder, 'notes/Dailies');
-      expect(config.dailyTemplate, '# My own day');
     });
 
     test('the file has the last word over them', () {
       final configPath = '${temp.path}/planetxt-cli.json';
       File(configPath).writeAsStringSync(jsonEncode({'root': '/from/file'}));
 
-      final config = CliConfig.load(configPath,
-          appValues: {'root': '/from/app', 'logHeaderRegex': '^# Journal'});
+      final config = CliConfig.load(
+          configPath, appValues: {'root': '/from/app'});
 
       expect(config.root, '/from/file');
-      // What the file does not say the app still answers for.
-      expect(config.logHeaderRegex, '^# Journal');
     });
 
     test('without them the template stays the app\'s own', () {
