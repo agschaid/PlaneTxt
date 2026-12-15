@@ -45,6 +45,9 @@ On Linux, the same folder can drive your desktop bar. [PlaneTxtQuickShell](https
 
 ```
 Org/
+├── .planetxt.json           # what this folder is: its own settings
+├── .templates/
+│   └── daily.md             # the template a fresh day is written from
 ├── dailies/
 │   ├── 20260910.md          # name configurable in Settings
 │   └── 20260911.md
@@ -59,6 +62,20 @@ Org/
 The `dailies` folder can live elsewhere in the storage folder (Settings →
 Custom Dailies Folder, e.g. `notes/Dailies`). Days kept inside `notes/` show
 up as notes too: the notes list and the search pick them up.
+
+The settings that describe the files travel with the files. A
+`.planetxt.json` at the storage root may say where the days live
+(`dailiesFolder`), how their files are named (`dailyFileNameTemplate`),
+which headers name the chapters (`todoHeaderRegex`, `eventHeaderRegex`,
+`logHeaderRegex`, `notesHeaderRegex`) and whether unmarked lines are
+notes only in the notes chapter (`notesOnlyInNotesChapter`); the
+template of a fresh day stands aside as prose, in `.templates/daily.md`,
+which is read whether or not the JSON mentions it. Every key is
+optional - absent means the default - and the app writes its Settings
+edits into these files, so they sync to every device, and the cli reads
+the very same words. A folder without the files is read as ever: the
+device's own stored settings stand until the first Settings edit gives
+the folder its voice.
 
 Plain text files can live beside the Markdown in `notes/`. A
 `notes/.textinclude` names the ones the app should read, in the gitignore
@@ -144,9 +161,9 @@ The cli reads its settings from `~/.config/fr.rvier.planetxt/planetxt-cli.json` 
 }
 ```
 
-Only `root` - the Org folder holding the days - must be said; the rest defaults to what the app itself keeps, `dailiesFolder` among them (the folder of the days, relative to `root`, wherever the app's Custom Dailies Folder puts them). `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet - from the app's own `dailyTemplate`, which the config may carry too.
+Only `root` - the Org folder holding the days - need be said here. The other keys answer for a folder that says nothing of itself; where the folder speaks its `.planetxt.json` and `.templates/daily.md` have the last word over them, and over `--root` too (`dailiesFolder` among them: the folder of the days, relative to `root`, wherever the app's Custom Dailies Folder puts them). `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet - from the folder's own template, or the config's `dailyTemplate`, or the built-in day beneath everything.
 
-Under the config file stand the settings the desktop app stored for itself - its storage folder, custom dailies folder, file naming, chapter patterns and daily template: where the app was told once, the shell need not be told twice (on Linux that is `~/.local/share/fr.rvier.planetxt/shared_preferences.json`, on macOS and Windows the app's own settings there). A stored setting the cli cannot use stops it, naming the app's key; `--no-app-prefs` leaves the app's settings unread, trusting only the config file, the flags and the defaults.
+The layers, from first word to last: the defaults; under them the settings the desktop app stored for itself - only its storage root, since where one machine works is no business of the files (on Linux that is `~/.local/share/fr.rvier.planetxt/shared_preferences.json`, on macOS and Windows the app's own settings there; `--no-app-prefs` leaves them unread); under that the config file; and over all of them the words of the storage folder itself, which outvote any one machine's memory. A folder whose words the cli cannot read stops it, naming the file.
 
 ## Roadmap
 
