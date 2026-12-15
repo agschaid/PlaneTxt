@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/services/folder_config_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/themes/app_themes.dart';
@@ -31,6 +32,14 @@ class ThemeProvider extends ChangeNotifier {
   String _logHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)';
   String _notesHeaderRegex = AppConstants.defaultNotesHeaderRegex;
   bool _notesOnlyInNotesChapter = false;
+
+  // The folder's own words - `.planetxt.json` and `.templates/daily.md`
+  // at its root, read when storage opens and rewritten with every
+  // settings edit. Where the folder speaks, it answers for every device
+  // alike; where it is silent, this device's memory still does, until a
+  // first edit gives the folder its voice.
+  FolderConfig? _folder;
+  String? _folderTemplate;
   static const String _themeKey = 'theme_mode';
   static const String _appThemeKey = 'app_theme';
   static const String _storagePathKey = 'storage_path';
@@ -52,27 +61,50 @@ class ThemeProvider extends ChangeNotifier {
   String? get storageTreeName => _storageTreeName;
 
   /// The folder holding the days' files, relative to the storage root,
-  /// while the user picked a custom one (null: the default `dailies`
-  /// folder). Only meaningful with a custom storage folder.
-  String? get customDailiesPath => _customDailiesPath;
-  String get dailyTemplate => _dailyTemplate;
+  /// while one was named - the folder's own words first, this device's
+  /// memory while the folder says nothing (null: the default `dailies`
+  /// folder).
+  String? get customDailiesPath =>
+      _folder != null ? _folder!.dailiesFolder : _customDailiesPath;
+
+  /// The template a missing day is written from: the folder's
+  /// `.templates/daily.md` where it keeps one, its JSON's words failing
+  /// that, the device's memory where the folder is silent, and the
+  /// built-in day beneath everything.
+  String get dailyTemplate => _folderTemplate ??
+      _folder?.dailyTemplate ??
+      (_folder != null ? FolderDefaults.dailyTemplate : _dailyTemplate);
 
   /// Template naming the days' files, e.g. `YYYY-MM-DD-Agenda`.
-  String get dailyFileNameTemplate => _dailyFileNameTemplate;
+  String get dailyFileNameTemplate => _folder != null
+      ? _folder!.dailyFileNameTemplate ??
+          FolderDefaults.dailyFileNameTemplate
+      : _dailyFileNameTemplate;
   bool get widgetDarkTheme => _widgetDarkTheme;
   double get widgetTransparency => _widgetTransparency;
   double get widgetTextSize => _widgetTextSize;
-  String get todoHeaderRegex => _todoHeaderRegex;
-  String get eventHeaderRegex => _eventHeaderRegex;
-  String get logHeaderRegex => _logHeaderRegex;
+  String get todoHeaderRegex => _folder != null
+      ? _folder!.todoHeaderRegex ?? FolderDefaults.todoHeaderRegex
+      : _todoHeaderRegex;
+  String get eventHeaderRegex => _folder != null
+      ? _folder!.eventHeaderRegex ?? FolderDefaults.eventHeaderRegex
+      : _eventHeaderRegex;
+  String get logHeaderRegex => _folder != null
+      ? _folder!.logHeaderRegex ?? FolderDefaults.logHeaderRegex
+      : _logHeaderRegex;
 
   /// The chapter whose lines the day keeps as notes, once the day is asked to
   /// keep its unmarked lines there.
-  String get notesHeaderRegex => _notesHeaderRegex;
+  String get notesHeaderRegex => _folder != null
+      ? _folder!.notesHeaderRegex ?? FolderDefaults.notesHeaderRegex
+      : _notesHeaderRegex;
 
   /// Whether a line that says nothing about itself is a note only in the
   /// chapter of the notes, and prose everywhere else.
-  bool get notesOnlyInNotesChapter => _notesOnlyInNotesChapter;
+  bool get notesOnlyInNotesChapter => _folder != null
+      ? _folder!.notesOnlyInNotesChapter ??
+          FolderDefaults.notesOnlyInNotesChapter
+      : _notesOnlyInNotesChapter;
 
   bool get isInitialized => true;
 
@@ -157,15 +189,91 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   String _getDefaultTemplate() {
-    return '''# 📅 Events
-
-# ✅ Todos
-
-# 📝 Logs
-
-# 🗒️ Notes
-''';
+    return FolderDefaults.dailyTemplate;
   }
+
+  // --- the folder's own words ---------------------------------------------
+
+  /// Listens to what the storage folder says about itself - its
+  /// `.planetxt.json` and its daily template - and lets it answer for
+  /// every setting it speaks of. Called while storage opens, before the
+  /// days' folder settles; a folder with nothing to say leaves this
+  /// device's own memory in charge, until a settings edit gives the
+  /// folder its voice.
+  Future<void> readFolderConfig(FileStore store) async {
+    _folder = await FolderConfigService.read(store);
+    _folderTemplate = await FolderConfigService.readTemplate(store);
+    // Naming reaches everywhere the moment it is heard: whatever names a
+    // day from now on follows the folder.
+    DailyFileNaming.useTemplate(dailyFileNameTemplate);
+    notifyListeners();
+    unawaited(_syncWidgetNaming());
+  }
+
+  Future<void> _syncWidgetNaming() async {
+    try {
+      // The Android widget builds today's file name itself.
+      await HomeWidget.saveWidgetData<String>(
+        AppConstants.dailyFileNameTemplateKey,
+        dailyFileNameTemplate,
+      );
+    } catch (e, stackTrace) {
+      Log.w('⚠️ ThemeProvider: Failed to sync the widget file naming',
+          error: e, stackTrace: stackTrace);
+    }
+  }
+
+  /// Tells the folder what it now means: [edit] over what it said - or,
+  /// where it never spoke, over what this device remembers, so the first
+  /// edit gives the folder its voice complete. A folder that cannot be
+  /// written keeps the words on this device only, logged.
+  Future<void> _folderTell(
+      FolderConfig Function(FolderConfig folder) edit) async {
+    final store = StorageService().store;
+    if (store == null) return; // no folder to tell; the prefs hold it
+    final wasSilent = _folder == null;
+    try {
+      final words = edit(_folder ?? _prefsWording());
+      await FolderConfigService.write(store, words);
+      _folder = words;
+      if (wasSilent &&
+          _folderTemplate == null &&
+          _dailyTemplate != FolderDefaults.dailyTemplate) {
+        // The voice arrives complete: a device's template that differs
+        // from the default travels with it, in prose of its own.
+        await FolderConfigService.writeTemplate(store, _dailyTemplate);
+        _folderTemplate = _dailyTemplate;
+      }
+    } catch (e) {
+      Log.w('⚠️ ThemeProvider: the folder could not be told; the setting '
+          'stands on this device only',
+          error: e);
+    }
+  }
+
+  /// What this device remembers, in the folder's words: the shape a
+  /// silent folder takes when a first edit gives it voice. Only what
+  /// differs from the defaults is said - the rest the silence already
+  /// means.
+  FolderConfig _prefsWording() => FolderConfig(
+        dailiesFolder: _customDailiesPath,
+        dailyFileNameTemplate: _saidIfChanged(
+            _dailyFileNameTemplate, FolderDefaults.dailyFileNameTemplate),
+        todoHeaderRegex: _saidIfChanged(
+            _todoHeaderRegex, FolderDefaults.todoHeaderRegex),
+        eventHeaderRegex: _saidIfChanged(
+            _eventHeaderRegex, FolderDefaults.eventHeaderRegex),
+        logHeaderRegex:
+            _saidIfChanged(_logHeaderRegex, FolderDefaults.logHeaderRegex),
+        notesHeaderRegex: _saidIfChanged(
+            _notesHeaderRegex, FolderDefaults.notesHeaderRegex),
+        notesOnlyInNotesChapter: _notesOnlyInNotesChapter ? true : null,
+      );
+
+  /// A word worth writing: a setting is said to the folder only where it
+  /// differs from the default, which the folder's silence already means.
+  static String? _saidIfChanged(String value, String default_) =>
+      value == default_ ? null : value;
 
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;
@@ -241,6 +349,7 @@ class ThemeProvider extends ChangeNotifier {
     } else {
       await prefs.remove(AppConstants.dailiesPathKey);
     }
+    await _folderTell((folder) => folder.copyWith(dailiesFolder: normalized));
     notifyListeners();
     return normalized;
   }
@@ -265,6 +374,17 @@ class ThemeProvider extends ChangeNotifier {
     _dailyTemplate = template;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_templateKey, template);
+    // The prose of a template stands in its own file, not in the JSON:
+    // the folder keeps `.templates/daily.md`, or none when the built-in
+    // day is meant, and the JSON's saying of a template is taken back.
+    final store = StorageService().store;
+    if (store != null) {
+      final keepsOne = template != FolderDefaults.dailyTemplate;
+      await FolderConfigService.writeTemplate(
+          store, keepsOne ? template : null);
+      _folderTemplate = keepsOne ? template : null;
+      await _folderTell((folder) => folder.copyWith(clearDailyTemplate: true));
+    }
     notifyListeners();
   }
 
@@ -277,6 +397,9 @@ class ThemeProvider extends ChangeNotifier {
     DailyFileNaming.useTemplate(normalized);
     await SharedPrefsService.instance
         .setString(AppConstants.dailyFileNameTemplateKey, normalized);
+    await _folderTell((folder) => folder.copyWith(
+        dailyFileNameTemplate: _saidIfChanged(
+            normalized, FolderDefaults.dailyFileNameTemplate)));
     try {
       // The Android widget builds today's file name itself.
       await HomeWidget.saveWidgetData<String>(
@@ -323,6 +446,9 @@ class ThemeProvider extends ChangeNotifier {
     _todoHeaderRegex = regex;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_todoHeaderRegexKey, regex);
+    await _folderTell((folder) => folder.copyWith(
+        todoHeaderRegex:
+            _saidIfChanged(regex, FolderDefaults.todoHeaderRegex)));
     notifyListeners();
   }
 
@@ -330,6 +456,9 @@ class ThemeProvider extends ChangeNotifier {
     _eventHeaderRegex = regex;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_eventHeaderRegexKey, regex);
+    await _folderTell((folder) => folder.copyWith(
+        eventHeaderRegex:
+            _saidIfChanged(regex, FolderDefaults.eventHeaderRegex)));
     notifyListeners();
   }
 
@@ -337,6 +466,9 @@ class ThemeProvider extends ChangeNotifier {
     _logHeaderRegex = regex;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_logHeaderRegexKey, regex);
+    await _folderTell((folder) =>
+        folder.copyWith(logHeaderRegex: _saidIfChanged(
+            regex, FolderDefaults.logHeaderRegex)));
     notifyListeners();
   }
 
@@ -344,6 +476,9 @@ class ThemeProvider extends ChangeNotifier {
     _notesHeaderRegex = regex;
     final prefs = SharedPrefsService.instance;
     await prefs.setString(AppConstants.notesHeaderRegexKey, regex);
+    await _folderTell((folder) => folder.copyWith(
+        notesHeaderRegex:
+            _saidIfChanged(regex, FolderDefaults.notesHeaderRegex)));
     notifyListeners();
   }
 
@@ -353,6 +488,11 @@ class ThemeProvider extends ChangeNotifier {
     _notesOnlyInNotesChapter = value;
     await SharedPrefsService.instance
         .setBool(AppConstants.notesOnlyInNotesChapterKey, value);
+    await _folderTell((folder) => folder.copyWith(
+        notesOnlyInNotesChapter: value ==
+                FolderDefaults.notesOnlyInNotesChapter
+            ? null
+            : value));
     notifyListeners();
   }
 

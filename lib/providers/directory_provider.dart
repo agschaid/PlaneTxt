@@ -27,7 +27,11 @@ class DirectoryProvider extends ChangeNotifier {
         customPath: themeProvider.customStoragePath,
         safTreeUri: themeProvider.storageTreeUri,
         safDisplayName: themeProvider.storageTreeName,
-        dailiesSubPath: themeProvider.customDailiesPath,
+        // The folder answers for its own days' folder once it has spoken;
+        // until it does, this device's memory stands. Asked lazily, after
+        // the hearing.
+        onStoreReady: themeProvider.readFolderConfig,
+        dailiesSubPath: () => themeProvider.customDailiesPath,
       );
 
       _initialized = true;

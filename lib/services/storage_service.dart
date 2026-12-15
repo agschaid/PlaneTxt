@@ -102,7 +102,12 @@ class StorageService {
     String? customPath,
     String? safTreeUri,
     String? safDisplayName,
-    String? dailiesSubPath,
+    String? Function()? dailiesSubPath,
+
+    /// Called with the store as soon as it exists, before the folder for
+    /// the days is settled - long enough for the folder to read what it
+    /// says about itself and the app to hear it.
+    Future<void> Function(FileStore store)? onStoreReady,
   }) async {
     Log.i('📁 StorageService: Initializing storage root...');
     // Looked up again at every initialisation: a machine that named no
@@ -110,7 +115,6 @@ class StorageService {
     final privateRoot = await _findPrivateRoot();
     if (privateRoot != null) _privateRoot = privateRoot;
     storageAccessLost = false;
-    _dailiesRel = _dailiesOrDefault(dailiesSubPath);
 
     if (safTreeUri != null) {
       if (await _safAccessible(safTreeUri)) {
@@ -132,6 +136,19 @@ class StorageService {
     } else {
       _store = _defaultStore();
     }
+
+    // The folder may speak of itself; the day files then land where the
+    // folder says, not where one device remembered. A folder that fails
+    // to speak for itself is no reason to lose the storage that was just
+    // found: the words are asked for patiently, and silence continues.
+    if (onStoreReady != null) {
+      try {
+        await onStoreReady(_store!);
+      } catch (e) {
+        Log.e('❌ StorageService: The store-ready work failed', error: e);
+      }
+    }
+    _dailiesRel = _dailiesOrDefault(dailiesSubPath?.call());
 
     try {
       await _store!.ensureDirectory(_dailiesRel);
