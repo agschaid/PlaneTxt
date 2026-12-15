@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
@@ -137,7 +137,7 @@ class StorageSection extends StatelessWidget {
         await themeProvider.setStorageTree(treeUri, location);
       } else {
         // Desktop / iOS: raw filesystem path.
-        final selected = await FilePicker.getDirectoryPath();
+        final selected = await getDirectoryPath();
         if (selected == null) return false;
         try {
           final testFile = File('$selected/.test_write');
