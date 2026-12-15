@@ -4,15 +4,24 @@ class NoteFile {
   final String content;
   final DateTime lastModified;
 
+  /// A text file the notes folder listed for reading - see [TextInclude].
+  /// The app shows such a note as it stands and never writes it: no editor
+  /// opens on it, and its name keeps the extension it has on disk.
+  final bool plain;
+
   NoteFile({
     required this.path,
     required this.relativePath,
     required this.content,
     required this.lastModified,
+    this.plain = false,
   });
 
   String get fileName {
-    return relativePath.split('/').last.replaceAll('.md', '');
+    final name = relativePath.split('/').last;
+    // A plain file is named as its folder names it - `map.txt` and the
+    // extensionless mindmap dumps included, extension and all.
+    return plain ? name : name.replaceAll('.md', '');
   }
 
   String get folderPath {
@@ -24,7 +33,11 @@ class NoteFile {
   }
 
   String get displayName {
-    return fileName.replaceAll('_', ' ').replaceAll('-', ' ');
+    // Only the Markdown notes get the prettified name: a plain file's is
+    // the one its own program wrote, dashes and underscores and all.
+    return plain
+        ? fileName
+        : fileName.replaceAll('_', ' ').replaceAll('-', ' ');
   }
 
   NoteFile copyWith({
@@ -32,12 +45,14 @@ class NoteFile {
     String? relativePath,
     String? content,
     DateTime? lastModified,
+    bool? plain,
   }) {
     return NoteFile(
       path: path ?? this.path,
       relativePath: relativePath ?? this.relativePath,
       content: content ?? this.content,
       lastModified: lastModified ?? this.lastModified,
+      plain: plain ?? this.plain,
     );
   }
 }
