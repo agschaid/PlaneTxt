@@ -474,8 +474,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String notesUnreadable(String name) {
-    return 'La note « $name » n’a pas pu être lue (est-ce bien du texte UTF-8 ?). Elle n’a pas été modifiée.';
+    return 'La note « $name » n’a pas pu être lue (est-ce bien du texte UTF-8 ?). Elle n’a pas été modifiée.';
   }
+
+  @override
+  String get notesPlainReadonly =>
+      'Un fichier texte du dossier Notes : l’application le lit et le recherche, sans jamais le modifier.';
 
   @override
   String notesNoLongerExists(String name) {

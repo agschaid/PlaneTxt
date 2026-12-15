@@ -110,8 +110,8 @@ abstract class BaseRepository<T> {
       await _restoreCache();
     }
 
-    final entries =
-        await store.list(scanDir, extension: listExtension, recursive: recursive);
+    final entries = await store.list(scanDir,
+        extension: listExtension, recursive: recursive);
     _scanConflicts(entries);
     onScanned(entries);
 

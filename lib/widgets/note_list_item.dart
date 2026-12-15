@@ -35,7 +35,9 @@ class NoteListItem extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
           child: Icon(
-            Icons.note,
+            // A plain text file says so at a glance: its own icon, since
+            // it is read-only and keeps its extension in the title.
+            note.plain ? Icons.description : Icons.note,
             color: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
@@ -92,37 +94,41 @@ class NoteListItem extends StatelessWidget {
                   ],
                 ),
               ),
-            if (onArchive != null)
+            // A plain text file is the folder's to keep, not the app's to
+            // rename, move or destroy: the menu says what the app will do.
+            if (!note.plain) ...[
+              if (onArchive != null)
+                PopupMenuItem(
+                  value: 'archive',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.archive_outlined),
+                      const SizedBox(width: 8),
+                      Text(l10n.commonArchive),
+                    ],
+                  ),
+                ),
               PopupMenuItem(
-                value: 'archive',
+                value: 'rename',
                 child: Row(
                   children: [
-                    const Icon(Icons.archive_outlined),
+                    const Icon(Icons.edit),
                     const SizedBox(width: 8),
-                    Text(l10n.commonArchive),
+                    Text(l10n.commonRename),
                   ],
                 ),
               ),
-            PopupMenuItem(
-              value: 'rename',
-              child: Row(
-                children: [
-                  const Icon(Icons.edit),
-                  const SizedBox(width: 8),
-                  Text(l10n.commonRename),
-                ],
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    const Icon(Icons.delete),
+                    const SizedBox(width: 8),
+                    Text(l10n.commonDelete),
+                  ],
+                ),
               ),
-            ),
-            PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  const Icon(Icons.delete),
-                  const SizedBox(width: 8),
-                  Text(l10n.commonDelete),
-                ],
-              ),
-            ),
+            ],
           ],
         ),
         onTap: onTap,
@@ -134,6 +140,10 @@ class NoteListItem extends StatelessWidget {
     if (content.isEmpty) {
       return l10n.noteItemEmpty;
     }
+
+    // A plain text file is shown as it stands: its dashes and stars are
+    // the file's own - a mindmap dump's lines - not markup to hide.
+    if (note.plain) return content.trim();
 
     // Remove markdown syntax for preview
     final String preview = content

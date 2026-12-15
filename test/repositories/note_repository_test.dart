@@ -248,8 +248,8 @@ void main() {
         () async {
       writeInclude('a.txt\n');
       write('a.txt', 'read me only');
-      final plain =
-          (await repository.loadAll()).singleWhere((n) => n.relativePath == 'a.txt');
+      final plain = (await repository.loadAll())
+          .singleWhere((n) => n.relativePath == 'a.txt');
 
       await expectLater(repository.save(plain), throwsA(isA<ArgumentError>()));
       await expectLater(repository.rename(plain, 'b.txt'),
@@ -264,8 +264,8 @@ void main() {
     test('Markdown is untouched by any of this', () async {
       writeInclude('*.txt\n');
       await repository.create('Plan.md', 'still mine to edit');
-      final md =
-          (await repository.loadAll()).singleWhere((n) => n.relativePath == 'Plan.md');
+      final md = (await repository.loadAll())
+          .singleWhere((n) => n.relativePath == 'Plan.md');
       expect(md.plain, isFalse);
       await repository.save(md.copyWith(content: 'edited fine'));
       expect(noteFile('Plan.md').readAsStringSync(), 'edited fine');

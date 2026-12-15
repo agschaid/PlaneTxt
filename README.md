@@ -26,7 +26,7 @@ PlaneTxt (formerly Planova) is the successor of MOrg: it replaces the calendar.t
 - **Quick add**: add an event, a todo or a log to a day without opening the editor, an event of the whole day included.
 - **Search**: find any day or note from the calendar, ignoring case and accents.
 - **Week review**: what got done, what is still open, what keeps being carried over, and the week's events.
-- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete.
+- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete. A `notes/.textinclude` can also admit plain text files (`*.txt`, `mindmaps/`): they list, search and open read-only, and are never edited.
 - **Markdown editor**: formatting toolbar, auto-indent and todo handling. Pressing Enter after an event continues it, its `@` marker included.
 - **Right-to-left text**: a line in Persian, Arabic or Hebrew reads right to left, even mixed with English words. The editor follows the language most of the text is written in.
 - **ICS import**: share an .ics file to PlaneTxt to merge its events into the right days, an all-day event coming in as an event of the whole day. Importing the same file twice adds nothing. Any other shared text can be added to today as a todo, an event or a log, or saved as a new note.
@@ -59,6 +59,13 @@ Org/
 The `dailies` folder can live elsewhere in the storage folder (Settings →
 Custom Dailies Folder, e.g. `notes/Dailies`). Days kept inside `notes/` show
 up as notes too: the notes list and the search pick them up.
+
+Plain text files can live beside the Markdown in `notes/`. A
+`notes/.textinclude` names the ones the app should read, in the gitignore
+style - one pattern a line (`mindmaps/`, `*.txt`, `!drafts/` to keep the
+drafts out). An admitted file shows in the notes list, takes part in the
+search and opens in a read-only viewer; the app never edits it. Hidden
+files and folders (starting with a `.`) never show.
 
 A daily file looks like this:
 

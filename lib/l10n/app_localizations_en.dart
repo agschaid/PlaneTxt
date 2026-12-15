@@ -474,6 +474,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notesPlainReadonly =>
+      'A text file from the notes folder: the app reads it and searches it, never edits it.';
+
+  @override
   String notesNoLongerExists(String name) {
     return '\"$name\" no longer exists';
   }

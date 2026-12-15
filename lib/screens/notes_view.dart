@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/note_names.dart';
@@ -200,23 +201,7 @@ class _NotesViewState extends State<NotesView> {
 
   Future<void> _openNote(NoteFile note) => openNoteEditor(context, note);
 
-  Future<void> _shareNote(NoteFile note) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    try {
-      if (Platform.isAndroid) {
-        await IntentHandlerService.shareText(note.content,
-            subject: note.displayName);
-      } else {
-        await Clipboard.setData(ClipboardData(text: note.content));
-        messenger.showSnackBar(SnackBar(
-            content: Text(l10n.notesCopiedToClipboard(note.displayName))));
-      }
-    } catch (e) {
-      messenger.showSnackBar(
-          SnackBar(content: Text(l10n.notesShareFailed(e.toString()))));
-    }
-  }
+  Future<void> _shareNote(NoteFile note) => shareNote(context, note);
 
   /// Move the note to the archives folder, with an undo.
   Future<void> _archiveNote(NoteFile note) async {
@@ -272,7 +257,28 @@ class _NotesViewState extends State<NotesView> {
   }
 }
 
-/// Open [note] in the editor, from what is on disk. [context] must stay
+/// Share [note]'s text with another app - or to the clipboard where the
+/// platform has no share sheet.
+Future<void> shareNote(BuildContext context, NoteFile note) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  try {
+    if (Platform.isAndroid) {
+      await IntentHandlerService.shareText(note.content,
+          subject: note.displayName);
+    } else {
+      await Clipboard.setData(ClipboardData(text: note.content));
+      messenger.showSnackBar(SnackBar(
+          content: Text(l10n.notesCopiedToClipboard(note.displayName))));
+    }
+  } catch (e) {
+    messenger.showSnackBar(
+        SnackBar(content: Text(l10n.notesShareFailed(e.toString()))));
+  }
+}
+
+/// Open [note] in the editor - or, for a read-only plain text file, in
+/// [PlainNoteView] - from what is on disk. [context] must stay
 /// mounted while the note is read (a screen, not a dialog).
 Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   // Captured up front: the editor saves once more while it is being
@@ -301,6 +307,18 @@ Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   }
   if (!context.mounted) return;
   final opened = fresh;
+
+  if (opened.plain) {
+    // A text file the folder asked for: read as it stands, never edited,
+    // so no editor - and no markdown rendering - opens on it.
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (context) => PlainNoteView(
+        note: opened,
+        onShare: () => shareNote(context, opened),
+      ),
+    ));
+    return;
+  }
 
   Future<void> save(String content, ExpectedContent expected) =>
       provider.saveNoteFile(opened.relativePath, content,

@@ -82,7 +82,8 @@ class _Rule {
 
 /// Turns one gitignore-style [pattern] into the expression that recognises
 /// the files it names, anchored at the notes folder or at any folder in it.
-RegExp _compile(String pattern, {required bool anchored, required bool folder}) {
+RegExp _compile(String pattern,
+    {required bool anchored, required bool folder}) {
   final body = StringBuffer();
   for (var i = 0; i < pattern.length; i++) {
     final char = pattern[i];

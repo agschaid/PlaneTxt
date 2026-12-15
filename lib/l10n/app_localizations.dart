@@ -878,6 +878,12 @@ abstract class AppLocalizations {
   /// **'\"{name}\" could not be read (is it valid UTF-8 text?). It was left untouched.'**
   String notesUnreadable(String name);
 
+  /// Caption in the viewer of a read-only plain text note
+  ///
+  /// In en, this message translates to:
+  /// **'A text file from the notes folder: the app reads it and searches it, never edits it.'**
+  String get notesPlainReadonly;
+
   /// Snack bar when the note to open was deleted meanwhile
   ///
   /// In en, this message translates to:

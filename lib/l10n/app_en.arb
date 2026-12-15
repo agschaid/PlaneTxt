@@ -660,6 +660,10 @@
       }
     }
   },
+  "notesPlainReadonly": "A text file from the notes folder: the app reads it and searches it, never edits it.",
+  "@notesPlainReadonly": {
+    "description": "Caption in the viewer of a read-only plain text note"
+  },
   "notesNoLongerExists": "\"{name}\" no longer exists",
   "@notesNoLongerExists": {
     "description": "Snack bar when the note to open was deleted meanwhile",

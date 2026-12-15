@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Plain text files under `notes/` join the notes list and the search when a `notes/.textinclude` asks for them, gitignore-style - `mindmaps/`, `*.txt`, `!drafts/` to take a pattern back; each opens read-only in a plain viewer that keeps its indentation, and the app never edits, renames, archives or deletes one; hidden files and folders never show, whatever their extension
 - The carry-over dialog offers a third choice, "Copy and hide": the todos arrive on the selected day and their lines are put aside behind `>>` where they were, kept in the file to read and shown nowhere
 - A line put aside behind a `>`, `> - [ ] Book tickets`, is out of the day: no row, no count, no dot on the calendar, no carry-over - it stays in the file to read there and find by a search, and shows as a quotation everywhere else; `>>` puts its whole block aside, the items indented under it included
 - Settings: a Custom Dailies Folder, to keep the day files anywhere inside the storage folder - even within `notes/`, where they then read as notes in the list and the search too
