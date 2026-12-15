@@ -45,6 +45,10 @@ abstract class BaseRepository<T> {
   /// Whether listing should recurse into subdirectories.
   bool get recursive => false;
 
+  /// The extension a scan lists, `.md` unless a folder keeps more - the
+  /// notes list every file and lets [matchEntry] choose. Empty lists all.
+  String get listExtension => '.md';
+
   /// Return a unique cache key for the given [entry], or `null` to skip it.
   String? matchEntry(StoreEntry entry);
 
@@ -67,6 +71,13 @@ abstract class BaseRepository<T> {
 
   /// Return the cache key for an already-loaded item.
   String fileKey(T item);
+
+  /// Read a batch of files listed by a scan. Defaults to the store's bulk
+  /// read; a subclass that reads some paths differently - see
+  /// [NoteRepository]'s patient plain-text read - overrides this.
+  Future<Map<String, String?>> readBatch(
+          FileStore store, List<String> relPaths) =>
+      store.readAll(relPaths);
 
   /// Serialise [item] for disk cache.
   Map<String, dynamic> serializeItem(T item, DateTime? mtime);
@@ -99,7 +110,8 @@ abstract class BaseRepository<T> {
       await _restoreCache();
     }
 
-    final entries = await store.list(scanDir, recursive: recursive);
+    final entries =
+        await store.list(scanDir, extension: listExtension, recursive: recursive);
     _scanConflicts(entries);
     onScanned(entries);
 
@@ -332,7 +344,7 @@ abstract class BaseRepository<T> {
         // One bulk read per batch: on SAF each directory is resolved once
         // for the whole batch instead of once per file.
         final contents =
-            await store.readAll(batch.map((e) => e.relPath).toList());
+            await readBatch(store, batch.map((e) => e.relPath).toList());
         for (final entry in batch) {
           final content = contents[entry.relPath];
           if (content == null) continue; // vanished between list and read

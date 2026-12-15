@@ -243,7 +243,11 @@ class SafFileStoreHandler(private val activity: Activity) {
                 fileIdCache[fileKey(treeUri, childRel)] = docId
                 if (originalNameFor(name) != null) temps++
                 if (name.endsWith(extension)) {
-                    out.add(mapOf("relPath" to childRel, "mtime" to mtime))
+                    out.add(mapOf(
+                        "relPath" to childRel,
+                        "mtime" to mtime,
+                        "size" to c.getLong(4)
+                    ))
                 }
             }
         }
@@ -600,7 +604,8 @@ class SafFileStoreHandler(private val activity: Activity) {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_SIZE
             ),
             null, null, null
         )?.use { cursor ->

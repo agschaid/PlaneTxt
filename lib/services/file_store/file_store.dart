@@ -21,7 +21,11 @@ class StoreEntry {
   /// Last modification time, if the backend provides it.
   final DateTime? modified;
 
-  const StoreEntry(this.relPath, this.modified);
+  /// Size in bytes, when the backend reports it while listing - it lets a
+  /// reader skip an over-large file without reading it. `null` when unknown.
+  final int? size;
+
+  const StoreEntry(this.relPath, this.modified, {this.size});
 
   @override
   String toString() => 'StoreEntry($relPath, $modified)';
@@ -49,6 +53,14 @@ abstract class FileStore {
   /// [FileOperationException] when the file exists but cannot be read (e.g.
   /// not valid UTF-8): callers must never mistake that for a missing file.
   Future<String?> read(String relPath);
+
+  /// A file the app only reads, never saves back: same as [read], but where
+  /// a strict UTF-8 decode fails it falls back to Latin-1, so an old `.txt`
+  /// from before UTF-8 still shows rather than vanishing. The fallback is
+  /// only ever right for a file that will not be re-saved - a daily decoded
+  /// wrong and written back would corrupt it - so it is a separate call, and
+  /// a backend that cannot tell UTF-8 from Latin-1 keeps [read]'s behaviour.
+  Future<String?> readLoose(String relPath) => read(relPath);
 
   /// Contents of several files in one pass, keyed by the input paths.
   /// Missing files map to `null`; throws if any existing file cannot be

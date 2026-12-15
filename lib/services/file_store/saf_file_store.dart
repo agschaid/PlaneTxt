@@ -82,6 +82,7 @@ class SafFileStore extends FileStore {
         (mtime == null || mtime == 0)
             ? null
             : DateTime.fromMillisecondsSinceEpoch(mtime),
+        size: map['size'] as int?,
       );
     }).toList();
   }

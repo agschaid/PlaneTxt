@@ -157,4 +157,118 @@ void main() {
       expect(hits.where((h) => h.note != null), hasLength(1));
     });
   });
+
+  group('plain text files the folder asks for', () {
+    void writeInclude(String patterns) => noteFile('.textinclude')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(patterns);
+    void write(String relPath, String content) =>
+        noteFile(relPath)
+          ..createSync(recursive: true)
+          ..writeAsStringSync(content);
+
+    test('without a .textinclude, only Markdown is a note', () async {
+      write('idea.txt', 'a loose thought');
+      write('a.md', 'a note');
+
+      final notes = await repository.loadAll();
+      expect(notes.map((n) => n.relativePath), ['a.md']);
+    });
+
+    test('a listed .txt joins the notes and the search, read-only', () async {
+      writeInclude('*.txt\n');
+      write('old/1998.txt', 'the council called');
+
+      final notes = await repository.loadAll();
+      final txt = notes.singleWhere((n) => n.relativePath == 'old/1998.txt');
+      expect(txt.plain, isTrue);
+      // Named as the folder names it - extension kept, nothing prettified.
+      expect(txt.displayName, '1998.txt');
+
+      final hits = searchAll('council', dailies: const [], notes: notes);
+      expect(hits.single.note?.relativePath, 'old/1998.txt');
+      expect(hits.single.lines, ['the council called']);
+    });
+
+    test('a listed folder takes in its files, however deep', () async {
+      writeInclude('mindmaps/\n');
+      write('mindmaps/quarter plan', 'roadmap\tQ1');
+      write('mindmaps/deep/nested', 'buried');
+
+      final notes = await repository.loadAll();
+      final plain = notes.where((n) => n.plain).map((n) => n.relativePath);
+      expect(plain, containsAll(['mindmaps/quarter plan',
+        'mindmaps/deep/nested']));
+    });
+
+    test('the include file and every dot-path stay out, Markdown or not',
+        () async {
+      writeInclude('*.txt\n');
+      write('a.txt', 'kept');
+      write('.hidden.txt', 'not this');
+      write('.config/note.md', 'not this either');
+      write('.swp.md', 'an editor swap, hidden like the rest');
+
+      final notes = await repository.loadAll();
+      expect(notes.map((n) => n.relativePath), ['a.txt']);
+    });
+
+    test('a binary the pattern swept up is skipped, not garbled', () async {
+      writeInclude('mindmaps/\n');
+      noteFile('mindmaps/blob.mm')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0x50, 0x4b, 0x03, 0x04, 0, 0x01, 0, 0]);
+
+      final notes = await repository.loadAll();
+      expect(notes.where((n) => n.plain), isEmpty);
+    });
+
+    test('an over-large text file is not read into the notes', () async {
+      writeInclude('huge.txt\n');
+      noteFile('huge.txt')
+        ..createSync()
+        ..writeAsStringSync('x' * (NoteRepository.maxPlainBytes + 1));
+
+      final notes = await repository.loadAll();
+      expect(notes.where((n) => n.plain), isEmpty);
+    });
+
+    test('an old Latin-1 file is read, not dropped for its accents', () async {
+      writeInclude('cafe.txt\n');
+      // "café" in Latin-1: a lone 0xE9, which is not valid UTF-8.
+      noteFile('cafe.txt')
+        ..createSync()
+        ..writeAsBytesSync([0x63, 0x61, 0x66, 0xe9]);
+
+      final notes = await repository.loadAll();
+      expect(notes.single.content, 'caf\u00e9');
+    });
+
+    test('a plain note is never written, renamed, archived or deleted',
+        () async {
+      writeInclude('a.txt\n');
+      write('a.txt', 'read me only');
+      final plain =
+          (await repository.loadAll()).singleWhere((n) => n.relativePath == 'a.txt');
+
+      await expectLater(repository.save(plain), throwsA(isA<ArgumentError>()));
+      await expectLater(repository.rename(plain, 'b.txt'),
+          throwsA(isA<ArgumentError>()));
+      await expectLater(
+          repository.archive(plain), throwsA(isA<ArgumentError>()));
+      await expectLater(
+          repository.delete(plain), throwsA(isA<ArgumentError>()));
+      expect(noteFile('a.txt').readAsStringSync(), 'read me only');
+    });
+
+    test('Markdown is untouched by any of this', () async {
+      writeInclude('*.txt\n');
+      await repository.create('Plan.md', 'still mine to edit');
+      final md =
+          (await repository.loadAll()).singleWhere((n) => n.relativePath == 'Plan.md');
+      expect(md.plain, isFalse);
+      await repository.save(md.copyWith(content: 'edited fine'));
+      expect(noteFile('Plan.md').readAsStringSync(), 'edited fine');
+    });
+  });
 }

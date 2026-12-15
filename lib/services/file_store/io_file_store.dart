@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:planetxt/services/file_store/file_store.dart';
@@ -40,8 +41,11 @@ class IoFileStore extends FileStore {
     await for (final entity in dir.list(recursive: recursive)) {
       if (entity is! File || !entity.path.endsWith(extension)) continue;
       DateTime? mtime;
+      int? size;
       try {
-        mtime = await entity.lastModified();
+        final stat = await entity.stat();
+        mtime = stat.modified;
+        size = stat.size;
       } catch (_) {
         // Deleted between list and stat - skip.
         continue;
@@ -49,9 +53,40 @@ class IoFileStore extends FileStore {
       final rel = entity.path.startsWith(prefix)
           ? entity.path.substring(prefix.length)
           : entity.path;
-      entries.add(StoreEntry(rel.replaceAll('\\', '/'), mtime));
+      entries.add(StoreEntry(rel.replaceAll('\\', '/'), mtime, size: size));
     }
     return entries;
+  }
+
+  @override
+  Future<String?> readLoose(String relPath) async {
+    final bytes = await _readBytes(relPath);
+    if (bytes == null) return null;
+    // UTF-8 when it decodes, Latin-1 when it does not: Latin-1 maps every
+    // byte, so it never fails and never drops an old file for its accents.
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  }
+
+  Future<List<int>?> _readBytes(String relPath) async {
+    final file = File(_abs(relPath));
+    if (!await file.exists()) return null;
+    try {
+      return await file.readAsBytes();
+    } on PathNotFoundException {
+      return null; // deleted between exists() and the read
+    } catch (e) {
+      Log.e('❌ IoFileStore: Error reading $relPath', error: e);
+      throw FileOperationException(
+        'Cannot read $relPath',
+        filePath: relPath,
+        details: e is FileSystemException ? e.message : '$e',
+        originalError: e,
+      );
+    }
   }
 
   @override
