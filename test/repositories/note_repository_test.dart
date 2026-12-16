@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -159,15 +160,18 @@ void main() {
   });
 
   group('plain text files the folder asks for', () {
-    void writeInclude(String patterns) => noteFile('.textinclude')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(patterns);
+    void writeInclude(List<String> patterns) =>
+        File('${tempDir.path}/Org/planetxt/conf.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(jsonEncode({
+            'notes': {'includeReadOnly': patterns},
+          }));
     void write(String relPath, String content) =>
         noteFile(relPath)
           ..createSync(recursive: true)
           ..writeAsStringSync(content);
 
-    test('without a .textinclude, only Markdown is a note', () async {
+    test('a folder asking for nothing reads Markdown alone', () async {
       write('idea.txt', 'a loose thought');
       write('a.md', 'a note');
 
@@ -175,8 +179,8 @@ void main() {
       expect(notes.map((n) => n.relativePath), ['a.md']);
     });
 
-    test('a listed .txt joins the notes and the search, read-only', () async {
-      writeInclude('*.txt\n');
+    test('an asked-for .txt joins the notes and the search, read-only', () async {
+      writeInclude(['*.txt']);
       write('old/1998.txt', 'the council called');
 
       final notes = await repository.loadAll();
@@ -190,8 +194,8 @@ void main() {
       expect(hits.single.lines, ['the council called']);
     });
 
-    test('a listed folder takes in its files, however deep', () async {
-      writeInclude('mindmaps/\n');
+    test('an asked-for folder takes in its files, however deep', () async {
+      writeInclude(['mindmaps/']);
       write('mindmaps/quarter plan', 'roadmap\tQ1');
       write('mindmaps/deep/nested', 'buried');
 
@@ -201,9 +205,8 @@ void main() {
         'mindmaps/deep/nested']));
     });
 
-    test('the include file and every dot-path stay out, Markdown or not',
-        () async {
-      writeInclude('*.txt\n');
+    test('every dot-path stays out, Markdown or not', () async {
+      writeInclude(['*.txt']);
       write('a.txt', 'kept');
       write('.hidden.txt', 'not this');
       write('.config/note.md', 'not this either');
@@ -214,7 +217,7 @@ void main() {
     });
 
     test('a binary the pattern swept up is skipped, not garbled', () async {
-      writeInclude('mindmaps/\n');
+      writeInclude(['mindmaps/']);
       noteFile('mindmaps/blob.mm')
         ..createSync(recursive: true)
         ..writeAsBytesSync([0x50, 0x4b, 0x03, 0x04, 0, 0x01, 0, 0]);
@@ -224,9 +227,9 @@ void main() {
     });
 
     test('an over-large text file is not read into the notes', () async {
-      writeInclude('huge.txt\n');
+      writeInclude(['huge.txt']);
       noteFile('huge.txt')
-        ..createSync()
+        ..createSync(recursive: true)
         ..writeAsStringSync('x' * (NoteRepository.maxPlainBytes + 1));
 
       final notes = await repository.loadAll();
@@ -234,10 +237,10 @@ void main() {
     });
 
     test('an old Latin-1 file is read, not dropped for its accents', () async {
-      writeInclude('cafe.txt\n');
+      writeInclude(['cafe.txt']);
       // "café" in Latin-1: a lone 0xE9, which is not valid UTF-8.
       noteFile('cafe.txt')
-        ..createSync()
+        ..createSync(recursive: true)
         ..writeAsBytesSync([0x63, 0x61, 0x66, 0xe9]);
 
       final notes = await repository.loadAll();
@@ -246,7 +249,7 @@ void main() {
 
     test('a plain note is never written, renamed, archived or deleted',
         () async {
-      writeInclude('a.txt\n');
+      writeInclude(['a.txt']);
       write('a.txt', 'read me only');
       final plain = (await repository.loadAll())
           .singleWhere((n) => n.relativePath == 'a.txt');
@@ -262,7 +265,7 @@ void main() {
     });
 
     test('Markdown is untouched by any of this', () async {
-      writeInclude('*.txt\n');
+      writeInclude(['*.txt']);
       await repository.create('Plan.md', 'still mine to edit');
       final md = (await repository.loadAll())
           .singleWhere((n) => n.relativePath == 'Plan.md');

@@ -30,28 +30,34 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  File configFile() => File('${root.path}/${FolderConfig.fileName}');
-  File templateFile() =>
-      File('${root.path}/${FolderConfig.templateFileName}');
+  String confPath(String dir) => '$dir/${FolderConfig.fileName}';
+  String templatePath(String dir) => '$dir/${FolderConfig.templatePath}';
+
+  File confIn(String dir) => File(confPath('${root.path}/$dir'));
+  File templateIn(String dir) => File(templatePath('${root.path}/$dir'));
 
   Map<String, Object?> writtenConfig() =>
-      (jsonDecode(configFile().readAsStringSync()) as Map)
+      (jsonDecode(confIn(FolderConfig.dirName).readAsStringSync()) as Map)
           .cast<String, Object?>();
 
   /// The settings the app starts with, then a provider that has listened
-  /// to its folder.
-  Future<ThemeProvider> opened([
+  /// to its folder - which keeps its words in [dir], in [folderJson] and
+  /// [template], if it keeps any.
+  Future<ThemeProvider> opened({
     Map<String, Object> prefsValues = const {},
+    String dir = FolderConfig.dirName,
     String? folderJson,
     String? template,
-  ]) async {
+  }) async {
     SharedPreferences.setMockInitialValues(prefsValues);
     SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
     if (folderJson != null) {
-      configFile().writeAsStringSync(folderJson);
+      confIn(dir)
+        ..createSync(recursive: true)
+        ..writeAsStringSync(folderJson);
     }
     if (template != null) {
-      templateFile()
+      templateIn(dir)
         ..createSync(recursive: true)
         ..writeAsStringSync(template);
     }
@@ -62,7 +68,7 @@ void main() {
 
   group('a folder that says nothing', () {
     test('leaves this device\'s memory in charge', () async {
-      final provider = await opened({
+      final provider = await opened(prefsValues: {
         AppConstants.dailiesPathKey: 'notes/Dailies',
         AppConstants.notesOnlyInNotesChapterKey: true,
       });
@@ -73,27 +79,33 @@ void main() {
 
     test('keeps this device\'s own template', () async {
       final provider =
-          await opened({AppConstants.templateKey: '# My day\n'});
+          await opened(prefsValues: {AppConstants.templateKey: '# My day\n'});
       expect(provider.dailyTemplate, '# My day\n');
     });
 
-    test('is given its voice by the first settings edit - complete',
-        () async {
-      final provider = await opened({
+    test('is given its voice by the first settings edit - complete, and '
+        'under the plain name', () async {
+      final provider = await opened(prefsValues: {
         AppConstants.dailiesPathKey: 'notes/Dailies',
         AppConstants.todoHeaderRegexKey: r'^#\s+Done',
         AppConstants.templateKey: '# My day\n',
       });
       await provider.setEventHeaderRegex(r'^#\s+When');
 
+      // The new config folder takes the plain name: a setting behind
+      // the dotted one might never leave this phone.
       final written = writtenConfig();
-      expect(written['dailiesFolder'], 'notes/Dailies'); // remembered
-      expect(written['todoHeaderRegex'], r'^#\s+Done'); // remembered
-      expect(written['eventHeaderRegex'], r'^#\s+When'); // the edit
-      expect(written.containsKey('dailyFileNameTemplate'), isFalse);
+      expect(confIn(FolderConfig.dotDirName).existsSync(), isFalse);
+      final dailies = written['dailies'] as Map;
+      final headers = dailies['headers'] as Map;
+      expect(dailies['folder'], 'notes/Dailies'); // remembered
+      expect(headers['todos'], r'^#\s+Done'); // remembered
+      expect(headers['events'], r'^#\s+When'); // the edit
+      expect(written.containsKey('notes'), isFalse);
       // And the prose travels in prose: the device's template arrives
-      // beside the JSON that first gave the folder its voice.
-      expect(templateFile().readAsStringSync(), '# My day\n\n');
+      // beside the conf that first gave the folder its voice.
+      expect(templateIn(FolderConfig.dirName).readAsStringSync(),
+          '# My day\n\n');
     });
   });
 
@@ -101,104 +113,166 @@ void main() {
     test('answers for what it says and defaults what it passes over',
         () async {
       final provider = await opened(
-        {
+        prefsValues: {
           AppConstants.dailiesPathKey: 'Elsewhere',
           AppConstants.todoHeaderRegexKey: r'^#\s+Done',
         },
-        '{"dailiesFolder": "notes/Dailies", '
-            '"notesOnlyInNotesChapter": true}',
+        folderJson: '{"dailies": {"folder": "notes/Dailies", '
+            '"notesOnlyInNotesChapter": true}}',
       );
       expect(provider.customDailiesPath, 'notes/Dailies');
       expect(provider.notesOnlyInNotesChapter, isTrue);
-      // The device's private past is retired: the folder exists, and
+      // The device's private past is retired: the folder speaks, and
       // silence from it means the default, not this phone's memory.
       expect(provider.todoHeaderRegex, FolderDefaults.todoHeaderRegex);
     });
 
+    test('the dotted folder is heard first, and keeps the edits',
+        () async {
+      final provider = await opened(
+        dir: FolderConfig.dotDirName,
+        folderJson: '{"dailies": {"folder": "days"}}',
+      );
+      expect(provider.customDailiesPath, 'days');
+      await provider.setNotesOnlyInNotesChapter(true);
+      expect(confIn(FolderConfig.dotDirName).existsSync(), isTrue);
+      expect(confIn(FolderConfig.dirName).existsSync(), isFalse);
+      final dailies = ((jsonDecode(
+                  confIn(FolderConfig.dotDirName).readAsStringSync())
+              as Map)['dailies'] as Map);
+      expect(dailies['folder'], 'days');
+      expect(dailies['notesOnlyInNotesChapter'], isTrue);
+    });
+
     test('keeps its template in its own file', () async {
-      final provider = await opened({}, null, '# My day\n');
+      final provider = await opened(template: '# My day\n');
       expect(provider.dailyTemplate, '# My day');
     });
 
-    test('a template in the JSON is heard, the file overrules it',
-        () async {
+    test('a template in the JSON is heard, the file overrules it', () async {
       final fromJson = await opened(
-          {}, '{"dailyTemplate": "# From JSON"}');
+          folderJson: '{"dailies": {"template": "# From JSON"}}');
       expect(fromJson.dailyTemplate, '# From JSON');
       final fromFile = await opened(
-          {}, '{"dailyTemplate": "# From JSON"}', '# From file\n');
+          folderJson: '{"dailies": {"template": "# From JSON"}}',
+          template: '# From file\n');
       expect(fromFile.dailyTemplate, '# From file');
     });
 
-    test('a corrupt file is a folder saying nothing usable, not a silent one',
-        () async {
+    test('the lone prose file is a folder speaking, too', () async {
+      // No conf at all, just the template: the device's own past is
+      // retired as much as with a whole conf.
       final provider = await opened(
-          {AppConstants.dailiesPathKey: 'Elsewhere'}, 'this is no JSON');
+        prefsValues: {AppConstants.dailiesPathKey: 'Elsewhere'},
+        template: '# From file\n',
+      );
+      expect(provider.dailyTemplate, '# From file');
+      expect(provider.customDailiesPath, isNull);
+    });
+
+    test('a corrupt conf is a folder saying nothing usable, not a silent '
+        'one', () async {
+      final provider = await opened(
+          prefsValues: {AppConstants.dailiesPathKey: 'Elsewhere'},
+          folderJson: 'this is no JSON');
       // The device does not fall back to its own different past - that
       // would make every device different again.
       expect(provider.customDailiesPath, isNull);
     });
 
     test('an edit changes that one word and keeps the rest', () async {
-      final provider = await opened({},
-          '{"dailiesFolder": "days", "weeklyTemplate": "w.md"}');
+      final provider = await opened(
+          folderJson: '{"dailies": {"folder": "days", "weeklyFolder": "w"}}');
       await provider.setTodoHeaderRegex(r'^#\s+Done');
 
       final written = writtenConfig();
-      expect(written['dailiesFolder'], 'days');
-      expect(written['weeklyTemplate'], 'w.md'); // unknown, kept
-      expect(written['todoHeaderRegex'], r'^#\s+Done');
+      final dailies = written['dailies'] as Map;
+      expect(dailies['folder'], 'days');
+      expect(dailies['weeklyFolder'], 'w'); // unknown, kept
+      expect(((dailies['headers'] as Map)['todos']), r'^#\s+Done');
       expect(provider.todoHeaderRegex, r'^#\s+Done'); // heard at once
     });
 
     test('back to the default unsays the word', () async {
       final provider = await opened(
-          {}, '{"notesOnlyInNotesChapter": true}');
+          folderJson: '{"dailies": {"notesOnlyInNotesChapter": true}}');
       await provider.setNotesOnlyInNotesChapter(false);
-      expect(writtenConfig().containsKey('notesOnlyInNotesChapter'), isFalse);
+      // The section had nothing else to say: pruned whole, the silence
+      // says the default.
+      expect(writtenConfig(), {'version': 1});
       expect(provider.notesOnlyInNotesChapter, isFalse);
     });
 
     test('a template edit writes prose and clears the JSON\'s saying',
         () async {
-      final provider =
-          await opened({}, '{"dailyTemplate": "# From JSON"}');
+      final provider = await opened(
+          folderJson: '{"dailies": {"template": "# From JSON"}}');
       await provider.setDailyTemplate('# Handwritten day\n');
       // The prose keeps its own ending; the file adds its own.
-      expect(templateFile().readAsStringSync(), '# Handwritten day\n\n');
-      expect(await FolderConfigService.readTemplate(store),
-          '# Handwritten day\n');
-      expect(writtenConfig().containsKey('dailyTemplate'), isFalse);
+      expect(templateIn(FolderConfig.dirName).readAsStringSync(),
+          '# Handwritten day\n\n');
+      expect(await FolderConfigService.readTemplate(
+          store, FolderConfig.dirName), '# Handwritten day\n');
+      expect(writtenConfig(), {'version': 1}); // the JSON falls silent
 
       // Back to the built-in day: the prose is taken back, the folder
       // falls silent about templates.
       await provider.setDailyTemplate(FolderDefaults.dailyTemplate);
-      expect(templateFile().existsSync(), isFalse);
+      expect(templateIn(FolderConfig.dirName).existsSync(), isFalse);
       expect(provider.dailyTemplate, FolderDefaults.dailyTemplate);
     });
 
     test('a reset of the days\' folder unsays it too', () async {
-      final provider = await opened({}, '{"dailiesFolder": "days"}');
+      final provider =
+          await opened(folderJson: '{"dailies": {"folder": "days"}}');
       await provider.setCustomDailiesPath(null);
-      expect(writtenConfig().containsKey('dailiesFolder'), isFalse);
+      expect(writtenConfig(), {'version': 1}); // unsaid, section and all
       expect(provider.customDailiesPath, isNull);
     });
   });
 
   group('reading the folder', () {
-    test('a missing config is no config, a broken one is silence', () async {
-      expect(await FolderConfigService.read(store), isNull);
-      configFile().writeAsStringSync('{"dailiesFolder": 42}');
-      final silent = await FolderConfigService.read(store);
+    test('the dotted folder is tried first, both files count as kept',
+        () async {
+      expect(await FolderConfigService.findDir(store), isNull);
+      templateIn(FolderConfig.dirName)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# prose only\n');
+      expect(await FolderConfigService.findDir(store), FolderConfig.dirName);
+      confIn(FolderConfig.dotDirName)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{}');
+      expect(await FolderConfigService.findDir(store),
+          FolderConfig.dotDirName);
+    });
+
+    test('a missing conf is no conf, a broken one is silence', () async {
+      const dir = FolderConfig.dirName;
+      expect(await FolderConfigService.read(store, dir), isNull);
+      confIn(dir)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"dailies": {"folder": 42}}');
+      final silent = await FolderConfigService.read(store, dir);
       expect(silent, isNotNull);
       expect(silent!.dailiesFolder, isNull);
     });
 
+    test('the include patterns come with the rest of the words', () async {
+      expect(await FolderConfigService.includeReadOnly(store), isNull);
+      confIn(FolderConfig.dirName)
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+            '{"notes": {"includeReadOnly": ["mindmaps/", "*.txt"]}}');
+      expect(await FolderConfigService.includeReadOnly(store),
+          ['mindmaps/', '*.txt']);
+    });
+
     test('the template round-trips one trailing newline', () async {
-      await FolderConfigService.writeTemplate(store, '# Day');
-      expect(await FolderConfigService.readTemplate(store), '# Day');
-      await FolderConfigService.writeTemplate(store, null);
-      expect(await FolderConfigService.readTemplate(store), isNull);
+      const dir = FolderConfig.dirName;
+      await FolderConfigService.writeTemplate(store, dir, '# Day');
+      expect(await FolderConfigService.readTemplate(store, dir), '# Day');
+      await FolderConfigService.writeTemplate(store, dir, null);
+      expect(await FolderConfigService.readTemplate(store, dir), isNull);
     });
   });
 }

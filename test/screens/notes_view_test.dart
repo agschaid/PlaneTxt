@@ -68,8 +68,10 @@ void main() {
 
   /// A plain text file the folder asks for, beside a Markdown note.
   void plantPlainNote() {
-    File('${tempDir.path}/Org/notes/.textinclude')
-        .writeAsStringSync('mindmaps/\n*.txt\n');
+    File('${tempDir.path}/Org/planetxt/conf.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"notes": {"includeReadOnly": '
+          '["mindmaps/", "*.txt"]}}');
     File('${tempDir.path}/Org/notes/old notes.txt')
         .writeAsStringSync('the council\tcalled');
     File('${tempDir.path}/Org/notes/mindmaps/quarter plan')

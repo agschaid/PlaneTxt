@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as path;
 import 'package:planetxt/repositories/base_repository.dart';
+import 'package:planetxt/services/folder_config_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/conflict_files.dart';
 import 'package:planetxt/utils/exceptions.dart';
@@ -28,13 +29,14 @@ class NoteRepository extends BaseRepository<NoteFile> {
   @override
   bool get recursive => true;
 
-  // The notes folder keeps Markdown as ever, and - listed by its own
-  // `.textinclude` - whatever loose text the user wants searchable. So the
-  // scan lists every file and [matchEntry] decides what is a note.
+  // The notes folder keeps Markdown as ever, and - listed by the
+  // folder config's `notes.includeReadOnly` - whatever loose text the
+  // user wants searchable. So the scan lists every file and
+  // [matchEntry] decides what is a note.
   @override
   String get listExtension => '';
 
-  /// The folder's `.textinclude`, as read at the last scan.
+  /// The folder's ask for plain text, as read at the last scan.
   TextInclude _include = TextInclude.none;
 
   /// Store path (`notes/a/b.md`) → path relative to the notes dir (`a/b.md`).
@@ -46,9 +48,9 @@ class NoteRepository extends BaseRepository<NoteFile> {
   @override
   String? matchEntry(StoreEntry entry) {
     final rel = _relativeToNotes(entry.relPath);
-    // A hidden file or folder - `.textinclude`, `.git/`, an editor's
-    // `.file.md.swp` - is the folder's own business: never listed, never
-    // edited, Markdown or not.
+    // A hidden file or folder - `.git/`, an editor's `.file.md.swp` -
+    // is the folder's own business: never listed, never edited,
+    // Markdown or not.
     if (rel.split('/').any((segment) => segment.startsWith('.'))) return null;
     if (rel.endsWith('.md')) return rel;
     return _plainKey(entry, rel);
@@ -113,18 +115,20 @@ class NoteRepository extends BaseRepository<NoteFile> {
     return super.loadIncremental();
   }
 
-  /// Reads the folder's `.textinclude` fresh: it travels with the notes, so
-  /// a device must not answer from one it synced yesterday. A missing or
-  /// unreadable file asks for nothing - Markdown alone, as ever.
+  /// Reads the folder's ask for plain text fresh: it travels with the
+  /// folder's words, so a device must not answer from patterns some
+  /// other device took back. A folder that asks for none reads
+  /// Markdown alone, as ever.
   Future<void> _readInclude() async {
     final store = storageService.store;
     if (store == null) return;
     try {
-      final source = await store.read(
-          '${StorageService.notesDirName}/${TextInclude.fileName}');
-      _include = source == null ? TextInclude.none : TextInclude.parse(source);
+      final patterns = await FolderConfigService.includeReadOnly(store);
+      _include = patterns == null
+          ? TextInclude.none
+          : TextInclude.patterns(patterns);
     } catch (e) {
-      Log.e('❌ $tag: Cannot read ${TextInclude.fileName}', error: e);
+      Log.e('❌ $tag: Cannot read the folder config', error: e);
       _include = TextInclude.none;
     }
   }

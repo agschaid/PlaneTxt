@@ -40,6 +40,11 @@ class ThemeProvider extends ChangeNotifier {
   // first edit gives the folder its voice.
   FolderConfig? _folder;
   String? _folderTemplate;
+
+  // Where the folder keeps its words - the dotted or the plain name,
+  // as read; null while it has kept none, in which case the first edit
+  // creates the plain one.
+  String? _folderDir;
   static const String _themeKey = 'theme_mode';
   static const String _appThemeKey = 'app_theme';
   static const String _storagePathKey = 'storage_path';
@@ -201,8 +206,17 @@ class ThemeProvider extends ChangeNotifier {
   /// device's own memory in charge, until a settings edit gives the
   /// folder its voice.
   Future<void> readFolderConfig(FileStore store) async {
-    _folder = await FolderConfigService.read(store);
-    _folderTemplate = await FolderConfigService.readTemplate(store);
+    final dir = await FolderConfigService.findDir(store);
+    _folderDir = dir;
+    // A folder that keeps a config folder speaks even when its conf is
+    // empty or broken: it then holds the folder to its defaults, for
+    // every device alike, rather than letting each fall back to its own
+    // past. Only a folder with no config folder at all stays silent.
+    _folder = dir == null
+        ? null
+        : await FolderConfigService.read(store, dir) ?? FolderConfig.empty;
+    _folderTemplate =
+        dir == null ? null : await FolderConfigService.readTemplate(store, dir);
     // Naming reaches everywhere the moment it is heard: whatever names a
     // day from now on follows the folder.
     DailyFileNaming.useTemplate(dailyFileNameTemplate);
@@ -231,17 +245,21 @@ class ThemeProvider extends ChangeNotifier {
       FolderConfig Function(FolderConfig folder) edit) async {
     final store = StorageService().store;
     if (store == null) return; // no folder to tell; the prefs hold it
+    // The first word creates the config folder, and it takes the plain
+    // name: a setting behind a dotted one might never leave this phone.
+    final dir = _folderDir ?? FolderConfig.dirName;
     final wasSilent = _folder == null;
     try {
       final words = edit(_folder ?? _prefsWording());
-      await FolderConfigService.write(store, words);
+      await FolderConfigService.write(store, dir, words);
+      _folderDir = dir;
       _folder = words;
       if (wasSilent &&
           _folderTemplate == null &&
           _dailyTemplate != FolderDefaults.dailyTemplate) {
         // The voice arrives complete: a device's template that differs
         // from the default travels with it, in prose of its own.
-        await FolderConfigService.writeTemplate(store, _dailyTemplate);
+        await FolderConfigService.writeTemplate(store, dir, _dailyTemplate);
         _folderTemplate = _dailyTemplate;
       }
     } catch (e) {
@@ -255,7 +273,7 @@ class ThemeProvider extends ChangeNotifier {
   /// silent folder takes when a first edit gives it voice. Only what
   /// differs from the defaults is said - the rest the silence already
   /// means.
-  FolderConfig _prefsWording() => FolderConfig(
+  FolderConfig _prefsWording() => FolderConfig.empty.copyWith(
         dailiesFolder: _customDailiesPath,
         dailyFileNameTemplate: _saidIfChanged(
             _dailyFileNameTemplate, FolderDefaults.dailyFileNameTemplate),
@@ -375,13 +393,15 @@ class ThemeProvider extends ChangeNotifier {
     final prefs = SharedPrefsService.instance;
     await prefs.setString(_templateKey, template);
     // The prose of a template stands in its own file, not in the JSON:
-    // the folder keeps `.templates/daily.md`, or none when the built-in
+    // the folder keeps `templates/daily.md`, or none when the built-in
     // day is meant, and the JSON's saying of a template is taken back.
     final store = StorageService().store;
     if (store != null) {
+      final dir = _folderDir ?? FolderConfig.dirName;
       final keepsOne = template != FolderDefaults.dailyTemplate;
       await FolderConfigService.writeTemplate(
-          store, keepsOne ? template : null);
+          store, dir, keepsOne ? template : null);
+      _folderDir = dir;
       _folderTemplate = keepsOne ? template : null;
       await _folderTell((folder) => folder.copyWith(clearDailyTemplate: true));
     }
