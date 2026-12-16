@@ -54,7 +54,10 @@ void main() {
     folderSpeaks({
       'dailies': {
         'folder': 'notes/Dailies',
-        'headers': {'todos': r'^#\s+Things'},
+        // The pattern says what the template's own header says, emoji and
+        // all: a folder whose words contradict each other would be written
+        // around, not into, and the write would end on 3.
+        'headers': {'todos': r'^#\s+.*Things'},
       },
     });
     File('$root/planetxt/templates/daily.md')

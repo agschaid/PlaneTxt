@@ -5,6 +5,7 @@ import 'package:planetxt_core/planetxt_core.dart';
 
 import 'agenda_command.dart';
 import 'append_command.dart';
+import 'config_command.dart';
 import 'replace_command.dart';
 import 'version_command.dart';
 
@@ -12,17 +13,21 @@ import 'version_command.dart';
 class PlanetTxtCli extends CommandRunner<int> {
   /// [readInput], when given, is where the commands that read a day's
   /// new lines take them: the shell's stdin by default, the test's own
-  /// text by choice.
-  PlanetTxtCli({Future<String> Function()? readInput})
-      : super('planetxt-cli',
+  /// text by choice. [warn], likewise, is where a word about what a
+  /// command had to do beyond what it was told goes.
+  PlanetTxtCli({
+    Future<String> Function()? readInput,
+    void Function(String)? warn,
+  }) : super('planetxt-cli',
             'Read and write the PlaneTxt days from the command line.') {
     argParser.addFlag('verbose',
         negatable: false,
         help: 'Write what the day logic logs to stderr.');
     addCommand(VersionCommand());
     addCommand(AgendaCommand());
-    addCommand(AppendCommand(readInput: readInput));
-    addCommand(ReplaceCommand(readInput: readInput));
+    addCommand(AppendCommand(readInput: readInput, warn: warn));
+    addCommand(ReplaceCommand(readInput: readInput, warn: warn));
+    addCommand(ConfigCommand());
   }
 
   @override

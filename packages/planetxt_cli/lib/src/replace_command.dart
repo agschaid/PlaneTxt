@@ -22,7 +22,7 @@ class ReplaceCommand extends DayCommand {
   final String description = 'Make one part of a day hold exactly what '
       'the shell hands in on stdin; --clear leaves it empty.';
 
-  ReplaceCommand({Future<String> Function()? readInput})
+  ReplaceCommand({Future<String> Function()? readInput, super.warn})
       : readInput = readInput ?? _readStdin {
     addPartFlags();
     argParser.addFlag('clear',
@@ -59,8 +59,12 @@ class ReplaceCommand extends DayCommand {
     }
     // A missing day starts from the app's own template, so the part
     // keeps the shape of a day even when it is emptied.
-    final content =
+    var content =
         exists ? store.read(date, force: true) : config.dailyTemplate;
+    // The part being replaced may be the chapter that is missing: the
+    // header is grown first, so what the shell hands in lands under a
+    // heading the readers find instead of at the end of the file.
+    content = growChaptersFor(config, content, part: part);
     final updated = DailyContentHelper.replaceSection(
         content, block, headerRegexFor(config, part));
     store.write(date, updated, create: forced);

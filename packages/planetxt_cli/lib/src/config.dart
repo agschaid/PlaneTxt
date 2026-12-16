@@ -2,9 +2,17 @@ import 'dart:io';
 
 import 'package:planetxt_core/planetxt_core.dart';
 
+/// The exit code that says the folder's own words do not add up: the
+/// command wrote nothing, because the chapter it was named with has no
+/// place the folder can be trusted about. `planetxt-cli config check` says
+/// which chapter, and why. See [CliFailure] for the other codes.
+const int exitCodeUntrustedShape = 3;
+
 /// A thing the shell can act on: why the cli stopped, and the exit code
 /// that says so. Code 2 is "the cli could not even try"; 1 is reserved
-/// for the day a command asked for not being there.
+/// for the day a command asked for not being there; [exitCodeUntrustedShape]
+/// says the folder's own words contradict themselves, so what it would
+/// write cannot be trusted to land where it means.
 class CliFailure implements Exception {
   final String message;
   final int exitCode;
@@ -70,6 +78,22 @@ class CliConfig {
 
   /// The defaults a machine that names nothing stands on.
   static const defaults = CliConfig();
+
+  /// The shape a day is meant to have as these words say it: the template
+  /// a missing day is written from, and the pattern naming each of its
+  /// chapters. What [dayShape] says is trusted, a writer may write; what
+  /// it warns about it leaves to the folder's owner to put right.
+  DayShape get dayShape => DayShape(template: dailyTemplate, patterns: {
+        DayChapter.events: eventHeaderRegex,
+        DayChapter.todos: todoHeaderRegex,
+        DayChapter.logs: logHeaderRegex,
+        DayChapter.notes: notesHeaderRegex,
+      });
+
+  /// That every chapter of a day stands where the folder's words say it
+  /// does: [DayShape.repair] over the day, headers only, and only for the
+  /// chapters the template can be trusted about.
+  DayRepair grow(String content) => dayShape.repair(content);
 
   /// Where the environment may name the root: the one channel a cron
   /// line has when no desktop app ever ran on the machine. Tests say

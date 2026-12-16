@@ -10,11 +10,15 @@ import 'package:planetxt_cli/src/config.dart';
 /// The machine's own app settings stay unread unless [appPrefs] hands
 /// some over: a test says what the desktop app stored, or nothing. The
 /// environment's root is [rootFromEnvironment], typically null: no test
-/// should answer from the machine it runs on.
+/// should answer from the machine it runs on. The warnings a command has
+/// for the shell go to [warnTo] - the shell's stderr in a real run, a
+/// test's own list when it wants to read them - and nowhere else, so a
+/// test that does not ask for them stays silent.
 Future<(int?, List<String>)> runCli(List<String> args,
     {Future<String> Function()? readInput,
     AppPrefs Function()? appPrefs,
-    String? rootFromEnvironment}) async {
+    String? rootFromEnvironment,
+    void Function(String)? warnTo}) async {
   final lines = <String>[];
   int? code;
   final previous = AppPrefs.reader;
@@ -23,7 +27,10 @@ Future<(int?, List<String>)> runCli(List<String> args,
   CliConfig.environmentRoot = () => rootFromEnvironment;
   try {
     await runZoned(() async {
-      code = await PlanetTxtCli(readInput: readInput).run(args);
+      code = await PlanetTxtCli(
+        readInput: readInput,
+        warn: warnTo ?? (_) {},
+      ).run(args);
     }, zoneSpecification: ZoneSpecification(
       print: (self, parent, zone, line) => lines.addAll(line.split('\n')),
     ));

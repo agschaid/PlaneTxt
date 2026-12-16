@@ -24,7 +24,7 @@ class AppendCommand extends DayCommand {
       'hands in on stdin: a line per item, indented lines describing '
       'the one above.';
 
-  AppendCommand({Future<String> Function()? readInput})
+  AppendCommand({Future<String> Function()? readInput, super.warn})
       : readInput = readInput ?? _readStdin {
     addPartFlags();
   }
@@ -56,6 +56,7 @@ class AppendCommand extends DayCommand {
     // lands among its chapters rather than in a bare file.
     var content =
         exists ? store.read(date, force: true) : config.dailyTemplate;
+    content = growChaptersFor(config, content, part: part);
     final block = items.join('\n');
     content = switch (part) {
       DayPart.todos => DailyContentHelper.insertAfterLastTodo(
