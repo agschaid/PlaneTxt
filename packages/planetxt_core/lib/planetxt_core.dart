@@ -9,6 +9,7 @@ export 'src/calendar_event.dart';
 export 'src/daily_content_helper.dart';
 export 'src/daily_file.dart';
 export 'src/daily_file_naming.dart';
+export 'src/day_shape.dart';
 export 'src/daily_template.dart';
 export 'src/expected_content.dart';
 export 'src/folder_config.dart';
