@@ -3,19 +3,25 @@ import 'package:test/test.dart';
 
 void main() {
   group('FolderConfig.tryParse', () {
-    test('reads what the folder says', () {
+    test('reads what the folder says, nested as it speaks', () {
       final config = FolderConfig.tryParse('''
         {
           "version": 1,
-          "dailiesFolder": "notes/Dailies",
-          "dailyFileNameTemplate": "YYYY-MM-DD-Agenda",
-          "notesOnlyInNotesChapter": true
+          "dailies": {
+            "folder": "notes/Dailies",
+            "fileNameTemplate": "YYYY-MM-DD-Agenda",
+            "headers": {"todos": "^#\\\\s+Done", "events": "^#\\\\s+When"},
+            "notesOnlyInNotesChapter": true
+          },
+          "notes": {"includeReadOnly": ["mindmaps/", "*.txt"]}
         }''')!;
       expect(config.dailiesFolder, 'notes/Dailies');
       expect(config.dailyFileNameTemplate, 'YYYY-MM-DD-Agenda');
+      expect(config.todoHeaderRegex, r'^#\s+Done');
+      expect(config.eventHeaderRegex, r'^#\s+When');
       expect(config.notesOnlyInNotesChapter, isTrue);
-      expect(config.todoHeaderRegex, isNull);
-      expect(config.extras, isEmpty);
+      expect(config.includeReadOnly, ['mindmaps/', '*.txt']);
+      expect(config.logHeaderRegex, isNull);
     });
 
     test('a file that is no JSON, or no object, says nothing', () {
@@ -24,26 +30,45 @@ void main() {
       expect(FolderConfig.tryParse(''), isNull);
     });
 
-    test('a key of the wrong type is kept, not trusted', () {
+    test('a key of the wrong type, wherever it sits, says nothing', () {
       final config = FolderConfig.tryParse('''
-        {"dailiesFolder": 42, "notesOnlyInNotesChapter": "yes"}''')!;
+        {"dailies": {"folder": 42, "headers": "all of them",
+                     "notesOnlyInNotesChapter": "yes"},
+         "notes": {"includeReadOnly": "mindmaps/"}}''')!;
       expect(config.dailiesFolder, isNull);
+      expect(config.todoHeaderRegex, isNull);
       expect(config.notesOnlyInNotesChapter, isNull);
+      expect(config.includeReadOnly, isNull);
+      // And a list holding a non-text item is no list of patterns.
+      final mixed = FolderConfig.tryParse(
+          '{"notes": {"includeReadOnly": ["ok", 7]}}')!;
+      expect(mixed.includeReadOnly, isNull);
     });
 
-    test('a key from a newer reader is kept for it', () {
-      final config = FolderConfig.tryParse(
-          '{"weeklyTemplate": ".templates/weekly.md", "version": 2}')!;
-      expect(config.extras, {'weeklyTemplate': '.templates/weekly.md'});
+    test('keys from a newer reader are kept, however deep they sit',
+        () {
+      final config = FolderConfig.tryParse('''
+        {"version": 1, "weekly": {"template": "w.md"},
+         "dailies": {"weeklyFolder": "weeks", "folder": "d",
+                     "headers": {"done": "^#\\\\s+Done"}},
+         "notes": {"exclude": ["*.tmp"]}}''')!;
+      expect(config.dailiesFolder, 'd');
+      expect(config.json['weekly'], {'template': 'w.md'});
+      expect((config.json['dailies'] as Map)['weeklyFolder'], 'weeks');
+      expect(((config.json['dailies'] as Map)['headers']
+          as Map)['done'], r'^#\s+Done');
+      expect((config.json['notes'] as Map)['exclude'], ['*.tmp']);
     });
   });
 
   group('FolderConfig writing', () {
     test('the file holds only what the folder asks differently', () {
-      const config = FolderConfig(dailiesFolder: 'notes/Dailies');
+      const config = FolderConfig({
+        'dailies': {'folder': 'notes/Dailies'},
+      });
       expect(config.toJson(), {
         'version': 1,
-        'dailiesFolder': 'notes/Dailies',
+        'dailies': {'folder': 'notes/Dailies'},
       });
     });
 
@@ -52,56 +77,37 @@ void main() {
       expect(FolderConfig.empty.toJson(), {'version': 1});
     });
 
-    test('a rewrite keeps what this reader does not know', () {
-      final read = FolderConfig.tryParse(
-          '{"weeklyTemplate": "t.md", "dailiesFolder": "d"}')!;
-      final written = FolderConfig(
-        dailiesFolder: read.dailiesFolder,
-        notesOnlyInNotesChapter: true,
-        extras: read.extras,
-      );
-      expect(written.toJson(), {
-        'version': 1,
-        'dailiesFolder': 'd',
-        'notesOnlyInNotesChapter': true,
-        'weeklyTemplate': 't.md',
-      });
+    test('an empty section is no section either', () {
+      final told = FolderConfig.empty.copyWith(dailiesFolder: null);
+      expect(told.toJson(), {'version': 1});
     });
 
-    test('the words round-trip through the file', () {
-      const config = FolderConfig(
-        dailiesFolder: 'notes/Dailies',
-        dailyFileNameTemplate: 'YYYY-MM-DD',
-        todoHeaderRegex: r'^#\s+Done',
-        eventHeaderRegex: r'^#\s+When',
-        logHeaderRegex: r'^#\s+Journal',
-        notesHeaderRegex: r'^#\s+Notes',
+    test('a rewrite keeps what this reader does not know, where it sits',
+        () {
+      final read = FolderConfig.tryParse('''
+        {"weekly": {"template": "t.md"},
+         "dailies": {"weeklyFolder": "w", "folder": "d"},
+         "notes": {"exclude": ["*.tmp"],
+                   "includeReadOnly": ["mindmaps/"],
+                   "headers": {"done": "^# Done"}}}''')!;
+      final written = read.copyWith(
         notesOnlyInNotesChapter: true,
+        includeReadOnly: ['*.txt'],
       );
-      final back = FolderConfig.tryParse(config.toJsonString())!;
-      expect(back.dailiesFolder, config.dailiesFolder);
-      expect(back.dailyFileNameTemplate, config.dailyFileNameTemplate);
-      expect(back.todoHeaderRegex, config.todoHeaderRegex);
-      expect(back.eventHeaderRegex, config.eventHeaderRegex);
-      expect(back.logHeaderRegex, config.logHeaderRegex);
-      expect(back.notesHeaderRegex, config.notesHeaderRegex);
-      expect(back.notesOnlyInNotesChapter, config.notesOnlyInNotesChapter);
+      expect(written.json['weekly'], {'template': 't.md'});
+      expect((written.json['dailies'] as Map)['weeklyFolder'], 'w');
+      final notes = written.json['notes'] as Map;
+      expect(notes['exclude'], ['*.tmp']);
+      expect(notes['headers'], {'done': '^# Done'});
+      expect(notes['includeReadOnly'], ['*.txt']);
+      expect(written.notesOnlyInNotesChapter, isTrue);
     });
 
-    test('the file is written indented, ending in a newline', () {
-      const config = FolderConfig(dailiesFolder: 'd');
-      final text = config.toJsonString();
-      expect(text, startsWith('{\n  "version": 1,'));
-      expect(text, endsWith('}\n'));
-    });
     test('one word rewritten, the rest of the folder left unsaid', () {
-      const read = FolderConfig(
-        dailiesFolder: 'days',
-        todoHeaderRegex: '^# Done',
-        notesOnlyInNotesChapter: true,
-        dailyTemplate: 'inline',
-        extras: {'weeklyTemplate': 'w.md'},
-      );
+      final read = FolderConfig.tryParse('''
+        {"dailies": {"folder": "days", "template": "inline",
+                     "headers": {"todos": "^# Done"},
+                     "notesOnlyInNotesChapter": true}}''')!;
       final told = read.copyWith(
         dailiesFolder: null,
         todoHeaderRegex: '^# ✅',
@@ -109,34 +115,47 @@ void main() {
       );
       expect(told.dailiesFolder, isNull);
       expect(told.todoHeaderRegex, '^# ✅');
+      expect(told.eventHeaderRegex, isNull);
       expect(told.notesOnlyInNotesChapter, isTrue); // untouched
       expect(told.dailyTemplate, isNull); // taken back
-      expect(told.extras, read.extras); // kept for the newer reader
+    });
+
+    test('the words round-trip through the file', () {
+      final config = FolderConfig.empty.copyWith(
+        dailiesFolder: 'notes/Dailies',
+        dailyFileNameTemplate: 'YYYY-MM-DD',
+        todoHeaderRegex: r'^#\s+Done',
+        eventHeaderRegex: r'^#\s+When',
+        logHeaderRegex: r'^#\s+Journal',
+        notesHeaderRegex: r'^#\s+Notes',
+        notesOnlyInNotesChapter: true,
+        includeReadOnly: ['mindmaps/', '*.txt', '!drafts/'],
+      );
+      final back = FolderConfig.tryParse(config.toJsonString())!;
+      expect(back.dailiesFolder, 'notes/Dailies');
+      expect(back.dailyFileNameTemplate, 'YYYY-MM-DD');
+      expect(back.todoHeaderRegex, r'^#\s+Done');
+      expect(back.eventHeaderRegex, r'^#\s+When');
+      expect(back.logHeaderRegex, r'^#\s+Journal');
+      expect(back.notesHeaderRegex, r'^#\s+Notes');
+      expect(back.notesOnlyInNotesChapter, isTrue);
+      expect(back.includeReadOnly, ['mindmaps/', '*.txt', '!drafts/']);
+    });
+
+    test('the file is written indented, ending in a newline', () {
+      final text =
+          FolderConfig.empty.copyWith(dailiesFolder: 'd').toJsonString();
+      expect(text, startsWith('{\n  "version": 1,'));
+      expect(text, endsWith('}\n'));
     });
   });
 
   group('names and defaults', () {
-    test('the file names match the cli dialect', () {
-      const config = FolderConfig(
-        dailiesFolder: 'x',
-        dailyFileNameTemplate: 'x',
-        todoHeaderRegex: 'x',
-        eventHeaderRegex: 'x',
-        logHeaderRegex: 'x',
-        notesHeaderRegex: 'x',
-        notesOnlyInNotesChapter: true,
-        dailyTemplate: 'x',
-      );
-      expect(config.toJson().keys.where((k) => k != 'version').toSet(), {
-        'dailiesFolder',
-        'dailyFileNameTemplate',
-        'todoHeaderRegex',
-        'eventHeaderRegex',
-        'logHeaderRegex',
-        'notesHeaderRegex',
-        'notesOnlyInNotesChapter',
-        'dailyTemplate',
-      });
+    test('the config lives in a folder, dotted first, plain after', () {
+      expect(FolderConfig.dotDirName, '.planetxt');
+      expect(FolderConfig.dirName, 'planetxt');
+      expect(FolderConfig.fileName, 'conf.json');
+      expect(FolderConfig.templatePath, 'templates/daily.md');
     });
 
     test('the defaults say what the file not speaking of means', () {
@@ -145,10 +164,26 @@ void main() {
       expect(FolderDefaults.notesOnlyInNotesChapter, isFalse);
       expect(FolderDefaults.dailyTemplate, planetxtDailyTemplate);
     });
+  });
 
-    test('the prose stands in its own file', () {
-      expect(FolderConfig.fileName, '.planetxt.json');
-      expect(FolderConfig.templateFileName, '.templates/daily.md');
+  group('TextInclude.patterns', () {
+    test('each item behaves as a line of the old file', () {
+      final include = TextInclude.patterns(['mindmaps/', '*.txt', '!drafts/']);
+      expect(include.includes('mindmaps/a.md'), isTrue);
+      expect(include.includes('notes.txt'), isTrue);
+      expect(include.includes('a/b.txt'), isTrue); // *.txt, at any depth
+      // The last pattern that speaks answers: drafts stay out.
+      expect(include.includes('drafts/old.txt'), isFalse);
+    });
+
+    test('no items ask for nothing', () {
+      expect(TextInclude.patterns([]).includes('a.txt'), isFalse);
+    });
+
+    test('items spelled with a comment or blank say nothing', () {
+      final include = TextInclude.patterns(['# mindmaps', '', '*.txt']);
+      expect(include.includes('mindmaps/a.md'), isFalse);
+      expect(include.includes('a.txt'), isTrue);
     });
   });
 }

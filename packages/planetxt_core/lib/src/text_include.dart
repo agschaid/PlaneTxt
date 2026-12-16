@@ -1,11 +1,13 @@
 /// The extra text files a notes folder lists for the app to read.
 ///
-/// A `.textinclude` file at the top of the notes folder names them in the
-/// gitignore way: one pattern per line, `#` starts a comment, `!` takes a
-/// pattern back. What no pattern speaks of stays out: the file says which
-/// loose `.txt` files and mindmap dumps are the app's business, and nothing
-/// else. It travels with the notes folder - synced, versioned, the same on
-/// every device - rather than living in one device's settings.
+/// The folder's config (`planetxt/conf.json`) names them under
+/// `notes.includeReadOnly`, each item spelled the gitignore way, as one
+/// line of a `.textinclude` used to be: `#` starts a comment, `!` takes
+/// a pattern back. What no pattern speaks of stays out: the list says
+/// which loose `.txt` files and mindmap dumps are the app's business,
+/// and nothing else. It travels with the storage folder - synced,
+/// versioned, the same on every device - rather than living in one
+/// device's settings.
 ///
 /// The patterns follow gitignore's rules as far as they go here:
 ///  * `*.txt` matches at any depth, `*` never crosses a folder boundary
@@ -13,12 +15,11 @@
 ///  * a pattern holding a `/`, or starting with one, stands for a path
 ///    from the notes folder itself, everything else for a name anywhere;
 ///  * a trailing `/` is a folder: it takes in everything under it;
-///  * the last pattern that speaks of a file answers, so `!drafts/` after
-///    `mindmaps/` keeps the drafts out of the mindmaps.
+///  * the last pattern that speaks of a file answers, so `!drafts/`
+///    after `mindmaps/` keeps the drafts out of the mindmaps;
+///  * a path with a hidden segment - `.git/`, `.file.txt.swp` - is
+///    never admitted, whatever the patterns say.
 class TextInclude {
-  /// The file the patterns live in, at the top of the notes folder.
-  static const fileName = '.textinclude';
-
   final List<_Rule> _rules;
 
   const TextInclude._(this._rules);
@@ -26,35 +27,46 @@ class TextInclude {
   /// No patterns: no file beyond Markdown is asked for.
   static const TextInclude none = TextInclude._([]);
 
-  /// Reads the patterns of a `.textinclude` written as [source].
-  factory TextInclude.parse(String source) {
+  /// Reads the patterns of a list of items, each one behaving as a line
+  /// of the `.textinclude` these patterns used to live in.
+  factory TextInclude.patterns(Iterable<String> items) {
     final rules = <_Rule>[];
-    for (var line in source.split(RegExp(r'\r?\n'))) {
-      line = line.trimRight();
-      if (line.isEmpty || line.startsWith('#')) continue;
-      var negate = false;
-      if (line.startsWith('!')) {
-        negate = true;
-        line = line.substring(1);
-      }
-      var folder = false;
-      if (line.endsWith('/')) {
-        folder = true;
-        line = line.substring(0, line.length - 1);
-      }
-      var anchored = false;
-      if (line.startsWith('/')) {
-        anchored = true;
-        line = line.substring(1);
-      }
-      if (line.isEmpty) continue; // '/' or '!' alone says nothing
-      if (line.contains('/')) anchored = true;
-      rules.add(_Rule(
-        negate: negate,
-        pattern: _compile(line, anchored: anchored, folder: folder),
-      ));
+    for (final item in items) {
+      final rule = _ruleFor(item);
+      if (rule != null) rules.add(rule);
     }
     return TextInclude._(rules);
+  }
+
+  /// Reads the patterns of a `.textinclude` written as [source]: one
+  /// pattern per line, as the file had them.
+  factory TextInclude.parse(String source) =>
+      TextInclude.patterns(source.split(RegExp(r'\r?\n')));
+
+  static _Rule? _ruleFor(String line) {
+    line = line.trimRight();
+    if (line.isEmpty || line.startsWith('#')) return null;
+    var negate = false;
+    if (line.startsWith('!')) {
+      negate = true;
+      line = line.substring(1);
+    }
+    var folder = false;
+    if (line.endsWith('/')) {
+      folder = true;
+      line = line.substring(0, line.length - 1);
+    }
+    var anchored = false;
+    if (line.startsWith('/')) {
+      anchored = true;
+      line = line.substring(1);
+    }
+    if (line.isEmpty) return null; // '/' or '!' alone says nothing
+    if (line.contains('/')) anchored = true;
+    return _Rule(
+      negate: negate,
+      pattern: _compile(line, anchored: anchored, folder: folder),
+    );
   }
 
   /// Whether the file at [relPath] - `/`-separated, from the notes folder -
