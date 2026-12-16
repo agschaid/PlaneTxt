@@ -122,6 +122,8 @@ Idea: one Markdown file per day, readable forever.
 
 The section headers are matched by configurable patterns, so you can rename them. A chapter holds the chapters written under it: a `### Yesterday` under `# 📝 Logs` is still the logs, and a line written there is a log.
 
+A chapter of the day itself stands at the first level, one `#`: that is where the patterns look for it, and where a program writes one. `## Todos` under another chapter is still read as the readers read it, but nothing grows a chapter it cannot be sure of - the template and the four patterns of a folder are checked against one another, chapter by chapter, and only a chapter that adds up is written into a day that lost one. `planetxt-cli config check` says what a folder's words add up to, and which line to move when they do not.
+
 A line can also say what it is: `- ! Bought the milk` is a log and `- & Idea: readable forever` a note, wherever they sit. A line that stays silent about it is a log in the Logs chapter and a note everywhere else. Settings can keep those silent lines to the Notes chapter alone - a fourth pattern names that chapter - and everywhere else they are prose, which the day shows nowhere but the editor. A todo, a log or a note holds whatever you indent under it, as an event does, and shows it under its line.
 
 A line you are done with but do not want to delete is put aside behind a `>`: `> - [ ] Book train tickets` is no todo of the day anymore - no row in the list, no count, no dot on the calendar, no carry-over tomorrow. Write the `>` behind the indentation, so the line keeps the place its nesting gave it. Since `>` is Markdown's own way to set a passage apart, the line stays in the file, readable in the editor and findable by the search, and shows as a quotation in every other reader. Two marks, `>> - [ ] Book train tickets`, put the line's whole block aside, the items indented under it included; one mark hides the line alone and leaves the items under it to the day. A `>` in front of prose quotes it, as Markdown always has, and the day shows the quotation - so quoting a checklist someone sent you drops the `- [ ]` lines behind the mark, which is the one thing to know about it. Headers are not commentable either way: `> ## Logs` opens no chapter.
@@ -160,9 +162,14 @@ planetxt-cli agenda                    # today, as the day view shows it
 planetxt-cli agenda --date -1 --todos  # yesterday's tasks only
 echo Buy milk | planetxt-cli append --todos    # a todo, from anywhere
 printf 'a note\nb note\n' | planetxt-cli replace --notes   # these, and only
+planetxt-cli config check              # whether the folder's words add up
 ```
 
-`append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `replace` makes the part hold exactly what stdin hands in - `--clear` empties it without reading - and `--force` writes a missing day from the app's own template first.
+`append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `replace` makes the part hold exactly what stdin hands in - `--clear` empties it without reading - and `--force` writes a missing day from the app's own template first. A day missing the chapter the lines ask for grows it first, so what arrives lands under its own heading; only a chapter the folder's template and pattern agree on is grown that way.
+
+The codes it ends on say what happened: 0 the day is written, 1 the day has no file (`--force` writes one), 2 the folder could not be read or the words were worded wrong, and 3 that the folder's own words contradict one another - the chapter named was left with nowhere it belongs, so nothing was written; `config check` says which chapter and why. Reads keep quiet about it and print what they find.
+
+`planetxt-cli config check` asks the folder what its words add up to: the day its template and its four patterns make, chapter by chapter, each with the template line its pattern answered with - `0 of the four can be trusted` when the chapters of the template stand a level too deep, for instance, and a name for each line to lift to the top. It writes nothing.
 
 The one thing the machine has to say is which root folder it works on, and
 that has the three channels a shell expects - the first to speak wins: the
