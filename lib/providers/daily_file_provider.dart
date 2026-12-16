@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/repositories/daily_repository.dart';
 import 'package:planetxt/services/file_monitor_service.dart';
 import 'package:planetxt/services/notification_service.dart';
@@ -9,6 +10,7 @@ import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt_core/planetxt_core.dart';
+import 'package:provider/provider.dart';
 
 /// Cached parse result for one daily file. The [contentHash] is used to
 /// detect when [content] has changed and invalidate.
@@ -243,6 +245,11 @@ class DailyFileProvider extends ChangeNotifier {
         eventsByDate.putIfAbsent(event.date, () => []).add(event);
       }
 
+      // The shape of a written day comes from the settings, as everywhere
+      // else: a day the reader opens must hold the chapters their own
+      // patterns find, and be seeded from the template they chose.
+      final theme = context.read<ThemeProvider>();
+
       // Process each date's events
       for (final entry in eventsByDate.entries) {
         final date = entry.key;
@@ -252,16 +259,12 @@ class DailyFileProvider extends ChangeNotifier {
         var dailyFile = await getDailyFile(date);
         String content = dailyFile?.content ?? '';
 
-        // If no content exists, use the default template
-        if (content.isEmpty) {
-          // We need to get the template from ThemeProvider
-          // This is a bit tricky since we can't access ThemeProvider directly here
-          // For now, we'll use a basic template
-          content = _getBasicDailyTemplate();
-        }
+        // If no content exists, the day is written whole from the template
+        if (content.isEmpty) content = theme.dailyTemplate;
 
         // Add events to content
-        content = _addEventsToDailyContent(content, dateEvents);
+        content = _addEventsToDailyContent(
+            content, dateEvents, theme.eventHeaderRegex);
 
         // Save the updated content
         if (!context.mounted) return;
@@ -275,22 +278,11 @@ class DailyFileProvider extends ChangeNotifier {
     }
   }
 
-  /// Get a basic daily template
-  String _getBasicDailyTemplate() {
-    return '''# Daily Notes
-
-## Events
-
-## Tasks
-
-## Notes
-''';
-  }
-
   /// Add events to daily content via the shared content helper. Each event
   /// becomes one logical line, `- @HH:MM Title` or `- @ Title` for one with no
   /// time, followed by indented description lines.
-  String _addEventsToDailyContent(String content, List<CalendarEvent> events) {
+  String _addEventsToDailyContent(
+      String content, List<CalendarEvent> events, String eventHeaderRegex) {
     final eventLines = events.map((e) {
       final headerLine = e.fileLine;
       final desc = DailyContentHelper.eventDescriptionLines(e.description);
@@ -302,14 +294,13 @@ class DailyFileProvider extends ChangeNotifier {
     return DailyContentHelper.insertEventsChronologically(
       content,
       eventLines,
-      r'^#{1,2}\s+.*Events?',
+      eventHeaderRegex,
     );
   }
 
   /// With [expected], the save fails with [FileConflictException] when the
   /// file changed on disk since the caller read it.
-  Future<void> saveDailyFile(
-          BuildContext context, String date, String content,
+  Future<void> saveDailyFile(BuildContext context, String date, String content,
           {ExpectedContent? expected}) =>
       _saveDaily(date, content, expected: expected);
 
@@ -396,8 +387,8 @@ class DailyFileProvider extends ChangeNotifier {
   /// Check ([done]) or uncheck [task] of [date], in the file as it is on
   /// disk.
   Future<void> setTodoDone(String date, TaskItem task, bool done) =>
-      updateDailyFile(
-          date, (content) => DailyContentHelper.setTodoDone(content, task, done));
+      updateDailyFile(date,
+          (content) => DailyContentHelper.setTodoDone(content, task, done));
 
   /// The latest day before [date] that has undone todos, with them.
   ({String date, List<TaskItem> todos})? latestUndoneBefore(String date) {
@@ -429,8 +420,8 @@ class DailyFileProvider extends ChangeNotifier {
     await updateDailyFile(targetDate, (content) {
       var updated = content;
       for (final todo in todos) {
-        updated = DailyContentHelper.insertAfterLastTodo(updated,
-            DailyContentHelper.todoBlock(todo), todoHeaderRegex);
+        updated = DailyContentHelper.insertAfterLastTodo(
+            updated, DailyContentHelper.todoBlock(todo), todoHeaderRegex);
       }
       return updated;
     }, template: template);

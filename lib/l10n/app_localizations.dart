@@ -461,7 +461,7 @@ abstract class AppLocalizations {
   /// Explains the example todo header regex; the quoted headers are file content, keep them as is
   ///
   /// In en, this message translates to:
-  /// **'Matches \"# Todos\", \"## Tasks\", \"# ✅ Todos\", etc.'**
+  /// **'Matches \"# Todos\", \"# ✅ Todos\", \"# Tasks\", etc.'**
   String get headersTodoExample;
 
   /// Settings tile and dialog title: regex of the header where events are inserted
@@ -479,7 +479,7 @@ abstract class AppLocalizations {
   /// Explains the example event header regex; the quoted headers are file content, keep them as is
   ///
   /// In en, this message translates to:
-  /// **'Matches \"# Events\", \"## Events\", \"# 📅 Events\", etc.'**
+  /// **'Matches \"# Events\", \"# 📅 Events\", \"# Today\'s Events\", etc.'**
   String get headersEventExample;
 
   /// Settings tile and dialog title: regex of the header where log entries are inserted
@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// Explains the example log header regex; the quoted headers are file content, keep them as is
   ///
   /// In en, this message translates to:
-  /// **'Matches \"# Logs\", \"## Journal\", \"# 📝 Logs\", etc.'**
+  /// **'Matches \"# Logs\", \"# 📝 Logs\", \"# Journal\", etc.'**
   String get headersLogExample;
 
   /// Settings tile and dialog title: regex of the chapter that holds the notes of a day
@@ -515,7 +515,7 @@ abstract class AppLocalizations {
   /// Explains the example notes header regex; the quoted headers are file content, keep them as is
   ///
   /// In en, this message translates to:
-  /// **'Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.'**
+  /// **'Matches \"# Notes\", \"# 🗒️ Notes\", \"# Ideas\", etc.'**
   String get headersNotesExample;
 
   /// Subtitle of a header pattern tile when no regex is set

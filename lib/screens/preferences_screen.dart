@@ -133,22 +133,16 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 },
               ),
           ]),
-
           const Divider(),
-
           _buildSection(context, title: l10n.prefsSectionReminders, children: [
             const RemindersTile(),
             const AllDayRemindersTile(),
           ]),
-
           const Divider(),
-
           _buildSection(context, title: l10n.prefsSectionStorage, children: [
             const StorageSection(),
           ]),
-
           const Divider(),
-
           _buildSection(context, title: l10n.prefsSectionDailyFiles, children: [
             Consumer<ThemeProvider>(
               builder: (context, themeProvider, child) {
@@ -175,9 +169,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               },
             ),
           ]),
-
           const Divider(),
-
           _buildSection(context, title: l10n.prefsSectionHeaders, children: [
             Consumer<ThemeProvider>(
               builder: (context, tp, _) => HeaderPatternTile(
@@ -188,7 +180,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     title: l10n.headersTodoTitle,
                     currentRegex: tp.todoHeaderRegex,
                     description: l10n.headersTodoDescription,
-                    example: r'^#{1,2}\s+.*(Todos?|Tasks?)',
+                    example: AppConstants.defaultTodoHeaderRegex,
                     exampleDescription: l10n.headersTodoExample,
                     onSave: tp.setTodoHeaderRegex),
               ),
@@ -202,7 +194,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     title: l10n.headersEventTitle,
                     currentRegex: tp.eventHeaderRegex,
                     description: l10n.headersEventDescription,
-                    example: r'^#{1,2}\s+.*Events?',
+                    example: AppConstants.defaultEventHeaderRegex,
                     exampleDescription: l10n.headersEventExample,
                     onSave: tp.setEventHeaderRegex),
               ),
@@ -216,7 +208,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                     title: l10n.headersLogTitle,
                     currentRegex: tp.logHeaderRegex,
                     description: l10n.headersLogDescription,
-                    example: r'^#{1,2}\s+.*(Journal|Logs?)',
+                    example: AppConstants.defaultLogHeaderRegex,
                     exampleDescription: l10n.headersLogExample,
                     onSave: tp.setLogHeaderRegex),
               ),
@@ -236,22 +228,17 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               ),
             ),
           ]),
-
           const Divider(),
-
           _buildSection(context, title: l10n.prefsSectionContent, children: [
             const NotesChapterTile(),
           ]),
-
           const Divider(),
-
           if (Platform.isAndroid) ...[
             _buildSection(context,
                 title: l10n.prefsSectionWidgetHealth,
                 children: const [WidgetHealthTile()]),
             const Divider(),
           ],
-
           _buildSection(context, title: l10n.prefsSectionAbout, children: [
             FutureBuilder<PackageInfo>(
               future: PackageInfo.fromPlatform(),
@@ -259,9 +246,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 final version =
                     snapshot.data?.version ?? l10n.prefsVersionUnknown;
                 final buildNumber = snapshot.data?.buildNumber ?? '';
-                final versionString = buildNumber.isNotEmpty
-                    ? '$version+$buildNumber'
-                    : version;
+                final versionString =
+                    buildNumber.isNotEmpty ? '$version+$buildNumber' : version;
                 return ListTile(
                   leading: const Icon(Icons.info),
                   title: Text(l10n.prefsVersion),
@@ -277,10 +263,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               onTap: () => _showAboutDialog(context),
             ),
           ]),
-
           if (_showDebugTools) ...[
             const Divider(),
-
             _buildSection(context, title: 'Debug Info', children: [
               Consumer<ThemeProvider>(
                 builder: (context, themeProvider, child) {
@@ -303,9 +287,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 },
               ),
             ]),
-
             const Divider(),
-
             _buildSection(context, title: 'Debug', children: [
               const DebugToolsTiles(),
             ]),
@@ -413,8 +395,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 controller: controller,
                 maxLines: 10,
                 decoration: const InputDecoration(
-                  hintText:
-                      '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
+                  hintText: '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
                   border: OutlineInputBorder(),
                 ),
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
@@ -490,8 +471,8 @@ class _DailyFileNameDialog extends StatefulWidget {
 }
 
 class _DailyFileNameDialogState extends State<_DailyFileNameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-      text: widget.themeProvider.dailyFileNameTemplate);
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.themeProvider.dailyFileNameTemplate);
 
   @override
   void dispose() {
@@ -503,8 +484,7 @@ class _DailyFileNameDialogState extends State<_DailyFileNameDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final template = _controller.text;
-    final error = templateProblemText(
-        l10n, DailyFileNaming.validate(template));
+    final error = templateProblemText(l10n, DailyFileNaming.validate(template));
     final preview = DailyFileNaming.nameFrom(template, _today());
 
     return AlertDialog(

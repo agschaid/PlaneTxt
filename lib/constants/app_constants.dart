@@ -42,14 +42,20 @@ class AppConstants {
   // Default template
   static const String defaultDailyTemplate = planetxtDailyTemplate;
 
-  // Default regex patterns
-  static const String defaultTodoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)';
-  static const String defaultEventHeaderRegex = r'^#{1,2}\s+.*Events?';
-  static const String defaultLogHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)';
+  // Default regex patterns: what a fresh install looks for, and what a
+  // folder whose conf says nothing of a chapter means. A chapter is
+  // expected to be a top-level one, so the defaults reach only the first
+  // level: what PlaneTxt writes and what these find then agree, which is
+  // what lets a day missing a chapter be grown one. A pattern of one's own
+  // may reach deeper - reading always follows the pattern - it simply
+  // cannot promise that of a repair.
+  static const String defaultTodoHeaderRegex = FolderDefaults.todoHeaderRegex;
+  static const String defaultEventHeaderRegex = FolderDefaults.eventHeaderRegex;
+  static const String defaultLogHeaderRegex = FolderDefaults.logHeaderRegex;
 
   /// The chapter that holds the notes, for the day that is asked to keep its
   /// unmarked lines there and only there.
-  static const String defaultNotesHeaderRegex = r'^#{1,2}\s+.*Notes?';
+  static const String defaultNotesHeaderRegex = FolderDefaults.notesHeaderRegex;
 
   // SharedPreferences keys
   static const String themeModeKey = 'theme_mode';

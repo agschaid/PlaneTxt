@@ -206,7 +206,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get headersTodoExample =>
-      'Reconnaît « # Todos », « ## Tasks », « # ✅ Todos », etc.';
+      'Reconnaît « # Todos », « # ✅ Todos », « # Tasks », etc.';
 
   @override
   String get headersEventTitle => 'Motif de l’en-tête des événements';
@@ -217,7 +217,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get headersEventExample =>
-      'Reconnaît « # Events », « ## Events », « # 📅 Events », etc.';
+      'Reconnaît « # Events », « # 📅 Events », « # Événements du jour », etc.';
 
   @override
   String get headersLogTitle => 'Motif de l’en-tête du journal';
@@ -228,7 +228,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get headersLogExample =>
-      'Reconnaît « # Logs », « ## Journal », « # 📝 Logs », etc.';
+      'Reconnaît « # Logs », « # 📝 Logs », « # Journal », etc.';
 
   @override
   String get headersNotesTitle => 'Motif de l’en-tête des notes';
@@ -239,7 +239,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get headersNotesExample =>
-      'Reconnaît « # Notes », « ## Ideas », « # 🗒️ Notes », etc.';
+      'Reconnaît « # Notes », « # 🗒️ Notes », « # Idées », etc.';
 
   @override
   String get headersNoPattern => 'Aucun motif défini';

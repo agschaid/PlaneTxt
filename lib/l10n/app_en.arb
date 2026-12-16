@@ -258,7 +258,7 @@
   "@headersTodoDescription": {
     "description": "Explanation in the todo header pattern dialog"
   },
-  "headersTodoExample": "Matches \"# Todos\", \"## Tasks\", \"# ✅ Todos\", etc.",
+  "headersTodoExample": "Matches \"# Todos\", \"# ✅ Todos\", \"# Tasks\", etc.",
   "@headersTodoExample": {
     "description": "Explains the example todo header regex; the quoted headers are file content, keep them as is"
   },
@@ -270,7 +270,7 @@
   "@headersEventDescription": {
     "description": "Explanation in the event header pattern dialog"
   },
-  "headersEventExample": "Matches \"# Events\", \"## Events\", \"# 📅 Events\", etc.",
+  "headersEventExample": "Matches \"# Events\", \"# 📅 Events\", \"# Today's Events\", etc.",
   "@headersEventExample": {
     "description": "Explains the example event header regex; the quoted headers are file content, keep them as is"
   },
@@ -282,7 +282,7 @@
   "@headersLogDescription": {
     "description": "Explanation in the log header pattern dialog"
   },
-  "headersLogExample": "Matches \"# Logs\", \"## Journal\", \"# 📝 Logs\", etc.",
+  "headersLogExample": "Matches \"# Logs\", \"# 📝 Logs\", \"# Journal\", etc.",
   "@headersLogExample": {
     "description": "Explains the example log header regex; the quoted headers are file content, keep them as is"
   },
@@ -294,7 +294,7 @@
   "@headersNotesDescription": {
     "description": "Explanation in the notes header pattern dialog"
   },
-  "headersNotesExample": "Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.",
+  "headersNotesExample": "Matches \"# Notes\", \"# 🗒️ Notes\", \"# Ideas\", etc.",
   "@headersNotesExample": {
     "description": "Explains the example notes header regex; the quoted headers are file content, keep them as is"
   },

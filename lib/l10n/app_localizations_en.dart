@@ -205,7 +205,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get headersTodoExample =>
-      'Matches \"# Todos\", \"## Tasks\", \"# ✅ Todos\", etc.';
+      'Matches \"# Todos\", \"# ✅ Todos\", \"# Tasks\", etc.';
 
   @override
   String get headersEventTitle => 'Event Header Pattern';
@@ -216,7 +216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get headersEventExample =>
-      'Matches \"# Events\", \"## Events\", \"# 📅 Events\", etc.';
+      'Matches \"# Events\", \"# 📅 Events\", \"# Today\'s Events\", etc.';
 
   @override
   String get headersLogTitle => 'Log Header Pattern';
@@ -227,7 +227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get headersLogExample =>
-      'Matches \"# Logs\", \"## Journal\", \"# 📝 Logs\", etc.';
+      'Matches \"# Logs\", \"# 📝 Logs\", \"# Journal\", etc.';
 
   @override
   String get headersNotesTitle => 'Notes Header Pattern';
@@ -238,7 +238,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get headersNotesExample =>
-      'Matches \"# Notes\", \"## Ideas\", \"# 🗒️ Notes\", etc.';
+      'Matches \"# Notes\", \"# 🗒️ Notes\", \"# Ideas\", etc.';
 
   @override
   String get headersNoPattern => 'No pattern set';

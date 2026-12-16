@@ -263,10 +263,10 @@ Object? _plainWord(Object? value) => value is Map
 class FolderDefaults {
   static const dailiesFolder = 'dailies';
   static const dailyFileNameTemplate = 'YYYYMMDD';
-  static const todoHeaderRegex = r'^#{1,2}\s+.*(Todos?|Tasks?)';
-  static const eventHeaderRegex = r'^#{1,2}\s+.*Events?';
-  static const logHeaderRegex = r'^#{1,2}\s+.*(Journal|Logs?)';
-  static const notesHeaderRegex = r'^#{1,2}\s+.*Notes?';
+  static const todoHeaderRegex = r'^#\s+.*(Todos?|Tasks?)';
+  static const eventHeaderRegex = r'^#\s+.*Events?';
+  static const logHeaderRegex = r'^#\s+.*(Journal|Logs?)';
+  static const notesHeaderRegex = r'^#\s+.*Notes?';
   static const notesOnlyInNotesChapter = false;
   static const dailyTemplate = planetxtDailyTemplate;
 }
