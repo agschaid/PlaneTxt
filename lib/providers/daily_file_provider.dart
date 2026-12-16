@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/repositories/daily_repository.dart';
 import 'package:planetxt/services/file_monitor_service.dart';
 import 'package:planetxt/services/notification_service.dart';
@@ -10,7 +9,6 @@ import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt_core/planetxt_core.dart';
-import 'package:provider/provider.dart';
 
 /// Cached parse result for one daily file. The [contentHash] is used to
 /// detect when [content] has changed and invalidate.
@@ -231,76 +229,6 @@ class DailyFileProvider extends ChangeNotifier {
           error: e);
       rethrow;
     }
-  }
-
-  /// Add events from external sources (like ICS files) to appropriate daily files
-  Future<void> addEventsFromIntent(
-      BuildContext context, List<CalendarEvent> events) async {
-    try {
-      Log.i('📅 DailyFileProvider: Adding ${events.length} events from intent');
-
-      // Group events by date
-      final eventsByDate = <String, List<CalendarEvent>>{};
-      for (final event in events) {
-        eventsByDate.putIfAbsent(event.date, () => []).add(event);
-      }
-
-      // The shape of a written day comes from the settings, as everywhere
-      // else: a day the reader opens must hold the chapters their own
-      // patterns find, and be seeded from the template they chose.
-      final theme = context.read<ThemeProvider>();
-
-      // Process each date's events
-      for (final entry in eventsByDate.entries) {
-        final date = entry.key;
-        final dateEvents = entry.value;
-
-        // Get existing daily file or create template
-        var dailyFile = await getDailyFile(date);
-        String content = dailyFile?.content ?? '';
-
-        // If no content exists, the day is written whole from the template
-        if (content.isEmpty) content = theme.dailyTemplate;
-
-        // An imported day is grown its chapters before the events are put
-        // in, as every blind write is: an event with no events chapter to
-        // land in would else be left at the end of the file.
-        content = theme.dayShape.repair(content).content;
-
-        // Add events to content
-        content = _addEventsToDailyContent(
-            content, dateEvents, theme.eventHeaderRegex);
-
-        // Save the updated content
-        if (!context.mounted) return;
-        await saveDailyFile(context, date, content);
-      }
-
-      Log.i('📅 DailyFileProvider: Successfully added events from intent');
-    } catch (e) {
-      Log.e('❌ DailyFileProvider: Error adding events from intent', error: e);
-      rethrow;
-    }
-  }
-
-  /// Add events to daily content via the shared content helper. Each event
-  /// becomes one logical line, `- @HH:MM Title` or `- @ Title` for one with no
-  /// time, followed by indented description lines.
-  String _addEventsToDailyContent(
-      String content, List<CalendarEvent> events, String eventHeaderRegex) {
-    final eventLines = events.map((e) {
-      final headerLine = e.fileLine;
-      final desc = DailyContentHelper.eventDescriptionLines(e.description);
-      return desc.isEmpty //
-          ? headerLine
-          : '$headerLine\n${desc.join('\n')}';
-    }).toList();
-
-    return DailyContentHelper.insertEventsChronologically(
-      content,
-      eventLines,
-      eventHeaderRegex,
-    );
   }
 
   /// With [expected], the save fails with [FileConflictException] when the
