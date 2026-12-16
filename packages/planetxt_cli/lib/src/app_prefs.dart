@@ -9,10 +9,11 @@ import 'config.dart';
 /// The cli looks one thing up here: which root folder the app was told
 /// to keep its days in. Where the days live *within* that folder, how
 /// they are named and how their chapters are known are no longer read
-/// from here either - the folder says all of that itself, in its
-/// `.planetxt.json` ([FolderConfig]), so that every reader of the files
-/// hears the same. What the app knows and the cli has no use for
-/// (themes, widget colours, reminders) is left exactly where it is.
+/// from here either - the folder says all of that itself, in the
+/// `conf.json` of its config folder ([FolderConfig]), so that every
+/// reader of the files hears the same. What the app knows and the cli
+/// has no use for (themes, widget colours, reminders) is left exactly
+/// where it is.
 class AppPrefs {
   /// The stored values, named as the app names them: the `flutter.`
   /// prefix the settings plugin adds is already stripped.

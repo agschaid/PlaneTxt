@@ -26,7 +26,7 @@ PlaneTxt (formerly Planova) is the successor of MOrg: it replaces the calendar.t
 - **Quick add**: add an event, a todo or a log to a day without opening the editor, an event of the whole day included.
 - **Search**: find any day or note from the calendar, ignoring case and accents.
 - **Week review**: what got done, what is still open, what keeps being carried over, and the week's events.
-- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete. A `notes/.textinclude` can also admit plain text files (`*.txt`, `mindmaps/`): they list, search and open read-only, and are never edited.
+- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete. The folder config can also admit plain text files (`*.txt`, `mindmaps/`): they list, search and open read-only, and are never edited.
 - **Markdown editor**: formatting toolbar, auto-indent and todo handling. Pressing Enter after an event continues it, its `@` marker included.
 - **Right-to-left text**: a line in Persian, Arabic or Hebrew reads right to left, even mixed with English words. The editor follows the language most of the text is written in.
 - **ICS import**: share an .ics file to PlaneTxt to merge its events into the right days, an all-day event coming in as an event of the whole day. Importing the same file twice adds nothing. Any other shared text can be added to today as a todo, an event or a log, or saved as a new note.
@@ -45,9 +45,10 @@ On Linux, the same folder can drive your desktop bar. [PlaneTxtQuickShell](https
 
 ```
 Org/
-├── .planetxt.json           # what this folder is: its own settings
-├── .templates/
-│   └── daily.md             # the template a fresh day is written from
+├── planetxt/
+│   ├── conf.json            # what this folder is: its own settings
+│   └── templates/
+│       └── daily.md         # the template a fresh day is written from
 ├── dailies/
 │   ├── 20260910.md          # name configurable in Settings
 │   └── 20260911.md
@@ -63,26 +64,42 @@ The `dailies` folder can live elsewhere in the storage folder (Settings →
 Custom Dailies Folder, e.g. `notes/Dailies`). Days kept inside `notes/` show
 up as notes too: the notes list and the search pick them up.
 
-The settings that describe the files travel with the files. A
-`.planetxt.json` at the storage root may say where the days live
-(`dailiesFolder`), how their files are named (`dailyFileNameTemplate`),
-which headers name the chapters (`todoHeaderRegex`, `eventHeaderRegex`,
-`logHeaderRegex`, `notesHeaderRegex`) and whether unmarked lines are
-notes only in the notes chapter (`notesOnlyInNotesChapter`); the
-template of a fresh day stands aside as prose, in `.templates/daily.md`,
-which is read whether or not the JSON mentions it. Every key is
-optional - absent means the default - and the app writes its Settings
-edits into these files, so they sync to every device, and the cli reads
-the very same words. A folder without the files is read as ever: the
-device's own stored settings stand until the first Settings edit gives
-the folder its voice.
+The settings that describe the files travel with the files, in that config
+folder - `planetxt/`, or `.planetxt/` for a reader that finds it first: a
+dot-named folder is hidden from Android's storage and from many sync tools,
+so the app writes the plain name. `conf.json` says where the days live
+(`dailies.folder`), how their files are named (`dailies.fileNameTemplate`),
+which headers name the chapters (`dailies.headers.todos`, `.events`, `.logs`,
+`.notes`) and whether unmarked lines are notes only in the notes chapter
+(`dailies.notesOnlyInNotesChapter`):
 
-Plain text files can live beside the Markdown in `notes/`. A
-`notes/.textinclude` names the ones the app should read, in the gitignore
-style - one pattern a line (`mindmaps/`, `*.txt`, `!drafts/` to keep the
-drafts out). An admitted file shows in the notes list, takes part in the
-search and opens in a read-only viewer; the app never edits it. Hidden
-files and folders (starting with a `.`) never show.
+```json
+{
+  "version": 1,
+  "dailies": {
+    "folder": "notes/Dailies",
+    "headers": {"todos": "^#\\s+Done"}
+  },
+  "notes": {"includeReadOnly": ["mindmaps/", "*.txt", "!drafts/"]}
+}
+```
+
+Every key is optional - absent means the default - and the app writes its
+Settings edits into the file, so they sync to every device, and the cli
+reads the very same words. Keys a reader does not know are kept where they
+sit, so an older device never erases what a newer one added. The template
+of a fresh day stands aside as prose, at `templates/daily.md`, which is
+read whether or not the JSON mentions a template; a `dailies.template` in
+the JSON is read too, and the prose file wins. A folder without the config
+folder is read as ever: the device's own stored settings stand until the
+first Settings edit gives the folder its voice.
+
+Plain text files can live beside the Markdown in `notes/`. The config's
+`notes.includeReadOnly` names the ones the app should read, in the gitignore
+style - `mindmaps/`, `*.txt`, and `!drafts/` to keep the drafts out. An
+admitted file shows in the notes list, takes part in the search and opens
+in a read-only viewer; the app never edits it. Hidden files and folders
+(starting with a `.`) never show.
 
 A daily file looks like this:
 
@@ -147,23 +164,23 @@ printf 'a note\nb note\n' | planetxt-cli replace --notes   # these, and only
 
 `append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `replace` makes the part hold exactly what stdin hands in - `--clear` empties it without reading - and `--force` writes a missing day from the app's own template first.
 
-The cli reads its settings from `~/.config/fr.rvier.planetxt/planetxt-cli.json` (or wherever `--config` points):
+The one thing the machine has to say is which root folder it works on, and
+that has the three channels a shell expects - the first to speak wins: the
+`--root` flag, the `PLANETXT_ROOT` environment for a cron line no desktop
+app ever ran on, and the root the desktop app was told to keep its days in
+(on Linux that is `~/.local/share/fr.rvier.planetxt/shared_preferences.json`,
+on macOS and Windows the app's own settings there; `--no-app-prefs` leaves
+that unread). Everything else - where in the root the days live, how they
+are named, which chapters they hold, what a fresh day is written from - the
+storage folder says for itself, in the `planetxt/conf.json` and
+`planetxt/templates/daily.md` above, which outvote any one machine's memory.
+A machine where none of the three speaks, or a folder that says nothing,
+stands on the defaults: `dailies/`, `YYYYMMDD`, the built-in day. A folder
+whose config the cli cannot read stops it, naming the file.
 
-```json
-{
-  "root": "/home/me/documents/Org",
-  "dailiesFolder": "notes/Dailies",
-  "dailyFileNameTemplate": "YYYY/MM/DD",
-  "dailyTemplate": "# 📅 Agenda\n\n# ✅ Todos\n",
-  "logHeaderRegex": "^#{1,2}\\s+.*(Journal|Logs?)",
-  "notesHeaderRegex": "^#{1,2}\\s+.*Notes?",
-  "notesOnlyInNotesChapter": false
-}
-```
-
-Only `root` - the Org folder holding the days - need be said here. The other keys answer for a folder that says nothing of itself; where the folder speaks its `.planetxt.json` and `.templates/daily.md` have the last word over them, and over `--root` too (`dailiesFolder` among them: the folder of the days, relative to `root`, wherever the app's Custom Dailies Folder puts them). `--date` takes `YYYY-MM-DD` or a number of days from today, and `--force` works on a day that has no file yet - from the folder's own template, or the config's `dailyTemplate`, or the built-in day beneath everything.
-
-The layers, from first word to last: the defaults; under them the settings the desktop app stored for itself - only its storage root, since where one machine works is no business of the files (on Linux that is `~/.local/share/fr.rvier.planetxt/shared_preferences.json`, on macOS and Windows the app's own settings there; `--no-app-prefs` leaves them unread); under that the config file; and over all of them the words of the storage folder itself, which outvote any one machine's memory. A folder whose words the cli cannot read stops it, naming the file.
+`--date` takes `YYYY-MM-DD` or a number of days from today, and `--force`
+works on a day that has no file yet - from the folder's own template, or
+the built-in day beneath everything.
 
 ## Roadmap
 
