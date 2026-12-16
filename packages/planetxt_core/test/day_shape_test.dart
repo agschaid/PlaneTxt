@@ -235,8 +235,11 @@ prose
         'beside it: the readers cannot see the one they have', () {
       // The price of asking for top-level chapters, and the reason the old
       // level-agnostic defaults keep working for those who have them.
-      // Phase 4b is about to promote such a header instead of standing a
-      // second one beside it.
+      // Rewriting that line to `# ✅ Todos` where it stands was weighed and
+      // refused: the deeper header may be a heading written on purpose, and
+      // promoting it moves its items from one chapter of the day to another.
+      // Which of the two the day should keep is for its author to say, so
+      // repair only ever adds a header and leaves the merging to them.
       final repair = defaultShape.repair('## ✅ Todos\n- [ ] a todo\n');
       expect(repair.added, DayChapter.values);
       expect(repair.content, '''## ✅ Todos

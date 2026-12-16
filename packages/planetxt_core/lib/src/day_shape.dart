@@ -240,6 +240,12 @@ class DayShape {
   /// day is otherwise untouched - nothing moved, removed or renamed - and a
   /// day that already holds every trusted chapter is left exactly as it was,
   /// which is what lets this run before every blind write.
+  ///
+  /// So a chapter written deeper than its pattern reaches is grown a
+  /// top-level header beside it rather than rewritten where it stands: the
+  /// deeper one may be a heading the author meant, and promoting it would
+  /// move its items into another chapter of the day. Which header the day
+  /// should keep is theirs to say, and to merge.
   DayRepair repair(String content) {
     final said = check();
     final lines = MarkdownParser.splitLines(content);
