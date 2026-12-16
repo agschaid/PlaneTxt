@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:planetxt_core/planetxt_core.dart';
@@ -8,7 +7,6 @@ import 'runner_tools.dart';
 
 late Directory temp;
 late String root;
-late String configPath;
 
 const baseDay = '''# 📅 Events
 
@@ -31,8 +29,6 @@ void main() {
   setUp(() {
     temp = Directory.systemTemp.createTempSync('planetxt_cli_append');
     root = temp.path;
-    configPath = '${temp.path}/planetxt-cli.json';
-    File(configPath).writeAsStringSync(jsonEncode({'root': root}));
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
@@ -46,8 +42,8 @@ void main() {
   Future<(int?, List<String>)> append(String text, List<String> extra) =>
       runCli([
         'append',
-        '--config',
-        configPath,
+        '--root',
+        root,
         '--date',
         '2026-12-14',
         ...extra,
@@ -102,8 +98,8 @@ void main() {
 
     final (_, lines) = await runCli([
       'agenda',
-      '--config',
-      configPath,
+      '--root',
+      root,
       '--date',
       '2026-12-14',
       '--todos',
@@ -130,8 +126,8 @@ void main() {
     // file keeps them.
     final (_, lines) = await runCli([
       'agenda',
-      '--config',
-      configPath,
+      '--root',
+      root,
       '--date',
       '2026-12-14',
       '--events',
@@ -183,8 +179,8 @@ void main() {
     await append('Buy milk\n  cold', ['--todos']);
     final (_, lines) = await runCli([
       'agenda',
-      '--config',
-      configPath,
+      '--root',
+      root,
       '--date',
       '2026-12-14',
       '--todos',

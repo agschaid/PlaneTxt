@@ -11,12 +11,10 @@ import 'days.dart';
 abstract class DayCommand extends Command<int> {
   DayCommand() {
     argParser
-      ..addOption('config',
-          help: 'JSON config file; defaults to '
-              '~/.config/fr.rvier.planetxt/planetxt-cli.json')
       ..addOption('root',
-          help: 'The Org folder holding the days, overriding the '
-              'config file')
+          help: 'The Org folder holding the days. Otherwise the '
+              'PLANETXT_ROOT environment, or the root the desktop app '
+              'stored.')
       ..addOption('date',
           help: 'The day to work on: YYYY-MM-DD, or a number of days '
               'from today (0 today, -1 yesterday); defaults to today')
@@ -28,21 +26,21 @@ abstract class DayCommand extends Command<int> {
       ..addFlag('no-app-prefs',
           negatable: false,
           help: 'Leave the root folder the desktop app stored unread: '
-              'trust only the config file, the flags and the defaults');
+              'trust only the flag, the environment and the folder');
   }
 
-  /// The config file, with --root having the last word, and the storage
-  /// folder itself having the last word about its files. Under the file
-  /// stand the settings the desktop app stored - only its root - unless
-  /// --no-app-prefs says to leave them be.
+  /// The root, from --root, the environment or the desktop app - the
+  /// first that says a folder, with --no-app-prefs leaving the app's
+  /// word unread - and the storage folder itself having the last word
+  /// about its files.
   CliConfig loadConfig() {
     final prefs =
         argResults!['no-app-prefs'] as bool ? null : AppPrefs.reader();
-    final config = CliConfig.load(argResults!['config'] as String?,
-        appValues: prefs?.asCliSettings() ?? const {});
-    final root = argResults!['root'] as String?;
-    final told = root == null ? config : config.copyWith(root: root);
-    return told.withFolderWords();
+    final root = CliConfig.resolveRoot(
+      flag: argResults!['root'] as String?,
+      appValues: prefs?.asCliSettings() ?? const {},
+    );
+    return CliConfig(root: root).withFolderWords();
   }
 
   DayStore openStore() => DayStore(loadConfig());

@@ -8,14 +8,19 @@ import 'package:planetxt_cli/src/config.dart';
 /// Runs the cli, gathering everything it prints on stdout.
 ///
 /// The machine's own app settings stay unread unless [appPrefs] hands
-/// some over: a test says what the desktop app stored, or nothing.
+/// some over: a test says what the desktop app stored, or nothing. The
+/// environment's root is [rootFromEnvironment], typically null: no test
+/// should answer from the machine it runs on.
 Future<(int?, List<String>)> runCli(List<String> args,
     {Future<String> Function()? readInput,
-    AppPrefs Function()? appPrefs}) async {
+    AppPrefs Function()? appPrefs,
+    String? rootFromEnvironment}) async {
   final lines = <String>[];
   int? code;
   final previous = AppPrefs.reader;
+  final previousRoot = CliConfig.environmentRoot;
   AppPrefs.reader = appPrefs ?? () => null;
+  CliConfig.environmentRoot = () => rootFromEnvironment;
   try {
     await runZoned(() async {
       code = await PlanetTxtCli(readInput: readInput).run(args);
@@ -32,6 +37,7 @@ Future<(int?, List<String>)> runCli(List<String> args,
     code = failure.exitCode;
   } finally {
     AppPrefs.reader = previous;
+    CliConfig.environmentRoot = previousRoot;
   }
   return (code, lines);
 }

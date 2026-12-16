@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -7,7 +6,6 @@ import 'runner_tools.dart';
 
 late Directory temp;
 late String root;
-late String configPath;
 
 const baseDay = '''# 📅 Events
 
@@ -31,8 +29,6 @@ void main() {
   setUp(() {
     temp = Directory.systemTemp.createTempSync('planetxt_cli_replace');
     root = temp.path;
-    configPath = '${temp.path}/planetxt-cli.json';
-    File(configPath).writeAsStringSync(jsonEncode({'root': root}));
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
@@ -46,8 +42,8 @@ void main() {
   Future<(int?, List<String>)> replace(String text, List<String> extra) =>
       runCli([
         'replace',
-        '--config',
-        configPath,
+        '--root',
+        root,
         '--date',
         '2026-12-14',
         ...extra,
@@ -106,8 +102,8 @@ void main() {
     await replace('Only this', ['--notes']);
     final (_, lines) = await runCli([
       'agenda',
-      '--config',
-      configPath,
+      '--root',
+      root,
       '--date',
       '2026-12-14',
       '--notes',
@@ -120,8 +116,8 @@ void main() {
     await replace('', ['--notes', '--clear']);
     final (_, lines) = await runCli([
       'agenda',
-      '--config',
-      configPath,
+      '--root',
+      root,
       '--date',
       '2026-12-14',
       '--notes',

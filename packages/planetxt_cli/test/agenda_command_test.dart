@@ -46,14 +46,11 @@ Just a stray line
 
 late Directory temp;
 late String root;
-late String configPath;
 
 void main() {
   setUp(() {
     temp = Directory.systemTemp.createTempSync('planetxt_cli_agenda');
     root = temp.path;
-    configPath = '${temp.path}/planetxt-cli.json';
-    File(configPath).writeAsStringSync(jsonEncode({'root': root}));
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
@@ -65,11 +62,17 @@ void main() {
     return file;
   }
 
+  /// The storage folder's own words.
+  void folderSpeaks(Map<String, Object?> json) =>
+      File('$root/planetxt/conf.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode(json));
+
   /// Runs `agenda` for the fixed day of the fixture.
   Future<(int?, List<String>)> agenda(List<String> extra) => runCli([
         'agenda',
-        '--config',
-        configPath,
+        '--root',
+        root,
         '--date',
         '2026-12-14',
         ...extra,
@@ -174,7 +177,7 @@ void main() {
         '${now.day.toString().padLeft(2, '0')}';
     writeDay(dayText, name: '$key.md');
     final (code, lines) =
-        await runCli(['agenda', '--config', configPath, '--date', '0']);
+        await runCli(['agenda', '--root', root, '--date', '0']);
     expect(code, 0);
     expect(headingsOf(lines), ['Events', 'Tasks', 'Logs', 'Notes']);
   });
@@ -195,13 +198,12 @@ void main() {
   });
 
   test('a root nowhere named stops every part of the day', () async {
-    File(configPath).writeAsStringSync('{}');
-    final (code, lines) = await agenda([]);
+    final (code, lines) = await runCli(['agenda', '--date', '2026-12-14']);
     expect(code, 2);
     expect(lines.join('\n'), contains('no root folder'));
   });
 
-  test('--root overrides the config file', () async {
+  test('--root has the last word over the machine', () async {
     final other = Directory('${temp.path}/other')..createSync();
     File('${other.path}/dailies/20261214.md')
       ..parent.createSync(recursive: true)
@@ -211,18 +213,22 @@ void main() {
     expect(sectionOf(lines, 'Notes'), contains('- Buy gifts'));
   });
 
-  test('the template of the config names the day\'s file', () async {
-    File(configPath).writeAsStringSync(jsonEncode(
-        {'root': root, 'dailyFileNameTemplate': 'YYYY/MM/DD'}));
+  test('the naming template the folder speaks names the day\'s file',
+      () async {
+    folderSpeaks({
+      'dailies': {'fileNameTemplate': 'YYYY/MM/DD'},
+    });
     writeDay(dayText, name: '2026/12/14.md');
     final (code, lines) = await agenda([]);
     expect(code, 0);
     expect(sectionOf(lines, 'Notes'), contains('- Buy gifts'));
   });
 
-  test('the dailies folder of the config is where the day lives', () async {
-    File(configPath).writeAsStringSync(
-        jsonEncode({'root': root, 'dailiesFolder': 'notes/Dailies'}));
+  test('the dailies folder the folder speaks is where the day lives',
+      () async {
+    folderSpeaks({
+      'dailies': {'folder': 'notes/Dailies'},
+    });
     File('$root/notes/Dailies/20261214.md')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(dayText);
@@ -232,8 +238,9 @@ void main() {
   });
 
   test('an unusable template is refused, not guessed around', () async {
-    File(configPath).writeAsStringSync(
-        jsonEncode({'root': root, 'dailyFileNameTemplate': 'YYYY'}));
+    folderSpeaks({
+      'dailies': {'fileNameTemplate': 'YYYY'},
+    });
     writeDay(dayText);
     final (code, lines) = await agenda([]);
     expect(code, 2);
@@ -245,13 +252,14 @@ void main() {
     final (_, unscoped) = await agenda([]);
     expect(sectionOf(unscoped, 'Notes'), contains('- Just a stray line'));
 
-    File(configPath).writeAsStringSync(jsonEncode(
-        {'root': root, 'notesOnlyInNotesChapter': true}));
+    folderSpeaks({
+      'dailies': {'notesOnlyInNotesChapter': true},
+    });
     final (_, scoped) = await agenda([]);
     expect(sectionOf(scoped, 'Notes'), isNot(contains('- Just a stray line')));
   });
 
-  test('the log chapter of the config is the one that counts', () async {
+  test('a chapter named after a journal is still the logs', () async {
     writeDay('# ✅ Journal\n\n- Wrote the report\n');
     final (code, lines) = await agenda([]);
     expect(code, 0);

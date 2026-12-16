@@ -15,11 +15,17 @@ void main() {
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
-  void folderSpeaks(Map<String, Object?> json) =>
-      File('$root/.planetxt.json').writeAsStringSync(jsonEncode(json));
-  void folderKeeps(String template) => File('$root/.templates/daily.md')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(template);
+  void folderSpeaks(Map<String, Object?> json,
+      [String dir = 'planetxt']) {
+    File('$root/$dir/conf.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(json));
+  }
+
+  void folderKeeps(String template, [String dir = 'planetxt']) =>
+      File('$root/$dir/templates/daily.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(template);
 
   CliConfig rooted() => CliConfig(root: root).withFolderWords();
 
@@ -37,36 +43,43 @@ void main() {
       expect(plain.withFolderWords().dailiesFolder, 'd');
     });
 
-    test('the folder answers for what it says, over the machine\'s file',
-        () {
+    test('the folder answers for what it says, over the defaults', () {
       folderSpeaks({
         'version': 1,
-        'dailiesFolder': 'notes/Dailies',
-        'dailyFileNameTemplate': 'YYYY-MM-DD',
-        'todoHeaderRegex': r'^#\s+Done',
-        'notesOnlyInNotesChapter': true,
+        'dailies': {
+          'folder': 'notes/Dailies',
+          'fileNameTemplate': 'YYYY-MM-DD',
+          'headers': {'todos': r'^#\s+Done'},
+          'notesOnlyInNotesChapter': true,
+        },
       });
-      final told = CliConfig(
-        root: root,
-        dailiesFolder: 'dailies',
-        todoHeaderRegex: '^# From the machine',
-      ).withFolderWords();
+      final told = rooted();
       expect(told.dailiesFolder, 'notes/Dailies');
       expect(told.dailyFileNameTemplate, 'YYYY-MM-DD');
       expect(told.todoHeaderRegex, r'^#\s+Done');
       expect(told.notesOnlyInNotesChapter, isTrue);
-      // What the folder passes over stands as the machine had it.
+      // What the folder passes over stands at the default.
       expect(told.logHeaderRegex, CliConfig.defaults.logHeaderRegex);
     });
 
+    test('the dotted folder is tried first and answers alone', () {
+      folderSpeaks({'dailies': {'folder': 'plain'}});
+      folderSpeaks({'dailies': {'folder': 'dotted'}}, '.planetxt');
+      expect(rooted().dailiesFolder, 'dotted');
+    });
+
     test('the prose file is heard, and stands over the JSON\'s word', () {
-      folderSpeaks({'dailyTemplate': '# From JSON'});
+      folderSpeaks({
+        'dailies': {'template': '# From JSON'},
+      });
       folderKeeps('# From file\n');
       expect(rooted().dailyTemplate, '# From file');
     });
 
     test('a template said in the JSON, with no file, is heard', () {
-      folderSpeaks({'dailyTemplate': '# From JSON'});
+      folderSpeaks({
+        'dailies': {'template': '# From JSON'},
+      });
       expect(rooted().dailyTemplate, '# From JSON');
     });
 
@@ -76,29 +89,54 @@ void main() {
     });
 
     test('an outside dailies folder is refused by the folder\'s key', () {
-      folderSpeaks({'dailiesFolder': '/etc'});
+      folderSpeaks({
+        'dailies': {'folder': '/etc'},
+      });
       expect(rooted, throwsA(isA<CliFailure>()));
-      folderSpeaks({'dailiesFolder': '../out'});
+      folderSpeaks({
+        'dailies': {'folder': '../out'},
+      });
       expect(rooted, throwsA(isA<CliFailure>()));
     });
 
-    test('a file of no JSON is named, not ignored', () {
-      File('$root/.planetxt.json').writeAsStringSync('nonsense');
+    test('a conf of no JSON is named, not ignored', () {
+      File('$root/planetxt/conf.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('nonsense');
       expect(
           rooted,
           throwsA(isA<CliFailure>()
-              .having((f) => f.message, 'message', contains('.planetxt'))));
+              .having((f) => f.message, 'message', contains('conf.json'))));
     });
 
-    test('a known key of the wrong kind is refused', () {
-      folderSpeaks({'dailiesFolder': 42});
+    test('a known key of the wrong kind is refused, however deep', () {
+      folderSpeaks({
+        'dailies': {'folder': 42},
+      });
       expect(rooted, throwsA(isA<CliFailure>()));
-      folderSpeaks({'notesOnlyInNotesChapter': 'yes'});
+      folderSpeaks({
+        'dailies': {'notesOnlyInNotesChapter': 'yes'},
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+      folderSpeaks({
+        'dailies': {
+          'headers': {'todos': 7},
+        },
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+      folderSpeaks({
+        'notes': {
+          'includeReadOnly': ['ok', 7],
+        },
+      });
       expect(rooted, throwsA(isA<CliFailure>()));
     });
 
     test('an unknown key is kept, not refused', () {
-      folderSpeaks({'weeklyTemplate': '.templates/weekly.md'});
+      folderSpeaks({
+        'dailies': {'weeklyFolder': 'weeks'},
+        'weekly': {'template': 'w.md'},
+      });
       expect(rooted().dailiesFolder, 'dailies');
     });
   });

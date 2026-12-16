@@ -99,7 +99,7 @@ void main() {
     });
 
     test('what the files are is no longer read from here', () {
-      // The folder says all of that itself, in its .planetxt.json.
+      // The folder says all of that itself, in its conf.json.
       final settings = prefs({
         'dailies_path': 'notes/Dailies',
         'daily_file_name_template': 'YYYY-MM-DD',
@@ -121,28 +121,26 @@ void main() {
     });
   });
 
-  group('the app settings under the config file', () {
-    test('they answer when the file says nothing', () {
-      final missing = '${temp.path}/nowhere.json';
-      final config = CliConfig.load(missing,
-          appValues: {'root': '/from/app'});
+  group('the root the app stored', () {
+    late String? Function() previous;
 
-      expect(config.root, '/from/app');
+    setUp(() {
+      previous = CliConfig.environmentRoot;
+      CliConfig.environmentRoot = () => null;
+    });
+    tearDown(() => CliConfig.environmentRoot = previous);
+
+    test('it answers when none else speaks', () {
+      final root = CliConfig.resolveRoot(
+          appValues: prefs({'storage_path': '/from/app'}).asCliSettings());
+      expect(root, '/from/app');
     });
 
-    test('the file has the last word over them', () {
-      final configPath = '${temp.path}/planetxt-cli.json';
-      File(configPath).writeAsStringSync(jsonEncode({'root': '/from/file'}));
-
-      final config = CliConfig.load(
-          configPath, appValues: {'root': '/from/app'});
-
-      expect(config.root, '/from/file');
-    });
-
-    test('without them the template stays the app\'s own', () {
-      expect(CliConfig.load('${temp.path}/nowhere.json').dailyTemplate,
-          CliConfig.defaults.dailyTemplate);
+    test('the environment has the word before it', () {
+      CliConfig.environmentRoot = () => '/from/env';
+      final root = CliConfig.resolveRoot(
+          appValues: prefs({'storage_path': '/from/app'}).asCliSettings());
+      expect(root, '/from/env');
     });
   });
 }
