@@ -89,6 +89,113 @@ void main() {
       expect(daily('20261009').existsSync(), isFalse);
     });
   });
+  group('a blind write to a day that lost a chapter', () {
+    /// The shape a fresh install asks with: the four chapters of the
+    /// shipped template, each recognised at the first level.
+    final shape = DayShape(template: planetxtDailyTemplate, patterns: {
+      DayChapter.events: FolderDefaults.eventHeaderRegex,
+      DayChapter.todos: FolderDefaults.todoHeaderRegex,
+      DayChapter.logs: FolderDefaults.logHeaderRegex,
+      DayChapter.notes: FolderDefaults.notesHeaderRegex,
+    });
+
+    /// Quick-adding a todo: the same edit the modal makes, through the same
+    /// door the provider queues writes behind.
+    Future<DayRepair?> addTodo(String date, {DayShape? against}) =>
+        provider.updateDailyFile(
+            date,
+            (content) => DailyContentHelper.insertAfterLastTodo(
+                content, '- [ ] buy milk', FolderDefaults.todoHeaderRegex),
+            shape: against ?? shape);
+
+    test('the chapter is grown first, and the todo lands inside it', () async {
+      daily('20261011').writeAsStringSync('# 🗒️ Notes\nprose of the day\n');
+
+      final grew = await addTodo('20261011');
+
+      expect(grew!.added,
+          [DayChapter.events, DayChapter.todos, DayChapter.logs]);
+      // The grown chapters stand in template order. The blank line the todo
+      // brought with it lands where the insertion put it - the same blank
+      // the write helpers leave behind in `daily_write_property_bad_cases`.
+      expect(daily('20261011').readAsStringSync(), '''# 🗒️ Notes
+prose of the day
+
+# 📅 Events
+
+# ✅ Todos
+- [ ] buy milk
+
+
+# 📝 Logs
+''');
+    });
+
+    test('a day that holds its chapters is written as it stands', () async {
+      daily('20261011')
+          .writeAsStringSync('# 📅 Events\n\n# ✅ Todos\n\n# 📝 Logs\n\n'
+              '# 🗒️ Notes\n');
+
+      expect(await addTodo('20261011'), isNull); // nothing grew
+    });
+
+    test('a chapter the template cannot be trusted about is not grown',
+        () async {
+      // The template that started this: its chapters are all sub-chapters,
+      // so repair says nothing about them and the write behaves as it
+      // always did - the todo is left where the helper puts it, and the
+      // warning about the template is the settings' to show.
+      final untrusted = DayShape(
+          template: '# My day\n\n## Events\n\n## Todos\n', patterns: {
+        DayChapter.events: FolderDefaults.eventHeaderRegex,
+        DayChapter.todos: FolderDefaults.todoHeaderRegex,
+        DayChapter.logs: FolderDefaults.logHeaderRegex,
+        DayChapter.notes: FolderDefaults.notesHeaderRegex,
+      });
+      daily('20261011').writeAsStringSync('# My day\n');
+
+      await addTodo('20261011', against: untrusted);
+
+      // Nothing grown, nothing said by the write: the template is the
+      // settings' business, and the banner about it is shown where the
+      // settings are read. The day is written as the helper has always
+      // written it.
+      expect(daily('20261011').readAsStringSync(), '# My day\n- [ ] buy milk');
+    });
+
+    test('checking a todo off grows nothing: no line needs a chapter',
+        () async {
+      daily('20261011').writeAsStringSync('- [ ] buy milk\n');
+      final task = MarkdownParser.parseTasks('- [ ] buy milk').first;
+
+      await provider.setTodoDone('20261011', task, true);
+
+      expect(daily('20261011').readAsStringSync(), '- [x] buy milk\n');
+    });
+
+    test('carrying todos over grows the target, never the day they left',
+        () async {
+      daily('20261009').writeAsStringSync('- [ ] a\n');
+      daily('20261011').writeAsStringSync('# 🗒️ Notes\nprose\n');
+
+      await provider.refillTodos(
+        '20261011',
+        {
+          '20261009': const [TaskItem(text: 'a', isCompleted: false)],
+        },
+        template: planetxtDailyTemplate,
+        todoHeaderRegex: FolderDefaults.todoHeaderRegex,
+        shape: shape,
+      );
+
+      expect(daily('20261011').readAsStringSync(), contains('# ✅ Todos'));
+      expect(daily('20261011').readAsStringSync(), contains('- [ ] a'));
+      // The todo left the day it came from; nothing grew there, and the
+      // emptied day is written empty rather than deleted.
+      expect(daily('20261009').readAsStringSync().trim(), isEmpty);
+    });
+  });
+
   group('DailyFileProvider free text', () {
     const logHeader = r'^#{1,2}\s+.*(Journal|Logs?)';
 

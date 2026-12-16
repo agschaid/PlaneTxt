@@ -114,6 +114,56 @@ class ThemeProvider extends ChangeNotifier {
 
   bool get isInitialized => true;
 
+  // The shape a day is meant to have, built from the five settings that say
+  // so and kept until one of them changes. Cached rather than rebuilt on
+  // every read: a build method asks what the chapters are, and the answer
+  // compiles four expressions to give it.
+  String? _shapedFrom;
+  DayShape? _dayShape;
+  ShapeCheck? _shapeCheck;
+
+  /// The shape a day is meant to have as these settings now say it: the
+  /// template a fresh day is written from, and the four patterns that
+  /// recognise its chapters. Whatever the folder's words or a settings edit
+  /// leaves behind, this reads the same five words the writers do, so a day
+  /// and a warning can never disagree about the shape of the day.
+  DayShape get dayShape {
+    _mindTheSettings();
+    return _dayShape!;
+  }
+
+  /// What the template answers when each pattern asks where its chapter
+  /// belongs: a warning per chapter that cannot be trusted, never a
+  /// refusal. Read this to say what is wrong; read [dayShape] to fix it.
+  ShapeCheck get shapeCheck {
+    // The settings are asked about here too, and not left to [dayShape]:
+    // this getter may answer from memory, never asking the shape at all,
+    // so nothing else would notice an edit of the template.
+    _mindTheSettings();
+    return _shapeCheck ??= _dayShape!.check();
+  }
+
+  /// Starts afresh when any of the five settings moved: the joined word of
+  /// them stands for all five, joined by a character none can hold.
+  void _mindTheSettings() {
+    final said = [
+      dailyTemplate,
+      eventHeaderRegex,
+      todoHeaderRegex,
+      logHeaderRegex,
+      notesHeaderRegex,
+    ].join('\u0000');
+    if (said == _shapedFrom) return;
+    _shapedFrom = said;
+    _shapeCheck = null;
+    _dayShape = DayShape(template: dailyTemplate, patterns: {
+      DayChapter.events: eventHeaderRegex,
+      DayChapter.todos: todoHeaderRegex,
+      DayChapter.logs: logHeaderRegex,
+      DayChapter.notes: notesHeaderRegex,
+    });
+  }
+
   ThemeProvider() {
     Log.i('🚀 ThemeProvider: Constructor called');
     _initialize();

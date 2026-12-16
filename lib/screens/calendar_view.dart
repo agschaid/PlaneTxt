@@ -452,12 +452,15 @@ class _CalendarViewState extends State<CalendarView> {
           // Applied to the file as it is when saving, not as it was when
           // the dialog opened: a sync landing meanwhile is kept.
           dailyFileProvider
-              .updateDailyFile(dateString,
+              .updateDailyFile(
+                  dateString,
                   (current) =>
                       insertQuickAdd(current, content, type, themeProvider),
-                  template: themeProvider.dailyTemplate)
+                  template: themeProvider.dailyTemplate,
+                  shape: themeProvider.dayShape)
               .catchError((Object e) {
             if (context.mounted) _showSaveError(context, e);
+            return null; // the repair it never came to: the save itself failed
           });
         },
       ),
@@ -616,6 +619,7 @@ class _CalendarViewState extends State<CalendarView> {
         todosBySource,
         template: themeProvider.dailyTemplate,
         todoHeaderRegex: themeProvider.todoHeaderRegex,
+        shape: themeProvider.dayShape,
         carryOver: carryOver,
       );
     } catch (e) {

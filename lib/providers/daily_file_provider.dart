@@ -262,6 +262,11 @@ class DailyFileProvider extends ChangeNotifier {
         // If no content exists, the day is written whole from the template
         if (content.isEmpty) content = theme.dailyTemplate;
 
+        // An imported day is grown its chapters before the events are put
+        // in, as every blind write is: an event with no events chapter to
+        // land in would else be left at the end of the file.
+        content = theme.dayShape.repair(content).content;
+
         // Add events to content
         content = _addEventsToDailyContent(
             content, dateEvents, theme.eventHeaderRegex);
@@ -338,7 +343,7 @@ class DailyFileProvider extends ChangeNotifier {
 
   /// Edits of one day run one after another: run together, each would
   /// take the other's write for an external change and start over.
-  final Map<String, Future<void>> _updateQueues = {};
+  final Map<String, Future<Object?>> _updateQueues = {};
 
   /// Read the day's file from disk, apply [edit] and save the result,
   /// checked against what was read. If another app or a sync tool writes
@@ -346,14 +351,25 @@ class DailyFileProvider extends ChangeNotifier {
   /// instead of overwriting it. [template] seeds a day without a file;
   /// without one, a missing file is left alone. Edits of the same day wait
   /// for each other.
-  Future<void> updateDailyFile(
+  ///
+  /// [shape] grows the day the chapters it is missing before [edit] runs,
+  /// for the changes asked for without opening the day's text: a quick-add,
+  /// a carried todo, an imported event. Such a write puts a line where a
+  /// chapter's header should stand, and a day without that header takes the
+  /// line as prose or drops it at the end of the file. Grown and edited,
+  /// the day is still written once. What the growing added comes back as a
+  /// [DayRepair] - null when the day grew nothing, which is every day that
+  /// already holds its chapters.
+  Future<DayRepair?> updateDailyFile(
     String date,
     String Function(String content) edit, {
     String? template,
+    DayShape? shape,
   }) {
     final next = (_updateQueues[date] ?? Future<void>.value())
         .catchError((Object _) {})
-        .then((_) => _updateDailyFile(date, edit, template: template));
+        .then((_) =>
+            _updateDailyFile(date, edit, template: template, shape: shape));
     _updateQueues[date] = next;
     next.then((_) {}, onError: (Object _) {}).whenComplete(() {
       if (identical(_updateQueues[date], next)) _updateQueues.remove(date);
@@ -361,22 +377,33 @@ class DailyFileProvider extends ChangeNotifier {
     return next;
   }
 
-  Future<void> _updateDailyFile(
+  Future<DayRepair?> _updateDailyFile(
     String date,
     String Function(String content) edit, {
     String? template,
+    DayShape? shape,
   }) async {
     const maxAttempts = 3;
     for (var attempt = 1;; attempt++) {
       final current = await getDailyFile(date);
       final base = current?.content ?? template;
-      if (base == null) return;
-      final updated = edit(base);
-      if (current != null && updated == current.content) return;
+      if (base == null) return null;
+      // The chapters a blind write finds missing are grown first, so the
+      // line it brings lands in a chapter the readers will find. A day that
+      // holds them already is untouched here, which is what lets this stand
+      // before every such write, however often it comes.
+      final repair = shape?.repair(base);
+      final updated = edit(repair?.content ?? base);
+      if (current != null && updated == current.content) return null;
       try {
         await _saveDaily(date, updated,
             expected: ExpectedContent(current?.content));
-        return;
+        if (repair != null && repair.changed) {
+          Log.i('📅 DailyFileProvider: Grew $date the chapters it was '
+              'missing: ${repair.added.map((c) => c.name).join(', ')}');
+          return repair;
+        }
+        return null; // the day held every chapter repair could bring
       } on FileConflictException {
         if (attempt >= maxAttempts) rethrow;
         Log.w('⚠️ DailyFileProvider: $date changed while editing, retrying');
@@ -414,20 +441,28 @@ class DailyFileProvider extends ChangeNotifier {
     Map<String, List<TaskItem>> todosBySource, {
     required String template,
     required String todoHeaderRegex,
+    DayShape? shape,
     CarryOver carryOver = CarryOver.move,
   }) async {
     final todos = todosBySource.values.expand((t) => t).toList();
-    await updateDailyFile(targetDate, (content) {
-      var updated = content;
-      for (final todo in todos) {
-        updated = DailyContentHelper.insertAfterLastTodo(
-            updated, DailyContentHelper.todoBlock(todo), todoHeaderRegex);
-      }
-      return updated;
-    }, template: template);
+    await updateDailyFile(
+      targetDate,
+      (content) {
+        var updated = content;
+        for (final todo in todos) {
+          updated = DailyContentHelper.insertAfterLastTodo(
+              updated, DailyContentHelper.todoBlock(todo), todoHeaderRegex);
+        }
+        return updated;
+      },
+      template: template,
+      shape: shape,
+    );
 
     // What the day each todo came from does with the line it handed over: a
-    // copy is left standing, so there is nothing to write there at all.
+    // copy is left standing, so there is nothing to write there at all. A
+    // day losing a todo this way is not grown any chapter: nothing is added
+    // where a chapter's header should stand, only lines taken away.
     if (carryOver == CarryOver.copy) return;
     for (final entry in todosBySource.entries) {
       final texts = [for (final todo in entry.value) todo.text];

@@ -174,6 +174,7 @@ class IntentHandlerService {
           date,
           (content) => insertQuickAdd(content, line, type, themeProvider),
           template: themeProvider.dailyTemplate,
+          shape: themeProvider.dayShape,
         ),
         // The whole text, line breaks included.
         onAddNote: (name) {
@@ -336,6 +337,7 @@ class IntentHandlerService {
             return result.content;
           },
           template: themeProvider.dailyTemplate,
+          shape: themeProvider.dayShape,
         );
         added += addedToDay;
       }

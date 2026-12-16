@@ -275,4 +275,71 @@ void main() {
       expect(await FolderConfigService.readTemplate(store, dir), isNull);
     });
   });
+
+  group('the shape the settings add up to', () {
+    test('the shape a fresh install asks with holds together', () async {
+      final said = (await opened()).shapeCheck;
+      expect(said.sound, isTrue);
+      expect(said.warnings, isEmpty);
+    });
+
+    test('a template that buries its chapters says so, chapter by chapter',
+        () async {
+      final provider = await opened(template: '''# A day
+
+## Events
+
+## Todos
+''');
+      final said = provider.shapeCheck;
+      expect(said.sound, isFalse);
+      expect(said.findings[DayChapter.events]!.verdict,
+          ChapterVerdict.wrongLevel);
+      expect(said.findings[DayChapter.todos]!.verdict,
+          ChapterVerdict.wrongLevel);
+      // Nothing of this template stands at the top level but its own title,
+      // so no chapter of it may be written into a lived day.
+      expect(said.partOf(DayChapter.todos), isNull);
+      expect(
+          said.warnings.map((f) => f.chapter),
+          containsAll(
+              [DayChapter.events, DayChapter.todos, DayChapter.logs, DayChapter.notes]));
+    });
+
+    test('the words of the folder, not of this device, make the shape',
+        () async {
+      final provider = await opened(
+        prefsValues: {
+          AppConstants.todoHeaderRegexKey: r'^#\s+HoneyDo\s*$',
+          AppConstants.templateKey: '# HoneyDo\n',
+        },
+        folderJson: r'{"dailies": {"headers": {"todos": "^# Done$"}}}',
+        template: '# HoneyDo\n',
+      );
+      final shape = provider.dayShape;
+      // The folder's template file, which keeps no trailing newline.
+      expect(shape.template, '# HoneyDo');
+      expect(shape.patterns[DayChapter.todos], r'^# Done$');
+      // Both halves of the answer come from the folder. Had this device's
+      // memory leaked into either, its own pattern would have found its own
+      // chapter and called the shape sound.
+      expect(shape.check().findings[DayChapter.todos]!.verdict,
+          ChapterVerdict.absent);
+    });
+
+    test('an edit of the template is the shape from that moment', () async {
+      final provider = await opened();
+      expect(provider.shapeCheck.sound, isTrue);
+
+      await provider.setDailyTemplate('# A day\n\n## Todos\n');
+      expect(provider.shapeCheck.findings[DayChapter.todos]!.verdict,
+          ChapterVerdict.wrongLevel);
+
+      await provider.setDailyTemplate('# A day\n\n# Todos\n');
+      expect(provider.shapeCheck.findings[DayChapter.todos]!.trusted, isTrue);
+      // The other three are still missing from the new template: the answer
+      // is recomputed whole, not remembered from the day before.
+      expect(provider.shapeCheck.warnings.length, 3);
+    });
+  });
 }
