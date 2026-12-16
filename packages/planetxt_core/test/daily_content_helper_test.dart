@@ -1033,5 +1033,186 @@ note''';
           '# ✅ Todos\n- [ ] one\n    body\n'
           '    >> - [ ] hidden\n- [ ] brand new');
     });
+
+    test('the last of two that say the same gives itself up, when asked', () {
+      const twice = '# ✅ Todos\n- [ ] same\n    the one kept\n- [ ] same\n';
+      // A copy the app wrote stands at the end of the day, so the undo of a
+      // postponement asks for that one and leaves the older todo's body be.
+      expect(DailyContentHelper.removeUndoneTodos(twice, ['same'], last: true),
+          '# ✅ Todos\n- [ ] same\n    the one kept\n');
+      // Asked without that word it takes the first, as it always has.
+      expect(
+          DailyContentHelper.removeUndoneTodos(twice, ['same']),
+          '# ✅ Todos\n- [ ] same\n');
+    });
+  });
+
+  group('the writes a long press on one todo makes', () {
+    // The menu is opened on a row, not on a text: a day may say the same
+    // todo twice, and the row that was pressed is the row that changes.
+    const day = '# ✅ Todos\n'
+        '- [ ] Call the plumber\n'
+        '    Ask for the morning\n'
+        '- [ ] Buy milk\n';
+
+    /// The todo of [content] that stands on [line].
+    TaskItem todoAt(String content, int line) => MarkdownParser.parseTasks(
+        content).firstWhere((t) => t.line == line);
+
+    /// [content] with the todo on [line] sent to [date] (tomorrow, unless a
+    /// test cares which day).
+    String movedTo(String content, int line, [String date = '20261218']) =>
+        DailyContentHelper.markTodoMoved(content, todoAt(content, line), date);
+
+    group('hideTodo, one todo put aside', () {
+      test('the row pressed goes, not the twin that says the same', () {
+        const twice = '# ✅ Todos\n- [ ] Same text\n- [ ] Same text\n';
+        expect(DailyContentHelper.hideTodo(twice, todoAt(twice, 2)),
+            '# ✅ Todos\n- [ ] Same text\n>> - [ ] Same text\n');
+      });
+
+      test('what the todo held goes out of the day along with it', () {
+        final hidden = DailyContentHelper.hideTodo(day, todoAt(day, 1));
+        expect(
+            hidden,
+            '# ✅ Todos\n'
+            '>> - [ ] Call the plumber\n'
+            '    Ask for the morning\n'
+            '- [ ] Buy milk\n');
+        // `>>` reaches into the block on its own, and a todo the day does not
+        // show has no description to show either.
+        expect(_todosOf(hidden), ['3:Buy milk']);
+        expect(_notesOf(hidden), isEmpty);
+      });
+
+      test('a todo the day is done with is left standing', () {
+        const done = '# ✅ Todos\n- [x] Mow the shed\n';
+        // The menu says so before the write is asked for; the write says it
+        // too, so no caller has to remember to.
+        expect(DailyContentHelper.hideTodo(done, todoAt(done, 1)), done);
+      });
+
+      test('a todo the day no longer holds leaves the day alone', () {
+        // The row on the screen outlived its line: a sync carried the todo
+        // off to another device, and nothing is written over that.
+        const gone = '# ✅ Todos\n- [ ] Something else\n';
+        expect(DailyContentHelper.hideTodo(gone, TaskItem(
+            text: 'Call the plumber', isCompleted: false, line: 1)), gone);
+      });
+
+      test('a file written with CRLF keeps it', () {
+        const crlf = '# ✅ Todos\r\n- [ ] Pay the invoice\r\n';
+        expect(DailyContentHelper.hideTodo(crlf, todoAt(crlf, 1)),
+            '# ✅ Todos\r\n>> - [ ] Pay the invoice\r\n');
+      });
+    });
+
+    group('showTodoAgain, the way back', () {
+      test('the marks come off and the day is what it was', () {
+        final hidden = DailyContentHelper.hideTodo(day, todoAt(day, 1));
+        expect(DailyContentHelper.showTodoAgain(hidden, todoAt(day, 1)), day);
+      });
+
+      test('a todo put aside by hand is taken back the same way', () {
+        // Whoever wrote the mark meant the todo out of the day's sight, which
+        // is what taking it back undoes.
+        const held = '# ✅ Todos\n    >> - [ ] Buy milk\n';
+        expect(
+            DailyContentHelper.showTodoAgain(
+                held, TaskItem(text: 'Buy milk', isCompleted: false)),
+            '# ✅ Todos\n    - [ ] Buy milk\n');
+      });
+
+      test('a day that shows its todo openly writes nothing', () {
+        expect(DailyContentHelper.showTodoAgain(day, todoAt(day, 1)), day);
+      });
+    });
+
+    group('markTodoMoved, the note a day keeps', () {
+      test('the todo’s block gives way to the line that says where it went',
+          () {
+        final moved = movedTo(day, 1);
+        expect(
+            moved,
+            '# ✅ Todos\n'
+            '>> moved to 18.12.2026 - [ ] Call the plumber\n'
+            '- [ ] Buy milk\n');
+        // The body went with the todo rather than being left to stand under a
+        // todo this day no longer has.
+        expect(_todosOf(moved), ['2:Buy milk']);
+        expect(moved, isNot(contains('Ask for the morning')));
+        // And the note is prose behind a mark, which is a quotation: the day
+        // shows it, being the answer to where the todo went.
+        expect(_notesOf(moved),
+            ['>> moved to 18.12.2026 - [ ] Call the plumber']);
+      });
+
+      test('a nested todo keeps the place its nesting gave it', () {
+        const nested = '# ✅ Todos\n- [ ] outer task\n    - [ ] sub task\n';
+        expect(movedTo(nested, 2, '20260107'),
+            '# ✅ Todos\n- [ ] outer task\n'
+            '    >> moved to 07.01.2026 - [ ] sub task\n');
+      });
+
+      test('the note is read back whole, by whoever asks', () {
+        const note = '>> moved to 18.12.2026 - [ ] Call the plumber';
+        expect(MovedTodo.dateOf(note), '20261218');
+        expect(MovedTodo.todoOf(note), '- [ ] Call the plumber');
+        expect(MovedTodo.dateOf('- [ ] Call the plumber'), isNull);
+        expect(MovedTodo.todoOf('- note, no date in it'), isNull);
+      });
+
+      test('a checked todo is not sent to another day', () {
+        const done = '# ✅ Todos\n- [x] Mow the shed\n';
+        expect(movedTo(done, 1), done);
+      });
+
+      test('a file written with CRLF keeps it', () {
+        const crlf = '# ✅ Todos\r\n- [ ] Pay the invoice\r\n';
+        expect(movedTo(crlf, 1),
+            '# ✅ Todos\r\n'
+            '>> moved to 18.12.2026 - [ ] Pay the invoice\r\n');
+      });
+    });
+
+    group('restoreMovedTodo, the way back', () {
+      test('the day has the todo it gave up, body included', () {
+        final moved = movedTo(day, 1);
+        expect(DailyContentHelper.restoreMovedTodo(moved, todoAt(day, 1)), day);
+      });
+
+      test('the line comes back as it was written, bullet and all', () {
+        // Whoever writes `*` for their bullets keeps them: the note held the
+        // line itself, not a todo the app would have written.
+        const asterisk = '# ✅ Todos\n*  [ ] Call the plumber\n'
+            '    Ask for the morning\n';
+        final moved = movedTo(asterisk, 1);
+        expect(moved, '# ✅ Todos\n'
+            '>> moved to 18.12.2026 *  [ ] Call the plumber\n');
+        expect(
+            DailyContentHelper.restoreMovedTodo(moved, todoAt(asterisk, 1)),
+            asterisk);
+      });
+
+      test('the body goes deeper than the line it belongs to', () {
+        const nested = '# ✅ Todos\n- [ ] outer task\n'
+            '    - [ ] sub task\n        why it waits\n';
+        final sub = todoAt(nested, 2);
+        final moved = movedTo(nested, 2);
+        expect(
+            moved,
+            '# ✅ Todos\n- [ ] outer task\n'
+            '    >> moved to 18.12.2026 - [ ] sub task\n');
+        expect(DailyContentHelper.restoreMovedTodo(moved, sub), nested);
+      });
+
+      test('a day holding no such note is left as it was', () {
+        // Undo pressed twice, or a day whose note was merged away meanwhile.
+        expect(DailyContentHelper.restoreMovedTodo(day, todoAt(day, 1)), day);
+        final moved = movedTo(day, 1);
+        final back = DailyContentHelper.restoreMovedTodo(moved, todoAt(day, 1));
+        expect(DailyContentHelper.restoreMovedTodo(back, todoAt(day, 1)), back);
+      });
+    });
   });
 }

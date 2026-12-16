@@ -1,6 +1,7 @@
 import 'calendar_event.dart';
 import 'log.dart';
 import 'markdown_parser.dart';
+import 'moved_todo.dart';
 
 /// Bounds of a markdown section: the index of its `## Header` line and the
 /// index just past the section's last line.
@@ -457,6 +458,30 @@ class DailyContentHelper {
 
   static final RegExp _checkbox = RegExp(r'^(\s*[-*+]\s*\[)\s*[xX\s]\s*(\])');
 
+  /// The line of the todo [task] was parsed from, so a write asked to change
+  /// one todo changes that one and not whichever line it happens to find:
+  /// [TaskItem.line] when that line still holds this todo's text - whatever
+  /// its state, since a row may be tapped twice while the first tap is being
+  /// written - or, the file having moved since the row was read, the first
+  /// todo that says the same and is in the state the row showed. -1 when the
+  /// day holds no such todo, which is what a synced folder does to a screen.
+  static int _todoIndex(List<String> lines, TaskItem task) {
+    bool isTask(int i, {bool anyState = false}) {
+      final parsed = MarkdownParser.parseTasks(lines[i]);
+      return parsed.length == 1 &&
+          parsed.single.text == task.text &&
+          (anyState || parsed.single.isCompleted == task.isCompleted);
+    }
+
+    var index = task.line;
+    if (index < 0 || index >= lines.length ||
+        !isTask(index, anyState: true)) {
+      index = Iterable<int>.generate(lines.length)
+          .firstWhere(isTask, orElse: () => -1);
+    }
+    return index;
+  }
+
   /// Checks ([done]) or unchecks the todo [task] was parsed from: the one
   /// at [TaskItem.line] if it still has that text (whatever its state, so
   /// repeated taps on a row only keep the last one), or if the file changed
@@ -466,20 +491,7 @@ class DailyContentHelper {
   static String setTodoDone(String content, TaskItem task, bool done) =>
       _keepingLineEndings(content, (c) {
         final lines = c.split('\n');
-        bool isTask(int i, {bool anyState = false}) {
-          final parsed = MarkdownParser.parseTasks(lines[i]);
-          return parsed.length == 1 &&
-              parsed.single.text == task.text &&
-              (anyState || parsed.single.isCompleted == task.isCompleted);
-        }
-
-        var index = task.line;
-        if (index < 0 ||
-            index >= lines.length ||
-            !isTask(index, anyState: true)) {
-          index = Iterable<int>.generate(lines.length)
-              .firstWhere(isTask, orElse: () => -1);
-        }
+        final index = _todoIndex(lines, task);
         if (index < 0) return c;
         lines[index] = lines[index].replaceFirstMapped(
             _checkbox, (m) => '${m[1]}${done ? 'x' : ' '}${m[2]}');
@@ -490,7 +502,12 @@ class DailyContentHelper {
   /// task text: `* [ ]` bullets or extra spaces still match. Checked todos
   /// are left alone, and so is a nested todo whose todo around it stays: what
   /// is indented under a removed todo goes with it, being its description.
-  static String removeUndoneTodos(String content, List<String> todoTexts) =>
+  ///
+  /// A day that says the same todo twice gives up the first one, unless
+  /// [last] asks for the one nearest its end - which is what taking back a
+  /// todo written into a day asks for, a write that appends.
+  static String removeUndoneTodos(String content, List<String> todoTexts,
+          {bool last = false}) =>
       _keepingLineEndings(content, (c) {
         final remaining = <String, int>{};
         for (final text in todoTexts) {
@@ -498,7 +515,8 @@ class DailyContentHelper {
         }
         final lines = c.split('\n');
         final dropped = List.filled(lines.length, false);
-        for (final task in MarkdownParser.parseTasks(c)) {
+        final found = MarkdownParser.parseTasks(c).toList();
+        for (final task in last ? found.reversed : found) {
           if (task.isCompleted || task.line < 0 || task.line >= lines.length) {
             continue;
           }
@@ -547,27 +565,159 @@ class DailyContentHelper {
           final left = remaining[task.text] ?? 0;
           if (left == 0) continue;
           remaining[task.text] = left - 1;
-          // The mark goes behind the line's own indentation, so the todo keeps
-          // the place its nesting gave it.
-          final line = lines[task.line];
-          final at = line.length - line.trimLeft().length;
-          lines[task.line] = '${line.substring(0, at)}>> ${line.substring(at)}';
+          lines[task.line] = _aside(lines[task.line]);
         }
         return lines.join('\n');
       });
 
+  /// [line] behind one more mark, which stands behind the line's own
+  /// indentation so the todo keeps the place its nesting gave it.
+  static String _aside(String line) {
+    final at = line.length - line.trimLeft().length;
+    return '${line.substring(0, at)}>> ${line.substring(at)}';
+  }
+
+  /// Puts one todo aside - the one [task] was parsed from, found as
+  /// [setTodoDone] finds it - and nothing else of the day: the row a long
+  /// press was opened on is the row that goes, when a day says the same todo
+  /// twice. `>>` takes the todo and everything indented under it out of the
+  /// day's sight; the file keeps both to read and to find.
+  ///
+  /// A todo the day has done is left standing: what a day is finished with is
+  /// not put out of its sight by a menu meant for the todos still owed.
+  /// [content] is returned unchanged when the day holds no such undone todo,
+  /// which is what a todo carried away by a sync leaves a screen showing.
+  static String hideTodo(String content, TaskItem task) =>
+      _keepingLineEndings(content, (c) {
+        final lines = c.split('\n');
+        final index = _todoIndex(lines, task);
+        if (index < 0 || !_isUndoneTodo(lines[index])) return c;
+        lines[index] = _aside(lines[index]);
+        return lines.join('\n');
+      });
+
+  /// Takes one todo back from behind the marks [hideTodo] wrote: the line
+  /// becomes what stood there before they were put in front of it, so a day
+  /// shows its todo again exactly as it did. Only a line that is that todo
+  /// behind its marks is written, and a day that shows the todo openly -
+  /// which is a line with nothing to look through - is left as it was.
+  ///
+  /// A todo the day put aside by hand, behind marks of somebody's own, is
+  /// taken back the same way: the marks meant the same thing.
+  static String showTodoAgain(String content, TaskItem task) =>
+      _keepingLineEndings(content, (c) {
+        final lines = c.split('\n');
+        bool isMarked(int i) {
+          final behind = MarkdownParser.lookThroughMarks(lines[i]);
+          if (behind == lines[i]) return false;
+          final parsed = MarkdownParser.parseTasks(behind);
+          return parsed.length == 1 &&
+              !parsed.single.isCompleted &&
+              parsed.single.text == task.text;
+        }
+
+        var index = task.line;
+        if (index < 0 || index >= lines.length || !isMarked(index)) {
+          index = Iterable<int>.generate(lines.length)
+              .firstWhere(isMarked, orElse: () => -1);
+        }
+        if (index < 0) return c;
+        lines[index] = MarkdownParser.lookThroughMarks(lines[index]);
+        return lines.join('\n');
+      });
+
+  /// Whether [content] still holds an undone todo [task] was parsed from, the
+  /// way the writes above find it. Whoever is about to move a todo from one
+  /// day to another asks this of the day the todo belongs to first: the
+  /// screen that shows the row read the file a moment ago, and a folder that
+  /// has carried the todo away since should stop the write rather than have a
+  /// copy of it written into a day it was never in.
+  static bool holdsUndoneTodo(String content, TaskItem task) {
+    final lines = MarkdownParser.splitLines(content);
+    final index = _todoIndex(lines, task);
+    return index >= 0 && _isUndoneTodo(lines[index]);
+  }
+
+  /// Writes where [task] stood the note the day keeps for a todo it sent to
+  /// [date] (`yyyyMMdd`), and nothing else: the note is one line, and what
+  /// the todo held goes with it to the other day, because a day that no
+  /// longer has the todo has no business showing its notes under it.
+  ///
+  /// See [MovedTodo] for the line and why it is written to be seen.
+  static String markTodoMoved(String content, TaskItem task, String date) =>
+      _keepingLineEndings(content, (c) {
+        final lines = c.split('\n');
+        final index = _todoIndex(lines, task);
+        if (index < 0 || !_isUndoneTodo(lines[index])) return c;
+        // The todo's line and the block it holds - the same block a move
+        // takes - give way to the one line that says where they went.
+        final end = MarkdownParser.ownBlockEnd(lines, index);
+        return [
+          ...lines.sublist(0, index),
+          MovedTodo.write(lines[index], date),
+          ...lines.sublist(end),
+        ].join('\n');
+      });
+
+  /// Whether [line] is a todo the day still owes, which is what the two
+  /// writes a todo's menu makes are about; a checked todo is a finished one
+  /// and neither touches it.
+  static bool _isUndoneTodo(String line) {
+    final parsed = MarkdownParser.parseTasks(line);
+    return parsed.length == 1 && !parsed.single.isCompleted;
+  }
+
+  /// Gives back the todo a [MovedTodo] note stands for, which is what undoing
+  /// a postponed todo does to the day it was postponed from: the note becomes
+  /// the todo's line again, as it was written, with [TaskItem.description]
+  /// indented under it - the body the note dropped and the other day is
+  /// giving back at the same moment.
+  ///
+  /// The note is looked for by what it says rather than by a line number: a
+  /// note is one line where a block of several stood, so the lines below it
+  /// moved when it was written. A day holding no such note is left alone,
+  /// which is what makes this safe to run twice.
+  static String restoreMovedTodo(String content, TaskItem task) =>
+      _keepingLineEndings(content, (c) {
+        final lines = c.split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          final todo = MovedTodo.todoOf(lines[i]);
+          if (todo == null) continue;
+          final parsed = MarkdownParser.parseTasks(todo);
+          if (parsed.length != 1 || parsed.single.text != task.text) continue;
+          // The body goes deeper than the line it belongs to, which is four
+          // from the margin for a todo of the day and further in for a todo
+          // written inside another one's block.
+          final at = MarkdownParser.indentOf(todo);
+          lines.replaceRange(i, i + 1, [
+            todo,
+            ..._descriptionLines(task.description, at + 4),
+          ]);
+          return lines.join('\n');
+        }
+        return c;
+      });
+
+  /// [description] as the lines that go under an item's line, every one of
+  /// them indented by [indent] so the reader gives it to that item. The
+  /// parser trims a description, so the empty lines around one are its own
+  /// and would only add blank lines to the file on each write; the ones
+  /// between two paragraphs are kept, being what holds them apart.
+  static List<String> _descriptionLines(String description, int indent) {
+    if (description.isEmpty) return const [];
+    final pad = ' ' * indent;
+    return [
+      for (final line in description.replaceAll('\r\n', '\n').split('\n')) //
+        if (line.isNotEmpty) '$pad$line' else '',
+    ];
+  }
+
   /// [task] as the lines of a day: its `- [ ]` line with whatever it holds
   /// indented under it, so a todo written elsewhere keeps its description.
-  static String todoBlock(TaskItem task) {
-    final lines = ['- [ ] ${task.text}'];
-    if (task.description.isNotEmpty) {
-      final described = task.description.replaceAll('\r\n', '\n');
-      for (final line in described.split('\n')) {
-        lines.add(line.isEmpty ? '' : '    $line');
-      }
-    }
-    return lines.join('\n');
-  }
+  static String todoBlock(TaskItem task) => [
+        '- [ ] ${task.text}',
+        ..._descriptionLines(task.description, 4),
+      ].join('\n');
 
   /// Inserts content at the end of a section (just before the next `#`
   /// header). If no matching section exists, appends to the end of the file.

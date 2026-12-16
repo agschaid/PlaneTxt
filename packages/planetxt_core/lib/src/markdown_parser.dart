@@ -96,6 +96,12 @@ class MarkdownParser {
   /// day, which is where it stood before it was put aside.
   static int indentBehind(String line) => indentOf(_lookThrough(line).seen);
 
+  /// [line] as the reader sees it once the `>`s in front of it are looked
+  /// through: what stood there before the day was told to set it apart, which
+  /// is what a write takes back when it undoes one. A line with no mark is
+  /// itself, so a caller can tell the two apart by the answer changing.
+  static String lookThroughMarks(String line) => _lookThrough(line).seen;
+
   /// Parse tasks from markdown content, each with whatever is indented under
   /// its line as its description.
   static List<TaskItem> parseTasks(String content) {
