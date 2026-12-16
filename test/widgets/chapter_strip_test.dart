@@ -24,8 +24,26 @@ Widget screen(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
   group('ChapterStrip', () {
+    testWidgets('is silent about a day that holds its chapters',
+        (tester) async {
+      final controller = TextEditingController(text: template.trimRight());
+      await tester.pumpWidget(screen(ChapterStrip(
+        shape: shape(),
+        controller: controller,
+        onFix: (_) => fail('nothing was missing'),
+      )));
+
+      // Four chips saying where four headers stand say nothing, and are a
+      // row of chrome over every day the app opens.
+      expect(find.text('Fix headers'), findsNothing);
+      expect(find.text('Events · line 1'), findsNothing);
+      expect(find.text('Notes · line 7'), findsNothing);
+    });
+
     testWidgets('names the line each chapter of the text stands on',
         (tester) async {
+      // Logs is gone from the day, so the chips come out and say where the
+      // rest of them are.
       final controller = TextEditingController(
           text: '# 📅 Events\n- @09:00 Thing\n\n# 🗒️ Notes\na note\n');
       await tester.pumpWidget(screen(ChapterStrip(
@@ -44,19 +62,18 @@ void main() {
 
     testWidgets('reads a header where the text puts it, at any depth',
         (tester) async {
-      // A pattern is as lenient as its owner wrote it. This one reaches a
+      // A pattern is as lenient as its owner wrote it: this one reaches a
       // chapter at any depth, so the chip says where the readers find it,
       // which is where it is - not where the template would have preferred.
       final controller = TextEditingController(
-          text: '# 📅 Events\n\n## ✅ Todos\n\n# 📝 Logs\n\n# 🗒️ Notes\n');
+          text: '# 📅 Events\n\n## ✅ Todos\n\n# 🗒️ Notes\n');
       await tester.pumpWidget(screen(ChapterStrip(
         shape: shape(patterns: {...h1, DayChapter.todos: 'Todos'}),
         controller: controller,
-        onFix: (_) => fail('the text does hold its todos'),
+        onFix: (_) {},
       )));
 
       expect(find.text('Tasks · line 3'), findsOneWidget);
-      expect(find.text('Fix headers'), findsNothing);
     });
 
     testWidgets('grows the chapters the text lost, and only those',
@@ -93,25 +110,12 @@ void main() {
           ]);
     });
 
-    testWidgets('says nothing to fix when the text holds them all',
+    testWidgets('keeps quiet about a chapter the template cannot say',
         (tester) async {
-      final controller = TextEditingController(text: template.trimRight());
-      await tester.pumpWidget(screen(ChapterStrip(
-        shape: shape(),
-        controller: controller,
-        onFix: (_) => fail('nothing was missing'),
-      )));
-
-      expect(find.text('Fix headers'), findsNothing);
-      expect(find.text('Events · line 1'), findsOneWidget);
-      expect(find.text('Notes · line 7'), findsOneWidget);
-    });
-
-    testWidgets('does not promise a chapter the template cannot say',
-        (tester) async {
-      // The settings say nothing of where Todos and Notes belong: a day that
-      // lost those chapters cannot be grown them, so a button here would be a
-      // lie. The chips still say what the day lacks.
+      // The settings say nothing of where Todos and Notes belong: this day
+      // cannot be grown either, and a chip about it - with no button beside
+      // it - would sit over every day the folder holds. The settings dialogs
+      // are where that is said, and mended.
       final held = '# 📅 Events\n\n# 📝 Logs\n';
       final controller = TextEditingController(text: held);
       await tester.pumpWidget(screen(ChapterStrip(
@@ -120,11 +124,29 @@ void main() {
         onFix: (_) => fail('nothing may be grown for Todos or Notes'),
       )));
 
-      expect(find.text('Tasks · no header'), findsOneWidget);
-      expect(find.text('Notes · no header'), findsOneWidget);
-      expect(find.text('Events · line 1'), findsOneWidget);
-      expect(find.text('Logs · line 3'), findsOneWidget);
       expect(find.text('Fix headers'), findsNothing);
+      expect(find.text('Tasks · no header'), findsNothing);
+      expect(find.text('Notes · no header'), findsNothing);
+    });
+
+    testWidgets('grows what it may, and says nothing of what it may not',
+        (tester) async {
+      // The day lost its todos, which the settings can grow, and its notes,
+      // which they cannot: the one is offered, the other left to the settings.
+      final controller = TextEditingController(
+          text: '# 📅 Events\n\n# 📝 Logs\n');
+      DayRepair? grown;
+      await tester.pumpWidget(screen(ChapterStrip(
+        shape: shape(patterns: {...h1, DayChapter.notes: r'^# Ideas$'}),
+        controller: controller,
+        onFix: (repair) => grown = repair,
+      )));
+
+      await tester.tap(find.text('Fix headers'));
+      expect(grown!.added, [DayChapter.todos]);
+      expect(grown!.skipped, [DayChapter.notes]);
+      expect(grown!.content, contains('# ✅ Todos'));
+      expect(grown!.content, isNot(contains('Notes')));
     });
   });
 

@@ -36,14 +36,19 @@ String shapeVerdict(ChapterFinding finding, AppLocalizations l10n) {
 }
 
 /// The chapters of the text being typed, as chips, with the means to grow the
-/// ones it lost.
+/// ones it lost - shown only while it has lost one.
+///
+/// Where a chapter's header stands is worth saying when a header is gone, and
+/// a weight over the text every other moment, so the strip appears exactly
+/// when [DayShape.repair] has headers to write and goes when the last of them
+/// is in the text.
 ///
 /// A chip names its chapter and the line of the text its header stands on,
 /// read as the readers read it - on any line, at any depth - or says the text
 /// holds none. Both are the text's own truth, not the settings'. A chapter the
-/// settings cannot be trusted about is marked, and its tooltip says what they
-/// contradict themselves about; the day cannot be grown for it, and the
-/// settings screen is where that is mended.
+/// settings cannot be trusted about is left unmentioned here, being nothing
+/// this text can mend: the settings dialogs say what they contradict
+/// themselves about.
 ///
 /// The button hands the grown text to [onFix], where the editor keeps the pen:
 /// what grows is what is on screen, unsaved, so the person sees which headers
@@ -67,10 +72,11 @@ class ChapterStrip extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         final text = controller.text;
-        final check = shape.check();
-        // What the button would write, worked out as the chips are built: the
-        // button is there exactly when headers are missing and may be written.
+        // What the button would write decides whether anything is said at
+        // all: a day that holds its chapters hears nothing of chapters.
         final grown = shape.repair(text);
+        if (grown.added.isEmpty) return const SizedBox.shrink();
+        final check = shape.check();
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Wrap(
@@ -82,12 +88,11 @@ class ChapterStrip extends StatelessWidget {
                   finding: check.findings[chapter]!,
                   at: shape.lineOf(chapter, text),
                 ),
-              if (grown.added.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => onFix(grown),
-                  icon: const Icon(Icons.build, size: 18),
-                  label: Text(l10n.chaptersFix),
-                ),
+              TextButton.icon(
+                onPressed: () => onFix(grown),
+                icon: const Icon(Icons.build, size: 18),
+                label: Text(l10n.chaptersFix),
+              ),
             ],
           ),
         );
@@ -109,10 +114,11 @@ class _ChapterChip extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final title = chapterTitle(finding.chapter, l10n);
-    // A chapter that is not trusted keeps its chip: the day really does lack
-    // it, which is worth seeing. Only its border says that nothing here can
-    // be done about it.
-    final color = finding.trusted ? null : colors.error;
+    // The strip is over the text only while a header is gone, so the chips
+    // saying so are the thing to see. A chapter the settings cannot answer
+    // for is marked the same way and grows nothing: its tooltip is where the
+    // settings are accused, the editor being no place to mend them.
+    final color = at == null || !finding.trusted ? colors.error : null;
     return Tooltip(
       message: finding.trusted ? title : shapeVerdict(finding, l10n),
       child: Chip(

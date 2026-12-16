@@ -372,7 +372,6 @@ void main() {
         (tester) async {
       await tester.pumpWidget(day(lost));
 
-      expect(find.byType(ChapterStrip), findsOneWidget);
       expect(find.text('Events · line 1'), findsOneWidget);
       expect(find.text('Tasks · no header'), findsOneWidget);
     });
@@ -393,6 +392,9 @@ void main() {
       expect(saves, isEmpty);
       expect(find.text('Headers were added to the day: Tasks, Logs, Notes'),
           findsOneWidget);
+      // The strip has nothing left to say, and goes: it was there for the
+      // missing headers, not for the day's decoration.
+      expect(find.text('Fix headers'), findsNothing);
 
       // The grown text is a pending edit like one typed by hand, so the
       // autosave carries it to the file.
@@ -402,12 +404,12 @@ void main() {
       ]);
     });
 
-    testWidgets('a day that holds its chapters is left to itself',
+    testWidgets('a day that holds its chapters hears nothing of chapters',
         (tester) async {
       await tester.pumpWidget(day(template));
 
       expect(find.text('Fix headers'), findsNothing);
-      expect(find.text('Events · line 1'), findsOneWidget);
+      expect(find.text('Events · line 1'), findsNothing);
     });
   });
 }
