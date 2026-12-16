@@ -1077,6 +1077,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dayNotes => 'Notes';
 
   @override
+  String get todoHide => 'Masquer';
+
+  @override
+  String get todoPostpone => 'Reporter';
+
+  @override
+  String get todoMenuDone => 'Une tâche que le jour a finie reste où elle est.';
+
+  @override
+  String get todoPostponeHelp => 'Quel jour doit la prendre ?';
+
+  @override
+  String get todoHidden => 'Tâche mise de côté dans son jour';
+
+  @override
+  String todoPostponed(String date) {
+    return 'Reportée au $date';
+  }
+
+  @override
+  String todoStillInDay(String date) {
+    return 'Reportée au $date, mais son jour n’a pas été écrit et la montre encore';
+  }
+
+  @override
+  String get todoNoLongerThere => 'Cette tâche n’est plus dans le jour';
+
+  @override
   String get errorInitFailed =>
       'Impossible d’initialiser l’application. Redémarrez-la.';
 

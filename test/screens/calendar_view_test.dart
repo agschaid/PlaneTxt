@@ -3,10 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/calendar_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
+import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory tempDir;
@@ -146,6 +149,121 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('left undone'), findsNothing);
+    });
+  });
+
+  group('a long press on a todo', () {
+    /// The day the row stands in, and the later one the picker was asked for.
+    File day() => File('${tempDir.path}/Org/dailies/20271015.md');
+    File later() => File('${tempDir.path}/Org/dailies/20271018.md');
+
+    /// The calendar with the settings it reads to write a day it has not seen.
+    Future<void> pumpDayWithTodo(WidgetTester tester) async {
+      // Room for the whole screen and the snackbar under it: on the default
+      // 800x600 of a widget test the bottom of a snackbar is off the surface,
+      // and a press on its Undo lands on nothing.
+      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
+      final theme = ThemeProvider();
+      addTearDown(theme.dispose);
+      day().writeAsStringSync(
+          '# Todos\n- [ ] Call the plumber\n    ask for the morning\n');
+      provider.setSelectedDate('20271015');
+      await tester.runAsync(() => provider.ensureDailyFileLoaded('20271015'));
+      await tester.pumpWidget(ChangeNotifierProvider<DailyFileProvider>.value(
+        value: provider,
+        child: ChangeNotifierProvider<ThemeProvider>.value(
+          value: theme,
+          child: const MaterialApp(home: Scaffold(body: CalendarView())),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    /// A press whose answer is a write, and the waiting such a write needs in
+    /// a widget test: the file is a real one, which the fake clock lets
+    /// finish only between a real wait and a frame, so those are given one
+    /// after the other until the day answers [asked]. A few frames follow,
+    /// and no more than a few: pumping until settled would run out the timer
+    /// that dismisses the snackbar the write says its answer in.
+    Future<void> pressed(WidgetTester tester, Finder button,
+        bool Function() answered) async {
+      // Frames first: a snackbar that is still sliding in is not yet where
+      // its centre says it is, and a tap on it lands on nothing.
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      // Eight turns of waiting after the days have answered, which is what a
+      // write needs to get back to the screen and say what it did there.
+      for (var turn = 0, waits = 0; turn < 40 && waits < 8; turn++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 10));
+        if (answered()) waits++;
+      }
+    }
+
+    testWidgets('hides the todo of the row, and Undo shows it again',
+        (tester) async {
+      await pumpDayWithTodo(tester);
+
+      await tester.longPress(find.text('Call the plumber'));
+      await tester.pumpAndSettle();
+      await pressed(tester, find.text('Hide'),
+          () => day().readAsStringSync().contains('>> - [ ] Call'));
+
+      expect(day().readAsStringSync(),
+          '# Todos\n>> - [ ] Call the plumber\n    ask for the morning\n');
+      expect(find.text('Todo set aside in its day'), findsOneWidget);
+
+      await pressed(tester, find.text('Undo'),
+          () => !day().readAsStringSync().contains('>>'));
+
+      expect(day().readAsStringSync(),
+          '# Todos\n- [ ] Call the plumber\n    ask for the morning\n');
+      // A write leaves the provider watching its own back for two seconds;
+      // the frames run that out so no timer is left standing when the test
+      // ends.
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('postpones it to the day the picker names, and back',
+        (tester) async {
+      await pumpDayWithTodo(tester);
+
+      await tester.longPress(find.text('Call the plumber'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Postpone'));
+      await tester.pumpAndSettle();
+
+      // The picker opens on the day after the row's own: a todo is put off to
+      // a day that has not gone by.
+      expect(find.text('Which day should take it?'), findsOneWidget);
+      final picker = find.byType(DatePickerDialog);
+      await tester.tap(find.descendant(of: picker, matching: find.text('18')));
+      await tester.pumpAndSettle();
+      await pressed(tester, find.widgetWithText(TextButton, 'OK'),
+          () => day().readAsStringSync().contains('>> moved to') &&
+              later().readAsStringSync().contains('Call the plumber'));
+
+      expect(day().readAsStringSync(),
+          '# Todos\n>> moved to 18.10.2027 - [ ] Call the plumber\n');
+      // The todo arrived with what was written under it, into a day that had
+      // no file until it was asked for one.
+      expect(later().readAsStringSync(),
+          contains('- [ ] Call the plumber\n    ask for the morning'));
+      expect(find.text('Postponed to 18/10/2027'), findsOneWidget);
+
+      await pressed(tester, find.text('Undo'),
+          () => !day().readAsStringSync().contains('>>') &&
+              !later().readAsStringSync().contains('Call the plumber'));
+
+      expect(day().readAsStringSync(),
+          '# Todos\n- [ ] Call the plumber\n    ask for the morning\n');
+      expect(later().readAsStringSync(), isNot(contains('Call the plumber')));
+      await tester.pump(const Duration(seconds: 3));
     });
   });
 }

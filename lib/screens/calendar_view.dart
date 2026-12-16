@@ -255,6 +255,10 @@ class _CalendarViewState extends State<CalendarView> {
                   _openDailyEditor(context, dailyFileProvider, dateString),
               onToggleTask: (task, done) =>
                   _toggleTask(dailyFileProvider, dateString, task, done),
+              onHideTask: (task) =>
+                  _hideTask(dailyFileProvider, dateString, task),
+              onPostponeTask: (task) =>
+                  _postponeTask(dailyFileProvider, dateString, task),
               pendingTasks: _pendingTasks[dateString] ?? const {},
             ),
           ),
@@ -385,6 +389,123 @@ class _CalendarViewState extends State<CalendarView> {
       if (pending.isEmpty) _pendingTasks.remove(date);
     });
     if (error != null) _showSaveError(context, error);
+  }
+
+  /// Puts one todo out of the day's sight, with the way back in the snackbar:
+  /// what a day is not ready to look at is kept to read, not dropped.
+  Future<void> _hideTask(
+      DailyFileProvider dailyFileProvider, String date, TaskItem task) async {
+    final l10n = context.l10n;
+    Object? error;
+    var written = false;
+    try {
+      written = await dailyFileProvider.hideTodo(date, task);
+    } catch (e) {
+      error = e;
+    }
+    if (!mounted) return;
+    if (error != null) {
+      _showSaveError(context, error);
+    } else if (!written) {
+      _showTodoGone(context);
+    } else {
+      _saidWithUndo(
+          l10n.todoHidden, () => dailyFileProvider.showTodoAgain(date, task));
+    }
+  }
+
+  /// Sends one todo to a day the picker names, and offers to take it back.
+  Future<void> _postponeTask(
+      DailyFileProvider dailyFileProvider, String date, TaskItem task) async {
+    final l10n = context.l10n;
+    final from = _parseDateFromString(date);
+    final later = DateTime(from.year, from.month, from.day + 1);
+    // A todo is put off to a day that has not gone by: the picker opens the
+    // day after the row's own and offers nothing earlier. The last day the
+    // calendar can show has no later one to offer.
+    if (later.isAfter(_lastDay)) return;
+    final to = await showDatePicker(
+      context: context,
+      initialDate: later,
+      firstDate: later,
+      lastDate: _lastDay,
+      helpText: l10n.todoPostponeHelp,
+    );
+    if (to == null || !mounted) return;
+
+    final target = _formatDate(to);
+    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    final shown = _formatDisplayDate(to, l10n.dateLocale);
+    Future<bool> undo() => dailyFileProvider.undoPostpone(date, task, target);
+    TodoMove moved;
+    try {
+      moved = await dailyFileProvider.postponeTodo(
+        date,
+        task,
+        target,
+        template: themeProvider.dailyTemplate,
+        todoHeaderRegex: themeProvider.todoHeaderRegex,
+        shape: themeProvider.dayShape,
+      );
+    } catch (e) {
+      if (mounted) _showSaveError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    // Both days may be on screen, and the lines under the todo that moved
+    // changed places with the note that took its place: a state kept for a
+    // line number would be shown on another row than the one it belongs to.
+    setState(() {
+      _pendingTasks.remove(date);
+      _pendingTasks.remove(target);
+    });
+    switch (moved) {
+      case TodoMove.moved:
+        _saidWithUndo(l10n.todoPostponed(shown), undo);
+      case TodoMove.notThere:
+        _showTodoGone(context);
+      case TodoMove.leftInBoth:
+        // The todo is in the day it was sent to and still in its own: the
+        // snackbar says which half was written, and Undo settles it.
+        _saidWithUndo(l10n.todoStillInDay(shown), undo);
+    }
+  }
+
+  /// Says [message] about a write that happened, with the way back next to
+  /// it. [undo] says whether there was anything left to take back.
+  void _saidWithUndo(String message, Future<bool> Function() undo) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: SnackBarAction(
+          label: context.l10n.commonUndo,
+          onPressed: () async {
+            Object? error;
+            var undone = false;
+            try {
+              undone = await undo();
+            } catch (e) {
+              error = e;
+            }
+            if (!mounted) return;
+            if (error != null) {
+              _showSaveError(context, error);
+            } else if (!undone) {
+              _showTodoGone(context);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The row on the screen outlived its line: a folder carried the todo away
+  /// between reading the day and being asked about it, so nothing was written
+  /// over what the folder did.
+  void _showTodoGone(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.todoNoLongerThere)),
+    );
   }
 
   void _loadDailyContent(DateTime day) {

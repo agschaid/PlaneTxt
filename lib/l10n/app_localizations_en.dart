@@ -1065,6 +1065,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dayNotes => 'Notes';
 
   @override
+  String get todoHide => 'Hide';
+
+  @override
+  String get todoPostpone => 'Postpone';
+
+  @override
+  String get todoMenuDone => 'A todo the day is done with stays where it is.';
+
+  @override
+  String get todoPostponeHelp => 'Which day should take it?';
+
+  @override
+  String get todoHidden => 'Todo set aside in its day';
+
+  @override
+  String todoPostponed(String date) {
+    return 'Postponed to $date';
+  }
+
+  @override
+  String todoStillInDay(String date) {
+    return 'Postponed to $date, but its day was not written and shows it still';
+  }
+
+  @override
+  String get todoNoLongerThere => 'That todo is no longer in the day';
+
+  @override
   String get errorInitFailed =>
       'Failed to initialize the application. Please restart app.';
 

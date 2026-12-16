@@ -1785,6 +1785,54 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get dayNotes;
 
+  /// Menu item that puts a todo out of the day's sight, from a long press on a todo row
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get todoHide;
+
+  /// Menu item that sends a todo to a later day, from a long press on a todo row
+  ///
+  /// In en, this message translates to:
+  /// **'Postpone'**
+  String get todoPostpone;
+
+  /// Reason said under the greyed entries of a checked todo's menu
+  ///
+  /// In en, this message translates to:
+  /// **'A todo the day is done with stays where it is.'**
+  String get todoMenuDone;
+
+  /// Heading of the date picker that chooses the day a todo is postponed to
+  ///
+  /// In en, this message translates to:
+  /// **'Which day should take it?'**
+  String get todoPostponeHelp;
+
+  /// Snack bar after a todo was hidden, with an Undo action
+  ///
+  /// In en, this message translates to:
+  /// **'Todo set aside in its day'**
+  String get todoHidden;
+
+  /// Snack bar after a todo was sent to a later day, with an Undo action
+  ///
+  /// In en, this message translates to:
+  /// **'Postponed to {date}'**
+  String todoPostponed(String date);
+
+  /// Snack bar when a todo reached the day it was sent to while the day it came from could not be written, so the day shows it twice; offers Undo
+  ///
+  /// In en, this message translates to:
+  /// **'Postponed to {date}, but its day was not written and shows it still'**
+  String todoStillInDay(String date);
+
+  /// Snack bar when a todo was hidden or postponed but the file no longer holds it, so nothing was written
+  ///
+  /// In en, this message translates to:
+  /// **'That todo is no longer in the day'**
+  String get todoNoLongerThere;
+
   /// Error dialog message when the app could not start
   ///
   /// In en, this message translates to:

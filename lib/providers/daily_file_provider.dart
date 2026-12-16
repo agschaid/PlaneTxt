@@ -345,6 +345,93 @@ class DailyFileProvider extends ChangeNotifier {
       updateDailyFile(date,
           (content) => DailyContentHelper.setTodoDone(content, task, done));
 
+  /// Puts one todo of [date] aside, and says whether the day had it to hide:
+  /// a folder syncing underneath the screen can carry the todo away after the
+  /// row was read, and a menu that promised to hide it would be lying.
+  Future<bool> hideTodo(String date, TaskItem task) => _editDay(
+      date, (content) => DailyContentHelper.hideTodo(content, task));
+
+  /// Takes one todo of [date] back from behind the marks [hideTodo] wrote.
+  Future<bool> showTodoAgain(String date, TaskItem task) => _editDay(
+      date, (content) => DailyContentHelper.showTodoAgain(content, task));
+
+  /// Sends one todo from [from] to [to], a later day, and says what the two
+  /// days ended up holding.
+  ///
+  /// The day the todo is going to is written first, as a carried todo is: if
+  /// that write fails the todo is still where it was, whereas a todo taken
+  /// out first and not written second is a todo lost. The cost is the other
+  /// interruption, which leaves the todo in both days - [TodoMove.leftInBoth]
+  /// - rather than nowhere, and undoing the postponement puts it right.
+  ///
+  /// The day it came from is not grown any chapter - nothing is written where
+  /// a chapter's header should stand, only a line taken away - while the day
+  /// it went to is written without having been read, so [shape] grows its
+  /// todos chapter first when that day lost it.
+  Future<TodoMove> postponeTodo(
+    String from,
+    TaskItem task,
+    String to, {
+    required String template,
+    required String todoHeaderRegex,
+    DayShape? shape,
+  }) async {
+    // Asked of the day the todo belongs to before either day is written: a
+    // row on the screen outlived its line when a folder carried the todo away,
+    // and the answer to that is to say so, not to write a todo into a later
+    // day that never had one.
+    final day = await getDailyFile(from);
+    if (day == null ||
+        !DailyContentHelper.holdsUndoneTodo(day.content, task)) {
+      return TodoMove.notThere;
+    }
+    await updateDailyFile(
+      to,
+      (content) => DailyContentHelper.insertAfterLastTodo(
+          content, DailyContentHelper.todoBlock(task), todoHeaderRegex),
+      template: template,
+      shape: shape,
+    );
+    final marked = await _editDay(
+        from, (content) => DailyContentHelper.markTodoMoved(content, task, to));
+    return marked ? TodoMove.moved : TodoMove.leftInBoth;
+  }
+
+  /// Brings a todo [postponeTodo] sent away back to the day it came from: the
+  /// note it left becomes the todo's line and body again, and the day it was
+  /// sent to loses it.
+  ///
+  /// The day it came from speaks first: unless its note is still there to
+  /// take back, nothing is taken out of the other day, so an undo that comes
+  /// too late - the day merged, the todo moved on - changes no file at all
+  /// rather than losing the todo on the way.
+  Future<bool> undoPostpone(String from, TaskItem task, String to) async {
+    final restored = await _editDay(
+        from, (content) => DailyContentHelper.restoreMovedTodo(content, task));
+    if (!restored) return false;
+    // The copy this app wrote stands at the end of the day's todos, so the
+    // undo asks for the last of them even when the day says the same twice.
+    await _editDay(to, (content) => DailyContentHelper.removeUndoneTodos(
+        content, [task.text], last: true));
+    return true;
+  }
+
+  /// [edit] applied to [date] through the day's own queue, and whether it
+  /// had anything to write there. The writes of a todo's menu are blind ones
+  /// like a quick-add is: the row was read a moment ago and the file may not
+  /// be what it was, so each is told to change the todo it means or leave the
+  /// day alone.
+  Future<bool> _editDay(
+      String date, String Function(String content) edit) async {
+    var written = false;
+    await updateDailyFile(date, (content) {
+      final updated = edit(content);
+      written |= updated != content;
+      return updated;
+    });
+    return written;
+  }
+
   /// The latest day before [date] that has undone todos, with them.
   ({String date, List<TaskItem> todos})? latestUndoneBefore(String date) {
     for (final file in _dailyFiles) {
@@ -591,4 +678,25 @@ class DailyFileProvider extends ChangeNotifier {
     Log.i('📅 DailyFileProvider: Disposed');
     super.dispose();
   }
+}
+
+/// What asking one day for a todo it showed on a row ended up writing.
+///
+/// A todo is moved between two files, and two writes are two chances to be
+/// interrupted on the way - a folder syncing, a permission revoked, the app
+/// killed. Saying which of the days changed is what lets the screen tell the
+/// truth about it, and offer the way back where there is one to offer.
+enum TodoMove {
+  /// The todo is in the day it was sent to, and the day it came from keeps a
+  /// note saying so.
+  moved,
+
+  /// The day no longer had that todo, so no file was written and there is
+  /// nothing to take back.
+  notThere,
+
+  /// The todo reached the day it was sent to, but the day it came from was
+  /// not written: the todo stands in both days until undone, which is too
+  /// much rather than nothing, and says so.
+  leftInBoth,
 }

@@ -19,6 +19,12 @@ class DailyContentView extends StatelessWidget {
   /// Checks or unchecks a task, on a tap on its row.
   final void Function(TaskItem task, bool done)? onToggleTask;
 
+  /// Puts a task aside, and sends it to a later day: what the long press on a
+  /// row offers. Left out where a day is shown but not owed - a week that is
+  /// read rather than worked on - and then a long press answers with nothing.
+  final void Function(TaskItem task)? onHideTask;
+  final void Function(TaskItem task)? onPostponeTask;
+
   /// Tasks being saved, by line: shown in the state they are being saved
   /// with, not the one still on disk.
   final Map<int, bool> pendingTasks;
@@ -30,6 +36,8 @@ class DailyContentView extends StatelessWidget {
     required this.rules,
     this.onOpenEditor,
     this.onToggleTask,
+    this.onHideTask,
+    this.onPostponeTask,
     this.pendingTasks = const {},
   });
 
@@ -50,6 +58,8 @@ class DailyContentView extends StatelessWidget {
           dailyFileProvider: dailyFileProvider,
           dateString: dateString,
           onToggleTask: onToggleTask,
+          onHideTask: onHideTask,
+          onPostponeTask: onPostponeTask,
           pendingTasks: pendingTasks,
         ),
         const SizedBox(height: 12),
@@ -154,6 +164,12 @@ class TasksSection extends StatelessWidget {
   final DailyFileProvider dailyFileProvider;
   final String dateString;
   final void Function(TaskItem task, bool done)? onToggleTask;
+
+  /// Puts a todo aside, and sends it to a later day: what the long press on
+  /// a row offers. Left out where a day is shown but not owed - a week that
+  /// is read, not worked on.
+  final void Function(TaskItem task)? onHideTask;
+  final void Function(TaskItem task)? onPostponeTask;
   final Map<int, bool> pendingTasks;
 
   const TasksSection({
@@ -161,6 +177,8 @@ class TasksSection extends StatelessWidget {
     required this.dailyFileProvider,
     required this.dateString,
     this.onToggleTask,
+    this.onHideTask,
+    this.onPostponeTask,
     this.pendingTasks = const {},
   });
 
@@ -181,6 +199,9 @@ class TasksSection extends StatelessWidget {
           saving: pendingTasks.containsKey(task.line),
           onToggle:
               onToggleTask == null ? null : () => onToggleTask!(task, !done),
+          onHide: onHideTask == null ? null : () => onHideTask!(task),
+          onPostpone:
+              onPostponeTask == null ? null : () => onPostponeTask!(task),
         );
       }).toList(),
     );
@@ -198,64 +219,148 @@ class _TaskRow extends StatelessWidget {
   final bool saving;
   final VoidCallback? onToggle;
 
+  /// The two things a long press on the row offers. With neither, the row is
+  /// only read, and a press answers with nothing rather than with a menu of
+  /// greyed lines.
+  final VoidCallback? onHide;
+  final VoidCallback? onPostpone;
+
   const _TaskRow({
     required this.text,
     this.description = '',
     required this.done,
     this.saving = false,
     this.onToggle,
+    this.onHide,
+    this.onPostpone,
   });
+
+  static const String _hideChoice = 'hide';
+  static const String _postponeChoice = 'postpone';
+
+  /// The menu of one todo, opened where the row stands.
+  ///
+  /// A todo the day is done with gets its menu too, with both entries greyed
+  /// and the reason said: a long press that answers nothing looks like a row
+  /// that was missed, and one that acted on a finished todo would hide or
+  /// move what the day has closed.
+  Future<void> _openMenu(BuildContext context) async {
+    final row = context.findRenderObject();
+    if (row is! RenderBox || !row.hasSize) return;
+    final screen = Overlay.of(context).context.findRenderObject();
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    // A greyed line says itself that it is no choice: a menu item's own
+    // disabled colour does not reach into the tile put inside it.
+    final dim = done ? colors.onSurface.withValues(alpha: .38) : null;
+
+    PopupMenuItem<String> entry(
+            String value, IconData icon, String label) =>
+        PopupMenuItem(
+          value: value,
+          enabled: !done,
+          child: ListTile(
+            leading: Icon(icon, color: dim),
+            title: Text(label, style: dim == null ? null : TextStyle(color: dim)),
+          ),
+        );
+
+    final at = row.localToGlobal(Offset.zero);
+    final chosen = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & row.size,
+        Offset.zero &
+            (screen is RenderBox && screen.hasSize ? screen.size : row.size),
+      ),
+      items: [
+        entry(_hideChoice, Icons.visibility_off_outlined, l10n.todoHide),
+        entry(_postponeChoice, Icons.more_time, l10n.todoPostpone),
+        if (done) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            enabled: false,
+            child: Text(
+              l10n.todoMenuDone,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: dim),
+            ),
+          ),
+        ],
+      ],
+    );
+    if (!context.mounted) return;
+    switch (chosen) {
+      case _hideChoice:
+        onHide?.call();
+      case _postponeChoice:
+        onPostpone?.call();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final canAsk = onHide != null || onPostpone != null;
     return Semantics(
       checked: done,
-      child: InkWell(
-        onTap: onToggle,
-        borderRadius: BorderRadius.circular(4),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: AutoDirection(
-            text: text,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  done ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 20,
-                  color: done ? colors.secondary : colors.error,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      InlineMarkdown(
-                        data: text,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              decoration:
-                                  done ? TextDecoration.lineThrough : null,
-                              color: done ? colors.onSurfaceVariant : null,
-                            ),
-                      ),
-                      if (description.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        _Description(data: description, done: done),
-                      ],
-                    ],
+      // The menu opens where the row stands, so it is opened from a context
+      // that has the row's own box: the one under the line the row is drawn
+      // behind, rather than the one above it, which holds every row of the
+      // day.
+      child: Builder(
+        builder: (row) => InkWell(
+          onTap: onToggle,
+          onLongPress: canAsk ? () => _openMenu(row) : null,
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: AutoDirection(
+              text: text,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    done ? Icons.check_box : Icons.check_box_outline_blank,
+                    size: 20,
+                    color: done ? colors.secondary : colors.error,
                   ),
-                ),
-                if (saving)
-                  const Padding(
-                    padding: EdgeInsetsDirectional.only(start: 8, top: 2),
-                    child: SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        InlineMarkdown(
+                          data: text,
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    decoration: done
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color:
+                                        done ? colors.onSurfaceVariant : null,
+                                  ),
+                        ),
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          _Description(data: description, done: done),
+                        ],
+                      ],
                     ),
                   ),
-              ],
+                  if (saving)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(start: 8, top: 2),
+                      child: SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

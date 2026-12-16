@@ -14,6 +14,8 @@ void main() {
   late Directory tempDir;
   late DailyFileProvider provider;
   late List<({String text, bool done})> toggles;
+  late List<String> hides;
+  late List<String> postpones;
   late int editorOpenings;
 
   const date = '20261011';
@@ -38,6 +40,8 @@ void main() {
         '# Notes\nidea');
     provider = DailyFileProvider();
     toggles = [];
+    hides = [];
+    postpones = [];
     editorOpenings = 0;
   });
 
@@ -46,7 +50,10 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  Future<void> pumpDay(WidgetTester tester, {FreeTextRules? rules}) async {
+  /// The day, with or without the menu a long press opens on a todo row: a
+  /// week that is only read passes neither callback.
+  Future<void> pumpDay(WidgetTester tester,
+      {FreeTextRules? rules, bool menu = true}) async {
     await tester.runAsync(() => provider.ensureDailyFileLoaded(date));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -58,6 +65,8 @@ void main() {
             onOpenEditor: () => editorOpenings++,
             onToggleTask: (task, done) =>
                 toggles.add((text: task.text, done: done)),
+            onHideTask: menu ? (task) => hides.add(task.text) : null,
+            onPostponeTask: menu ? (task) => postpones.add(task.text) : null,
           ),
         ),
       ),
@@ -77,6 +86,61 @@ void main() {
       (text: 'call mom', done: false),
     ]);
     expect(editorOpenings, 0);
+  });
+
+  testWidgets('a long press on a todo asks what to do with it', (tester) async {
+    await pumpDay(tester);
+
+    await tester.longPress(find.text('buy milk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hide'), findsOneWidget);
+    expect(find.text('Postpone'), findsOneWidget);
+    // Nothing to apologise for: the day still owes this one.
+    expect(find.text('A todo the day is done with stays where it is.'),
+        findsNothing);
+
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+
+    expect(hides, ['buy milk']);
+    expect(postpones, isEmpty);
+    expect(toggles, isEmpty);
+  });
+
+  testWidgets('a checked todo is offered nothing, and is told why',
+      (tester) async {
+    await pumpDay(tester);
+
+    await tester.longPress(find.text('call mom'));
+    await tester.pumpAndSettle();
+
+    // The menu comes, so the press is not mistaken for a row that was missed
+    // - and says what it will not do.
+    expect(find.text('Hide'), findsOneWidget);
+    expect(find.text('Postpone'), findsOneWidget);
+    expect(find.text('A todo the day is done with stays where it is.'),
+        findsOneWidget);
+
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+
+    // Greyed, so the press asks for nothing and the menu stays where it was.
+    expect(hides, isEmpty);
+    expect(postpones, isEmpty);
+    expect(toggles, isEmpty);
+    expect(find.text('Postpone'), findsOneWidget);
+  });
+
+  testWidgets('a todo of a day that is only read is pressed in silence',
+      (tester) async {
+    await pumpDay(tester, menu: false);
+
+    await tester.longPress(find.text('buy milk'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hide'), findsNothing);
+    expect(find.text('Postpone'), findsNothing);
   });
 
   testWidgets('a todo being saved shows its new state and a spinner',

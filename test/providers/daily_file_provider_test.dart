@@ -430,4 +430,151 @@ a line of a sub-chapter
       expect(provider.latestUndoneBefore('20261011')?.date, '20261009');
     });
   });
+
+  group('the writes of a todo menu', () {
+    test('hiding takes the todo out of the day, and undo puts it back',
+        () async {
+      daily('20261011')
+          .writeAsStringSync('# Todos\n- [ ] a\n    its note\n- [ ] b\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').first;
+
+      expect(await provider.hideTodo('20261011', task), isTrue);
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n>> - [ ] a\n    its note\n- [ ] b\n');
+      expect(provider.getTasks('20261011').map((t) => t.text), ['b']);
+
+      expect(await provider.showTodoAgain('20261011', task), isTrue);
+      expect(
+          daily('20261011').readAsStringSync(), '# Todos\n- [ ] a\n    its note\n- [ ] b\n');
+      expect(provider.getTasks('20261011').map((t) => t.text), ['a', 'b']);
+    });
+
+    test('a todo the folder carried away is hidden nowhere', () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+      // The row on the screen outlived its line.
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] written by another\n');
+
+      expect(await provider.hideTodo('20261011', task), isFalse);
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] written by another\n');
+    });
+
+    test('postponing writes both days: the todo there, its note here',
+        () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] Call the plumber\n'
+          '    ask for the morning\n- [ ] Buy milk\n');
+      daily('20261018')
+          .writeAsStringSync('# Todos\n- [ ] Later thing\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').first;
+
+      expect(
+          await provider.postponeTodo('20261011', task, '20261018',
+              template: template, todoHeaderRegex: todoHeader),
+          TodoMove.moved);
+
+      // The body went with the todo rather than being left under a todo this
+      // day no longer has.
+      expect(
+          daily('20261018').readAsStringSync(),
+          '# Todos\n- [ ] Later thing\n- [ ] Call the plumber\n'
+          '    ask for the morning');
+      expect(
+          daily('20261011').readAsStringSync(),
+          '# Todos\n>> moved to 18.10.2026 - [ ] Call the plumber\n'
+          '- [ ] Buy milk\n');
+      // The todo is the other day's now: this one has it neither to carry
+      // over nor to count.
+      expect(provider.getTasks('20261011').map((t) => t.text), ['Buy milk']);
+      expect(provider.getTasks('20261018').map((t) => t.text),
+          ['Later thing', 'Call the plumber']);
+    });
+
+    test('postponing into a day with no file writes it from the template',
+        () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] Call the plumber\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+
+      expect(
+          await provider.postponeTodo('20261011', task, '20261018',
+              template: template, todoHeaderRegex: todoHeader),
+          TodoMove.moved);
+
+      expect(daily('20261018').readAsStringSync(),
+          '# Todos\n\n- [ ] Call the plumber');
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n>> moved to 18.10.2026 - [ ] Call the plumber\n');
+    });
+
+    test('a todo the folder carried away is postponed nowhere', () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n');
+      daily('20261018').writeAsStringSync('# Todos\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] written by another\n');
+
+      expect(
+          await provider.postponeTodo('20261011', task, '20261018',
+              template: template, todoHeaderRegex: todoHeader),
+          TodoMove.notThere);
+      // Neither day was opened for the question, so neither was left holding
+      // a todo it was never given.
+      expect(daily('20261018').readAsStringSync(), '# Todos\n');
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] written by another\n');
+    });
+
+    test('a todo stays home when the day it was sent to cannot be written',
+        () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n');
+      // A directory where the target file should go: every write fails.
+      Directory('${tempDir.path}/Org/dailies/20261018.md').createSync();
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+
+      await expectLater(
+          provider.postponeTodo('20261011', task, '20261018',
+              template: template, todoHeaderRegex: todoHeader),
+          throwsA(anything));
+      // The todo is where it was, with no note saying it went anywhere: a
+      // todo taken out first and not written second is a todo lost.
+      expect(daily('20261011').readAsStringSync(), '# Todos\n- [ ] a\n');
+    });
+
+    test('undoing a postponement gives both days what they had', () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] Call the plumber\n'
+          '    ask for the morning\n- [ ] Buy milk\n');
+      daily('20261018')
+          .writeAsStringSync('# Todos\n- [ ] Later thing\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').first;
+      await provider.postponeTodo('20261011', task, '20261018',
+          template: template, todoHeaderRegex: todoHeader);
+
+      expect(
+          await provider.undoPostpone('20261011', task, '20261018'), isTrue);
+
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] Call the plumber\n    ask for the morning\n'
+          '- [ ] Buy milk\n');
+      expect(daily('20261018').readAsStringSync(), '# Todos\n- [ ] Later thing');
+    });
+
+    test('an undo too late to find its note changes no file', () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n');
+      daily('20261018').writeAsStringSync('# Todos\n- [ ] a\n');
+      final task = MarkdownParser.parseTasks('# Todos\n- [ ] a\n').single;
+
+      // Whoever reads the day first decides: unless the note is still there
+      // to take back, nothing is taken out of the other day either.
+      expect(
+          await provider.undoPostpone('20261011', task, '20261018'), isFalse);
+      expect(daily('20261011').readAsStringSync(), '# Todos\n- [ ] a\n');
+      expect(daily('20261018').readAsStringSync(), '# Todos\n- [ ] a\n');
+    });
+  });
 }
