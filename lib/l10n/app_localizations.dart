@@ -560,6 +560,67 @@ abstract class AppLocalizations {
   /// **'Invalid regex pattern: {error}'**
   String headersInvalid(String error);
 
+  /// Chip above the day's editor: the chapter and the line of the file its header stands on
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter} · line {line}'**
+  String chapterAtLine(String chapter, int line);
+
+  /// Chip above the day's editor for the chapter whose header the file does not hold
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter} · no header'**
+  String chapterNoHeader(String chapter);
+
+  /// Button above the day's editor: write the headers of the chapters this day lost
+  ///
+  /// In en, this message translates to:
+  /// **'Fix headers'**
+  String get chaptersFix;
+
+  /// Snack bar after the lost chapter headers were written into the day
+  ///
+  /// In en, this message translates to:
+  /// **'Headers were added to the day: {chapters}'**
+  String chaptersFixed(String chapters);
+
+  /// Line under the template and pattern settings when every chapter can be grown
+  ///
+  /// In en, this message translates to:
+  /// **'These settings add up: a day that lost one of the four chapters is grown its header.'**
+  String get shapeSound;
+
+  /// Warning under the template and pattern settings: a chapter is nowhere in the template
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter}: the template holds no header the pattern finds, so a day that lost it cannot be grown one.'**
+  String shapeVerdictAbsent(String chapter);
+
+  /// Warning under the template and pattern settings: a chapter of the template stands below the top level
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter}: line {line} of the template, {header}, is a chapter under another chapter, which is not where a day holds its chapters.'**
+  String shapeVerdictWrongLevel(String chapter, int line, String header);
+
+  /// Warning under the template and pattern settings: two patterns name one header of the template
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter}: line {line} of the template, {header}, answers to {other} first, so it would be grown for that chapter and leave this one missing.'**
+  String shapeVerdictShared(
+      String chapter, int line, String header, String other);
+
+  /// Warning under the template and pattern settings: a pattern answers to two chapters of the template
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter}: two chapters of the template answer to this pattern; only line {line}, {header}, is grown.'**
+  String shapeVerdictAmbiguous(String chapter, int line, String header);
+
+  /// Warning under the template and pattern settings: the typed regex does not compile
+  ///
+  /// In en, this message translates to:
+  /// **'{chapter}: this pattern is no expression at all, so nothing counts as this chapter and nothing can be grown for it.'**
+  String shapeVerdictBroken(String chapter);
+
   /// Settings switch title: only the notes chapter holds the lines of a day that carry no note marker
   ///
   /// In en, this message translates to:

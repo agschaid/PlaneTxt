@@ -6,6 +6,7 @@ import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
+import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 
 enum EditorMode {
@@ -40,6 +41,12 @@ class MarkdownEditor extends StatefulWidget {
   final bool showSaveButton;
   final String? saveSuccessMessage;
 
+  /// The chapters a day of this folder is meant to have. The editors of a day
+  /// pass it and gain a strip of chips over the text, saying where each
+  /// chapter's header stands and growing the chapters the text lost; a note
+  /// has no chapters and passes nothing.
+  final DayShape? dayShape;
+
   const MarkdownEditor({
     super.key,
     required this.initialContent,
@@ -49,6 +56,7 @@ class MarkdownEditor extends StatefulWidget {
     this.onSaveCopy,
     required this.title,
     required this.hintText,
+    this.dayShape,
     this.mode = EditorMode.embedded,
     this.showHeaderButton = true,
     this.showCodeButton = true,
@@ -169,6 +177,25 @@ class MarkdownEditorState extends State<MarkdownEditor>
     _applyingExternal = false;
     _savedContent = text;
     _hasChanges = false;
+  }
+
+  /// Write the headers of the chapters this text lost, as the shape trusts
+  /// them: the text on screen only, which becomes a pending edit like one
+  /// typed by hand. The day is then written by the editor's own rules, after
+  /// the person has seen in the chips what grew.
+  void _growChapters(DayRepair grown) {
+    final offset =
+        _controller.selection.baseOffset.clamp(0, grown.content.length);
+    _controller.value = TextEditingValue(
+      text: grown.content,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final names =
+        grown.added.map((chapter) => chapterTitle(chapter, l10n)).join(', ');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.chaptersFixed(names))));
   }
 
   void _onTextChanged() {
@@ -378,6 +405,13 @@ class MarkdownEditorState extends State<MarkdownEditor>
           ),
         ),
         const SizedBox(height: 8),
+
+        if (widget.dayShape != null)
+          ChapterStrip(
+            shape: widget.dayShape!,
+            controller: _controller,
+            onFix: _growChapters,
+          ),
 
         // Text editor
         Expanded(

@@ -266,6 +266,54 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String chapterAtLine(String chapter, int line) {
+    return '$chapter · line $line';
+  }
+
+  @override
+  String chapterNoHeader(String chapter) {
+    return '$chapter · no header';
+  }
+
+  @override
+  String get chaptersFix => 'Fix headers';
+
+  @override
+  String chaptersFixed(String chapters) {
+    return 'Headers were added to the day: $chapters';
+  }
+
+  @override
+  String get shapeSound =>
+      'These settings add up: a day that lost one of the four chapters is grown its header.';
+
+  @override
+  String shapeVerdictAbsent(String chapter) {
+    return '$chapter: the template holds no header the pattern finds, so a day that lost it cannot be grown one.';
+  }
+
+  @override
+  String shapeVerdictWrongLevel(String chapter, int line, String header) {
+    return '$chapter: line $line of the template, $header, is a chapter under another chapter, which is not where a day holds its chapters.';
+  }
+
+  @override
+  String shapeVerdictShared(
+      String chapter, int line, String header, String other) {
+    return '$chapter: line $line of the template, $header, answers to $other first, so it would be grown for that chapter and leave this one missing.';
+  }
+
+  @override
+  String shapeVerdictAmbiguous(String chapter, int line, String header) {
+    return '$chapter: two chapters of the template answer to this pattern; only line $line, $header, is grown.';
+  }
+
+  @override
+  String shapeVerdictBroken(String chapter) {
+    return '$chapter: this pattern is no expression at all, so nothing counts as this chapter and nothing can be grown for it.';
+  }
+
+  @override
   String get contentNotesInChapterTitle =>
       'Limit unmarked notes to the Notes chapter';
 

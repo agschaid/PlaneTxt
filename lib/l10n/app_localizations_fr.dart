@@ -268,6 +268,54 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String chapterAtLine(String chapter, int line) {
+    return '$chapter · ligne $line';
+  }
+
+  @override
+  String chapterNoHeader(String chapter) {
+    return '$chapter · sans en-tête';
+  }
+
+  @override
+  String get chaptersFix => 'Corriger les en-têtes';
+
+  @override
+  String chaptersFixed(String chapters) {
+    return 'Des en-têtes ont été ajoutés au jour : $chapters';
+  }
+
+  @override
+  String get shapeSound =>
+      'Ces réglages se tiennent : un jour qui a perdu l’un des quatre chapitres en retrouve l’en-tête.';
+
+  @override
+  String shapeVerdictAbsent(String chapter) {
+    return '$chapter : le modèle ne contient aucun en-tête que l’expression trouve ; un jour qui l’a perdu ne peut pas en recevoir un.';
+  }
+
+  @override
+  String shapeVerdictWrongLevel(String chapter, int line, String header) {
+    return '$chapter : la ligne $line du modèle, $header, est un chapitre sous un autre chapitre ; ce n’est pas là qu’un jour tient ses chapitres.';
+  }
+
+  @override
+  String shapeVerdictShared(
+      String chapter, int line, String header, String other) {
+    return '$chapter : la ligne $line du modèle, $header, répond d’abord à $other ; elle serait écrite pour ce chapitre-là et laisserait l’autre sans en-tête.';
+  }
+
+  @override
+  String shapeVerdictAmbiguous(String chapter, int line, String header) {
+    return '$chapter : deux chapitres du modèle répondent à cette expression ; seule la ligne $line, $header, est écrite.';
+  }
+
+  @override
+  String shapeVerdictBroken(String chapter) {
+    return '$chapter : cette expression n’en est pas une ; rien ne compte comme ce chapitre et rien ne peut y être écrit.';
+  }
+
+  @override
   String get contentNotesInChapterTitle =>
       'Limiter les notes non marquées au chapitre Notes';
 

@@ -11,6 +11,7 @@ import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
+import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt/widgets/theme_selector.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
@@ -177,6 +178,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 title: l10n.headersTodoTitle,
                 regex: tp.todoHeaderRegex,
                 onTap: () => showHeaderRegexDialog(context, tp,
+                    chapter: DayChapter.todos,
                     title: l10n.headersTodoTitle,
                     currentRegex: tp.todoHeaderRegex,
                     description: l10n.headersTodoDescription,
@@ -191,6 +193,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 title: l10n.headersEventTitle,
                 regex: tp.eventHeaderRegex,
                 onTap: () => showHeaderRegexDialog(context, tp,
+                    chapter: DayChapter.events,
                     title: l10n.headersEventTitle,
                     currentRegex: tp.eventHeaderRegex,
                     description: l10n.headersEventDescription,
@@ -205,6 +208,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 title: l10n.headersLogTitle,
                 regex: tp.logHeaderRegex,
                 onTap: () => showHeaderRegexDialog(context, tp,
+                    chapter: DayChapter.logs,
                     title: l10n.headersLogTitle,
                     currentRegex: tp.logHeaderRegex,
                     description: l10n.headersLogDescription,
@@ -219,6 +223,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 title: l10n.headersNotesTitle,
                 regex: tp.notesHeaderRegex,
                 onTap: () => showHeaderRegexDialog(context, tp,
+                    chapter: DayChapter.notes,
                     title: l10n.headersNotesTitle,
                     currentRegex: tp.notesHeaderRegex,
                     description: l10n.headersNotesDescription,
@@ -383,24 +388,36 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
         title: Text(l10n.prefsDailyTemplateTitle),
         content: SizedBox(
           width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l10n.prefsDailyTemplateDescription,
-                style: const TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                maxLines: 10,
-                decoration: const InputDecoration(
-                  hintText: '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
-                  border: OutlineInputBorder(),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.prefsDailyTemplateDescription,
+                  style: const TextStyle(fontSize: 14),
                 ),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
-            ],
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  maxLines: 10,
+                  decoration: const InputDecoration(
+                    hintText: '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
+                    border: OutlineInputBorder(),
+                  ),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+                // A template is read two ways - as the fresh day it writes and
+                // as the chapters a lost one is grown from - and only the
+                // patterns say which lines are which. So they are asked here,
+                // of the text as it is being typed.
+                AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) => ShapeCheckSummary(
+                    shape: themeProvider.shapeWith(template: controller.text),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [

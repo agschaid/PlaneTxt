@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/utils/exceptions.dart';
+import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 
@@ -35,7 +36,7 @@ void main() {
     }
   }
 
-  Widget editor({String initial = ''}) {
+  Widget editor({String initial = '', DayShape? dayShape}) {
     disk.value = initial;
     return MaterialApp(
       home: ValueListenableBuilder<String?>(
@@ -48,6 +49,7 @@ void main() {
           onSaveCopy: (content) async => copies.add(content),
           title: 'Test',
           hintText: '',
+          dayShape: dayShape,
           mode: EditorMode.fullscreen,
         ),
       ),
@@ -337,6 +339,75 @@ void main() {
       await pressEnter(tester, 'hello');
 
       expect(editorText(tester), 'hello\n');
+    });
+  });
+
+  group('MarkdownEditor chapters', () {
+    const template = '# 📅 Events\n\n# ✅ Todos\n\n# 📝 Logs\n\n# 🗒️ Notes\n';
+    final dayShape = DayShape(
+      template: template,
+      patterns: const {
+        DayChapter.events: r'^#\s+.*Events?',
+        DayChapter.todos: r'^#\s+.*Todos?',
+        DayChapter.logs: r'^#\s+.*Logs?',
+        DayChapter.notes: r'^#\s+.*Notes?',
+      },
+    );
+
+    /// The editor of a day of this shape, as the day screen opens it.
+    Widget day(String initial) => editor(initial: initial, dayShape: dayShape);
+
+    // A day whose todos, logs and notes headers are gone: written elsewhere,
+    // or grown from an older template.
+    const lost = '# 📅 Events\n- @09:00 Thing\n';
+
+    testWidgets('a note, which has no chapters, shows no strip',
+        (tester) async {
+      await tester.pumpWidget(editor(initial: 'a note'));
+
+      expect(find.byType(ChapterStrip), findsNothing);
+    });
+
+    testWidgets('the strip says where each chapter of the day stands',
+        (tester) async {
+      await tester.pumpWidget(day(lost));
+
+      expect(find.byType(ChapterStrip), findsOneWidget);
+      expect(find.text('Events · line 1'), findsOneWidget);
+      expect(find.text('Tasks · no header'), findsOneWidget);
+    });
+
+    testWidgets('fixing the headers grows the text, which is then saved',
+        (tester) async {
+      await tester.pumpWidget(day(lost));
+
+      await tester.tap(find.text('Fix headers'));
+      await tester.pump();
+
+      // The headers are in the editor, and the day is not written until the
+      // editor's own saving runs: what grew is seen before it is made so.
+      expect(
+          editorText(tester),
+          '# 📅 Events\n- @09:00 Thing\n\n'
+          '# ✅ Todos\n\n# 📝 Logs\n\n# 🗒️ Notes\n');
+      expect(saves, isEmpty);
+      expect(find.text('Headers were added to the day: Tasks, Logs, Notes'),
+          findsOneWidget);
+
+      // The grown text is a pending edit like one typed by hand, so the
+      // autosave carries it to the file.
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(saves.map((save) => save.content), [
+        '# 📅 Events\n- @09:00 Thing\n\n# ✅ Todos\n\n# 📝 Logs\n\n# 🗒️ Notes\n'
+      ]);
+    });
+
+    testWidgets('a day that holds its chapters is left to itself',
+        (tester) async {
+      await tester.pumpWidget(day(template));
+
+      expect(find.text('Fix headers'), findsNothing);
+      expect(find.text('Events · line 1'), findsOneWidget);
     });
   });
 }

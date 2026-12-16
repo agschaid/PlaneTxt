@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
+import 'package:planetxt_core/planetxt_core.dart';
+import 'package:provider/provider.dart';
 
 class DailyEditorFullscreen extends StatefulWidget {
   final String date;
@@ -28,12 +31,19 @@ class DailyEditorFullscreenState extends State<DailyEditorFullscreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // The chapters this folder's days are meant to have, read as they stand:
+    // an edit in Settings reaches an open editor too, since what it says about
+    // a chapter is only true of the words behind it now.
+    final dayShape = context.select<ThemeProvider, DayShape>(
+      (themeProvider) => themeProvider.dayShape,
+    );
     return MarkdownEditor(
       initialContent: widget.initialContent,
       diskContent: widget.diskContent,
       onSave: widget.onSave,
       onAutoSave: widget.onAutoSave,
       onSaveCopy: widget.onSaveCopy,
+      dayShape: dayShape,
       title: l10n.editorDailyTitle(_formatDate(widget.date)),
       hintText: l10n.editorDailyHint,
       mode: EditorMode.fullscreen,

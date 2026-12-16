@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/widgets/chapter_strip.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 class HeaderPatternTile extends StatelessWidget {
   final IconData icon;
@@ -30,9 +32,14 @@ class HeaderPatternTile extends StatelessWidget {
   }
 }
 
+/// The dialog of one chapter's pattern. [chapter] says which, so the words
+/// typed here can be read against the template they belong to: the four
+/// patterns and the template mean something only together, and a pattern that
+/// answers to no line of the template is a pattern that will grow no chapter.
 void showHeaderRegexDialog(
     BuildContext context, ThemeProvider themeProvider,
-    {required String title,
+    {required DayChapter chapter,
+    required String title,
     required String currentRegex,
     required String description,
     required String example,
@@ -46,32 +53,45 @@ void showHeaderRegexDialog(
       title: Text(title),
       content: SizedBox(
         width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(description, style: const TextStyle(fontSize: 14)),
-            const SizedBox(height: 16),
-            Text(context.l10n.headersExamplePatterns,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 14)),
-            const SizedBox(height: 8),
-            Text('? $example',
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            Text('  $exampleDescription',
-                style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: context.l10n.headersRegexLabel,
-                hintText: example,
-                border: const OutlineInputBorder(),
-                helperText: context.l10n.headersRegexHelper,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(description, style: const TextStyle(fontSize: 14)),
+              const SizedBox(height: 16),
+              Text(context.l10n.headersExamplePatterns,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              Text('? $example',
+                  style:
+                      const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+              Text('  $exampleDescription',
+                  style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  labelText: context.l10n.headersRegexLabel,
+                  hintText: example,
+                  border: const OutlineInputBorder(),
+                  helperText: context.l10n.headersRegexHelper,
+                ),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            ),
-          ],
+              // What this pattern, with the template as it stands, would say
+              // about this chapter: said as it is being written, because a
+              // pattern cannot be judged on its own.
+              AnimatedBuilder(
+                animation: controller,
+                builder: (context, _) => ShapeCheckSummary(
+                  shape: themeProvider.shapeWith(
+                      chapter: chapter, pattern: controller.text),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [

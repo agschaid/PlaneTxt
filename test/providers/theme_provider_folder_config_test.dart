@@ -341,5 +341,37 @@ void main() {
       // is recomputed whole, not remembered from the day before.
       expect(provider.shapeCheck.warnings.length, 3);
     });
+
+    test('what a dialog is typing answers, and is saved by nobody', () async {
+      final provider = await opened();
+      final before = provider.dayShape;
+
+      final typed = provider.shapeWith(
+          chapter: DayChapter.todos, pattern: r'^#\s+.*Tasks?');
+      expect(typed.patterns[DayChapter.todos], r'^#\s+.*Tasks?');
+      // The other three chapters keep the words of the settings: a dialog
+      // judges one line, not four.
+      expect(typed.patterns[DayChapter.notes],
+          before.patterns[DayChapter.notes]);
+      expect(typed.check().findings[DayChapter.todos]!.verdict,
+          ChapterVerdict.absent);
+
+      // Said while typing: nothing was kept, nothing written.
+      expect(provider.dayShape.patterns[DayChapter.todos],
+          before.patterns[DayChapter.todos]);
+      expect(provider.shapeCheck.sound, isTrue);
+      expect(confIn(FolderConfig.dirName).existsSync(), isFalse);
+    });
+
+    test('the template being typed is answered against the four patterns',
+        () async {
+      final provider = await opened();
+      final typed = provider.shapeWith(template: '# Events\n\n## Todos\n');
+
+      expect(typed.check().findings[DayChapter.events]!.trusted, isTrue);
+      expect(typed.check().findings[DayChapter.todos]!.verdict,
+          ChapterVerdict.wrongLevel);
+      expect(provider.dayShape.template, isNot('# Events\n\n## Todos\n'));
+    });
   });
 }

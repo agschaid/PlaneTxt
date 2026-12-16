@@ -156,12 +156,27 @@ class ThemeProvider extends ChangeNotifier {
     if (said == _shapedFrom) return;
     _shapedFrom = said;
     _shapeCheck = null;
-    _dayShape = DayShape(template: dailyTemplate, patterns: {
-      DayChapter.events: eventHeaderRegex,
-      DayChapter.todos: todoHeaderRegex,
-      DayChapter.logs: logHeaderRegex,
-      DayChapter.notes: notesHeaderRegex,
-    });
+    _dayShape = DayShape(template: dailyTemplate, patterns: _patterns);
+  }
+
+  /// The four patterns as they now stand.
+  Map<DayChapter, String> get _patterns => {
+        DayChapter.events: eventHeaderRegex,
+        DayChapter.todos: todoHeaderRegex,
+        DayChapter.logs: logHeaderRegex,
+        DayChapter.notes: notesHeaderRegex,
+      };
+
+  /// The shape one edit would add up to: the five words with one of them read
+  /// as typed, whether that is the template or one chapter's pattern. For a
+  /// settings dialog to say what a person is writing while they write it;
+  /// nothing here is kept or saved, and the shape a day is grown from stays
+  /// [dayShape] until the edit is made.
+  DayShape shapeWith(
+      {String? template, DayChapter? chapter, String? pattern}) {
+    final patterns = Map.of(_patterns);
+    if (chapter != null) patterns[chapter] = pattern ?? '';
+    return DayShape(template: template ?? dailyTemplate, patterns: patterns);
   }
 
   ThemeProvider() {
