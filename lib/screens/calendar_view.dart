@@ -129,10 +129,17 @@ class _CalendarViewState extends State<CalendarView> {
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: _onDaySwipe,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SingleChildScrollView(
+                    // Inside the scroll view rather than around it: padding on
+                    // the box that holds a scroll view is a band of empty
+                    // surface the day never gets, at the foot of every day,
+                    // scrolled or not. This is slack in the scroll extent
+                    // instead, so the day runs down to the tab bar and the
+                    // last line still clears it. The keyboard's inset belongs
+                    // here for the same reason.
                     padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom,
+                      bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
                     ),
                     child: _buildDailyContent(dailyFileProvider),
                   ),

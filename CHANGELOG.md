@@ -37,6 +37,7 @@
 - A chapter now holds the chapters written under it, so a line under `## Yesterday`, itself under `# 📝 Logs`, is a log where it used to be a note
 
 ### Fixed
+- The day's text is no longer cut off a finger's width above the tab bar: the padding that held it off the bar stood around the scroll view rather than inside it, so the band below it stayed bare on every day, however full - now the day runs down to the bar and the same 16dp waits at the end of the scroll, where clearing the last line is the point
 - The app starts on a Linux without `xdg-user-dirs`: no documents directory no longer stops the storage folder from opening - the support directory, then the storage folder itself, hold the caches
 - Sharing, importing or quick-adding an item lands at the end of its chapter, no longer between an item and the lines written under it, and sharing nothing leaves the file as it was
 
