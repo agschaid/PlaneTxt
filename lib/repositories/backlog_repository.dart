@@ -32,20 +32,19 @@ class BacklogRepository with DiskKnowledge {
   String get path => storageService.backlogRelPath;
 
   /// What the file holds, or null when it is not there yet: a folder with
-  /// nothing to deal with has no reason to have met a backlog before.
+  /// nothing to deal with has no reason to have met a backlog before. A
+  /// storage folder that is not chosen either is the same answer, said by the
+  /// banner that is about storage rather than by one about the pile: a tab
+  /// that cannot look because the app has no folder yet has nothing to tell
+  /// about lines.
   ///
   /// The modification time comes along so a write can be checked against
-  /// the read it came from. A store that cannot be reached is the one case
-  /// this answers by throwing rather than by saying `null`, because an
-  /// unreadable pile and an empty one must not look alike to the screen
-  /// that shows them.
+  /// the read it came from.
   Future<BacklogRead?> read() async {
     final store = storageService.store;
     if (store == null) {
-      throw FileOperationException(
-        'No storage folder to read the backlog from',
-        filePath: path,
-      );
+      Log.w('⚠️ BacklogRepository: no storage folder to read $path from');
+      return null;
     }
     try {
       final content = await store.read(path);
@@ -103,6 +102,50 @@ class BacklogRepository with DiskKnowledge {
         details: e.toString(),
         originalError: e,
       );
+    }
+  }
+
+  /// Keep [content] as a second file beside the backlog, named after it and
+  /// the hour: a version that lost a conflict is kept where it can be opened,
+  /// never dropped. Answers the copy's path, which is the name the editor's
+  /// dialogue and a log line both want.
+  ///
+  /// The copy is written beside the file it was made from rather than in the
+  /// notes folder, because the pile may live anywhere: a lost version belongs
+  /// with the lines it was arguing about.
+  Future<String> writeConflictCopy(String content) async {
+    final store = storageService.store;
+    if (store == null) {
+      throw FileOperationException(
+        'No storage folder to keep the backlog version in',
+        filePath: path,
+      );
+    }
+    final cut = path.lastIndexOf('/');
+    final dir = cut < 0 ? '' : path.substring(0, cut + 1);
+    final name = cut < 0 ? path : path.substring(cut + 1);
+    final dot = name.lastIndexOf('.');
+    final base = dot > 0 ? name.substring(0, dot) : name;
+    final extension = dot > 0 ? name.substring(dot) : '.md';
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final stamp = '${now.year}-${two(now.month)}-${two(now.day)} '
+        '${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    for (var n = 1;; n++) {
+      final copy = '$dir$base (conflict $stamp${n == 1 ? '' : ' $n'})'
+          '$extension';
+      if (await store.exists(copy)) {
+        if (n >= 20) {
+          throw FileOperationException(
+            'Twenty backlog versions are already kept for this minute',
+            filePath: copy,
+          );
+        }
+        continue;
+      }
+      await store.write(copy, content);
+      Log.w('⚠️ BacklogRepository: kept the version that lost as $copy');
+      return copy;
     }
   }
 }

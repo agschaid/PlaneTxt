@@ -12,6 +12,10 @@ List<String> _waits(String content) =>
 List<String> _aside(String content) =>
     Backlog.aside(content).map((w) => '${w.line}:${w.text}').toList();
 
+/// Every todo the file holds, the same way.
+List<String> _todos(String content) =>
+    Backlog.read(content).todos.map((w) => '${w.line}:${w.text}').toList();
+
 void main() {
   group('the rule, read from the bottom up', () {
     test('an empty file says nothing is waiting', () {
@@ -295,6 +299,104 @@ void main() {
       expect(_waits(file), ['0:asd1', '4:asd2']);
       expect(Backlog.waitingCount(file), 2);
       expect(_aside(file), ['11:>> - [ ] t3']);
+    });
+  });
+
+  group('the file\'s own todos', () {
+    test('a dealt-with line is still a line someone wrote down', () {
+      final file = [
+        'a thought',
+        '- [ ] book the train',
+        '    its description',
+        '>> - [ ] hidden',
+        '- [x] written down and done',
+        '# chapter',
+      ].join('\n');
+      // The rule is quiet about all three todos, and the tab has to be able
+      // to say where they went: a line the tab has just marked would
+      // otherwise leave the screen without a trace. The body under the first
+      // belongs to it and is listed with it, not beside it; the hidden one is
+      // the aside list\'s, not this one\'s; a header is structure.
+      expect(_todos(file), ['1:- [ ] book the train', '4:- [x] written down and done']);
+      expect(_aside(file), ['3:>> - [ ] hidden']);
+      expect(_waits(file), ['0:a thought']);
+    });
+  });
+
+  group('the marks a tab writes', () {
+    test('a line of no particular shape becomes a todo', () {
+      expect(Backlog.markTodo('Call the plumber'), '- [ ] Call the plumber');
+      // Indentation is the line\'s place in the file, and a mark written at
+      // the margin would move it out from under whatever it belongs to.
+      expect(Backlog.markTodo('  Call the plumber'), '  - [ ] Call the plumber');
+    });
+
+    test('a bullet it already carries is kept', () {
+      // `- fix the gate` is a list item already: the checkbox goes after the
+      // bullet it has rather than behind a second one.
+      expect(Backlog.markTodo('- fix the gate'), '- [ ] fix the gate');
+      expect(Backlog.markTodo('  * fix the gate'), '  * [ ] fix the gate');
+      expect(Backlog.markTodo('+32 plain text with a plus'),
+          '- [ ] +32 plain text with a plus');
+    });
+
+    test('a line somebody else marked keeps their mark', () {
+      // Two marks on one line mean nothing, and the mark it has belongs to
+      // whoever wrote it: taking a note to a day that reads `&` is the way to
+      // deal with such a line, not overwriting it here.
+      expect(Backlog.markTodo('- & found a biography'), '- & found a biography');
+      expect(Backlog.markTodo('- ! fixed the gate'), '- ! fixed the gate');
+      expect(Backlog.markTodo('- @09:30 standup'), '- @09:30 standup');
+      // A todo is already the thing being asked for.
+      expect(Backlog.markTodo('- [ ] already'), '- [ ] already');
+      expect(Backlog.markTodo('- [x] done'), '- [x] done');
+    });
+
+    test('hiding a line makes an item of it first', () {
+      // A `>` in front of prose quotes it, and the day shows a quote, so a
+      // mark that left the line waiting would say one thing and answer
+      // another. Hiding is done to an item, so an item is what it becomes.
+      expect(Backlog.putAside('a thought'), '>> - [ ] a thought');
+      expect(Backlog.putAside('  a thought'), '  >> - [ ] a thought');
+      expect(Backlog.putAside('- [ ] book the train'),
+          '>> - [ ] book the train');
+      expect(Backlog.putAside('- & found a biography'),
+          '>> - & found a biography');
+      // And what the marks did, the rule undoes: the line is dealt with, and
+      // the dot falls for it.
+      expect(Backlog.waitingCount(Backlog.putAside('a thought')), 0);
+      expect(Backlog.aside(Backlog.putAside('a thought')).single.text,
+          '>> - [ ] a thought');
+    });
+
+    test('letting a line wait again takes both marks off', () {
+      // The hiding and the checkbox are undone together, because the promise
+      // is the rule's answer - that this line waits - and a todo behind an
+      // opened `>` would still not wait.
+      expect(Backlog.letWait('>> - [ ] a thought'), '- a thought');
+      expect(Backlog.letWait('- [x] a thought'), '- a thought');
+      // Marks of somebody\'s own, of any depth, mean the same thing.
+      expect(Backlog.letWait('> > - [ ] a thought'), '- a thought');
+      // The bullet it was written with is kept: it is not a mark of being
+      // settled, and a plain bullet waits.
+      expect(Backlog.letWait('  - [ ] a thought'), '  - a thought');
+      // A mark that was not there is not invented, and a quote is a quote.
+      expect(Backlog.letWait('- a thought'), '- a thought');
+      expect(Backlog.letWait('> a quoted thought'), '> a quoted thought');
+      expect(Backlog.letWait('- & found a biography'), '- & found a biography');
+    });
+
+    test('what the marks do, the marks undo', () {
+      // The round trip a tab\'s menu is: hidden out of the pile and back into
+      // it, with the line\'s own words and shape the whole way.
+      final hidden = Backlog.putAside('a thought');
+      expect(_waits(hidden), isEmpty);
+      expect(_waits(Backlog.letWait(hidden)), ['0:- a thought']);
+      // The same answer for a line hidden by hand, behind a `>` and a
+      // checkbox nobody here wrote: the marks meant the same thing, so they
+      // come off the same way, and the line is again what its writer wrote.
+      expect(_waits(Backlog.letWait('>> - [ ] written by hand')),
+          ['0:- written by hand']);
     });
   });
 }
