@@ -72,3 +72,155 @@ everything it needs. A plugin would want:
 The cli (`packages/planetxt_cli`) is the nearest existing reader of the folder
 and the natural thing for the plugin to shell out to, rather than a second
 implementation of the format.
+
+## A backlog: what has no day yet, and the lines that wait
+
+Asked for on 2026-12-17, with the two things that decide it settled the same
+day: the rule for what waits, and a tab of its own to say so.
+
+One Markdown file for what has no planned day: todos not meant for any day yet,
+quick notes, and whatever another program pipes in.
+
+  * a chapter header is structure, and a todo — with the lines that belong to
+    it — is dealt with;
+  * *literally* everything else in the file is unprocessed content;
+  * unprocessed content puts a red dot on the backlog's own tab, the fourth
+    icon of the bottom bar — not a banner, and nothing in the calendar;
+  * it is searched with everything else, always. Search means the notes list and
+    the dailies list, so this is something to arrange rather than inherit — see
+    below.
+
+The rule is subtractive on purpose. A tool that knows nothing of the syntax
+pipes a line in; that line is no header and no todo, so it waits. A shape the
+app has never seen is red rather than quietly ignored, which is the whole point
+of the file: it is an inbox, and an inbox that loses what it does not recognise
+is worse than none.
+
+**The file**: a Markdown file anywhere in the folder, named in `conf.json` as a
+path from the root — `dailies.folder` is the precedent for a path there, and
+`normalizeDailiesSubPath` the one that already refuses an absolute path or a
+`..` that leaves the folder. Default `<the dailies folder>/backlog.md`. That
+default is worth more than it looks:
+
+  * the dailies scan cannot mistake it for a day: `DailyFileNaming.dateOf`
+    answers null for a name that is no date, so the file sits in that folder
+    unnoticed by the side that reads the days;
+  * `FileMonitorService` watches and polls exactly that folder, already lists
+    the backlog file, and drops it at `if (date == null) continue;` in
+    `_checkForFileChanges`. That line is where the dot's refresh hooks in, on a
+    beat built for noticing an external write: native events, else a 30 s poll.
+  * A path outside the dailies folder costs that: nothing else watches it, so
+    the dot would learn of a piped line only when the app next reads a folder
+    for some other reason. Say so where the field is documented, rather than
+    letting someone discover it.
+  * Search is a promise of its own, not a side effect of where the file lives:
+    `searchAll` (in `lib/utils/search.dart`) takes two lists — `dailies` and
+    `notes` — and `search_screen.dart` hands it what the two providers hold, so
+    a file in neither is in neither. Sitting it under `notes/` would be searched
+    and listed for free, but `FileMonitorService` watches the dailies folder and
+    nothing else, so the dot would go stale for the sake of a search hit. Better
+    both ways: keep the default where the monitor is, and hand the backlog to
+    `searchAll` explicitly — a third list, or as a `NoteFile` in the second — so
+    "searchable" survives someone setting a path the app cannot guess. The
+    search already copes with one file answering as two things, so a backlog hit
+    can say it is the backlog and go to the tab.
+  * And from the Notes tab the file is a note like any other, which is the risk
+    taken knowingly: someone renames, archives or deletes the very file a tab is
+    about. Archive is the sharp one — the tab's file is gone, and the tab has to
+    say where it went or start an empty one without looking like it forgot. Two
+    repositories cache one path, too; each checks the mtime before writing, so
+    the second writer is refused rather than silently winning.
+
+**The dot**: state, not news. The conflicts banner is news — dismissed and it
+stops; a count dismissed is a lie about the pile. So the dot falls as the lines
+do and needs no dismissing. It cannot wait for the tab to be opened, either:
+`main_screen.dart` keeps every tab alive in an `IndexedStack`, so a dot that
+only updates when it is looked at is a dot that has been lying for a minute.
+The read behind it is one small file on the monitor's beat — cheap enough to run
+always, and the only new read in the app this idea asks for. The dot goes on the
+fourth destination's icon. Four items is where the *widget* gives out, not the
+idea:
+`BottomNavigationBar` is the Material 2 one, and it chooses
+`BottomNavigationBarType.shifting` past three items, hiding the labels of the
+tabs nobody is on — say `type: fixed` or the bar changes its look on the day the
+backlog appears. Material 3 does not have that problem, and this app is already
+Material 3 (`useMaterial3: true` in every theme) with only that one widget left
+behind. `NavigationBar` asserts nothing about how many destinations it holds and
+shows every label by default, its `NavigationDestination.icon` takes any widget,
+and `Badge` with no label *is* a dot — a filled circle of `smallSize`, six
+pixels by default. No theme work either: no theme sets a bottom-bar theme of
+either kind, so colours come from the `colorScheme` they already define. The
+trade is that the M3 bar looks different — a pill behind the icon, taller, its
+own animation — which is a decision to make with a screenshot in front of one,
+not a bug to work around.
+
+**Four tabs, or three with Settings out of the way?** Settings is the least
+tab-like of the three today, so the wish to move it is a reasonable one — but
+the two ways of doing it both cost more than the M3 swap.
+
+  * A burger at the top buys the slot with the one thing the app has carefully
+    kept. `main_screen.dart` gives the `Scaffold` an `AppBar` behind a
+    `PreferredSize` of zero height: no top bar at all, every tab drawing its own
+    header. A real app bar takes about fifty-six pixels off every screen for
+    good, to move one bottom item. And `PreferencesScreen` is five sections and
+    some five hundred lines — storage, reminders, header patterns, content,
+    debug, plus the theme selector — so a drawer holding it is worse to use than
+    the tab it replaced, not better. If Settings is ever moved, an overflow
+    entry in the tab that is showing costs nothing new; a drawer is a worse
+    place to be sent from.
+  * A backlog entry in the calendar's header, centred between the day and its
+    actions, is a slot that is already full: that row is the day's name (the one
+    item allowed to shrink), *Today* when the day is not today, search, quick
+    add, edit and a menu of its own. The date is what would give. Worse, the row
+    is drawn per day, inside `_buildDailyContent`, so no day open means no row —
+    and the backlog is not a day's business. The tab keeps the count where it
+    belongs: outside whichever day is open.
+
+**What the rule settles, once written as code:**
+
+  * "A todo with its body" already means something in `planetxt_core`: the
+    lines indented under it, which is what `CarryOver.move` and
+    `removeUndoneTodos` take with a todo and what `hideTodo` puts out of sight
+    along with it. Reuse that, so a body is one thing in the app, one thing in
+    the cli, and one thing in the file.
+  * So a paragraph at the left margin waits, and the same words indented under
+    a todo travel with it. That is what keeps the file usable as a note file:
+    under a todo, prose is its description; on its own, it is a thing to deal
+    with. Say "under a todo" and mean it: the line above at a shallower
+    indentation is the todo, or the line waits. Otherwise a tool that happens
+    to pipe indented text hides its own lines in a body that is not there.
+  * `- &` notes, `- !` logs and `- @HH:MM` events are no todo, so in this file
+    they wait. Worth writing out, because it is a consequence rather than an
+    intuition: a line another program marked is unmarked here until it is sent
+    somewhere. A checked `- [x]` *is* a todo, so it does not nag — ticked means
+    dealt with.
+  * A line of nothing but spaces is spacing, not content: the rule counts lines
+    with something on them, or every piped block reddens the dot twice over.
+
+One hole, taken with open eyes:
+
+  * Any header is structure, including one a tool piped in, so `# Status` says
+    nothing red. The alternative is worse: structure only for the four chapter
+    patterns the folder knows would make a backlog organised under headings of
+    its own nag forever.
+
+**The rest of it:**
+
+  * Getting lines *out* is where the syntax gets written, because a piped line
+    carries no marker. "Take care of it" is therefore a choice made as the line
+    leaves: a todo on a day, an event at a time, a note in a day's notes, or
+    dropped. `MovedTodo` carries a marked line and its body between files
+    already, with the `>> moved to 18.12.2026 - [ ] Call the plumber` trace;
+    the unmarked half is the new work, and it is the app writing a marker
+    rather than moving one.
+  * The tab is the prompt, so the prompt needs no second home: opening it shows
+    what waits at the top, with its ways out. The calendar's "3 todos left
+    undone" card (`calendarUndoneOn`) is worth a look only as a *layout*, and
+    nothing of the backlog belongs in the calendar itself.
+  * Quick add wants that door too: a quick note with no day belongs in the
+    backlog, and the dot counts it in the same second, or the dot lags the
+    keyboard and stops being trusted.
+  * The cli wants `backlog append` and `backlog list`, and a count cheap enough
+    for a shell prompt of its own. A plaintext shape only one app can read is
+    the one thing this format exists to avoid.
+  * l10n: the tab's label, what the dot means, the ways out and their plurals.
