@@ -197,6 +197,17 @@ the two ways of doing it both cost more than the M3 swap.
   * A line of nothing but spaces is spacing, not content: the rule counts lines
     with something on them, or every piped block reddens the dot twice over.
 
+Written as code first, the same day: `Backlog.waiting(content)` and
+`Backlog.waitingCount(content)` in `packages/planetxt_core/lib/src/backlog.dart`
+— the rule, and the count the dot reads, with no UI and no file access in sight
+of them. Two things the code settled that the note left open:
+
+  * a body reached through a blank line is still that todo's: the reader lets a
+    description run over paragraphs, so indented text under a todo waits
+    nowhere, with a blank above it or without one;
+  * an indented line under a `- &` note or a `- @09:30` event waits beside the
+    line that holds it, because a body belongs to a todo and to nothing else.
+
 One hole, taken with open eyes:
 
   * Any header is structure, including one a tool piped in, so `# Status` says

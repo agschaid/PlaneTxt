@@ -1,0 +1,228 @@
+import 'package:test/test.dart';
+
+import 'package:planetxt_core/planetxt_core.dart';
+
+/// Every waiting line as `line:text`, so one expectation shows which lines of
+/// the file answered and what each of them said. A wrong index is as much a
+/// bug as a wrong line: the app edits a waiting line where it stands.
+List<String> _waits(String content) =>
+    Backlog.waiting(content).map((w) => '${w.line}:${w.text}').toList();
+
+void main() {
+  group('the rule, read from the bottom up', () {
+    test('an empty file says nothing is waiting', () {
+      expect(_waits(''), isEmpty);
+    });
+
+    test('spacing is no thought of its own', () {
+      // A piped block arrives with blank lines around it. Counting them would
+      // redden the dot twice over for one thought.
+      expect(_waits('\n\n   \n\t\n \n'), isEmpty);
+      expect(Backlog.waitingCount('\n\n   \n\t\n'), 0);
+    });
+
+    test('a plain line waits', () {
+      expect(_waits('Call the plumber'), ['0:Call the plumber']);
+    });
+
+    test('a bullet of nobody\'s making waits', () {
+      // `- item` carries no marker this app knows. It is no header and no
+      // todo, so the file keeps it and says so.
+      expect(_waits('- just a bullet'), ['0:- just a bullet']);
+    });
+
+    test('a line waits whatever the rest of the file is doing', () {
+      final file = [
+        '# Inbox',                       // structure
+        '',
+        'Book the train',                // waits
+        '- [ ] Pay the invoice',         // dealt with
+        '  27.12.2026 - wire it',
+        '',
+        '  0171 222 3333',               // the todo's second paragraph: its own
+        '- ! a log of something',        // no todo, so it waits
+      ].join('\n');
+      // The blank line does not end a description: a body that runs over more
+      // than one paragraph is what the day reads under a todo, and the backlog
+      // reads it the same way because it asks the day what a body is.
+      expect(_waits(file), [
+        '2:Book the train',
+        '7:- ! a log of something',
+      ]);
+    });
+  });
+
+  group('headers are structure', () {
+    test('at every level the syntax allows', () {
+      for (final level in [1, 2, 3, 4, 5, 6]) {
+        final line = '${'#' * level} Chapter';
+        expect(_waits(line), isEmpty, reason: line);
+      }
+    });
+
+    test('indented is still a header', () {
+      expect(_waits('   ## Chapter'), isEmpty);
+    });
+
+    test('a header needs the space after its hashes', () {
+      // `#nospace` and seven hashes are text to the reader of a day, so they
+      // are text here too - and text in a backlog waits.
+      expect(_waits('#nospace'), ['0:#nospace']);
+      expect(_waits('####### too deep'), ['0:####### too deep']);
+    });
+
+    test('a header behind a > opens no chapter', () {
+      expect(_waits('> # Put aside title'), ['0:> # Put aside title']);
+    });
+
+    test('a header that was piped in is structure all the same', () {
+      // The known hole, taken with open eyes: structure only for the chapters
+      // one folder's patterns know would have a backlog organised under
+      // headings of its own nag until it was taken apart by hand.
+      expect(_waits('# Status\nsome idea\n'), ['1:some idea']);
+    });
+  });
+
+  group('a todo is dealt with, and so is what it holds', () {
+    test('undone, done, and however the bullet is spelled', () {
+      expect(_waits('- [ ] Call the plumber'), isEmpty);
+      expect(_waits('- [x] Call the plumber'), isEmpty);
+      expect(_waits('- [X] Call the plumber'), isEmpty);
+      expect(_waits('* [ ] Call the plumber'), isEmpty);
+      expect(_waits('+ [ ] Call the plumber'), isEmpty);
+    });
+
+    test('a checkbox with no text is still a todo', () {
+      expect(_waits('- [ ]'), isEmpty);
+    });
+
+    test('the lines under a todo travel with it', () {
+      final file = [
+        '- [ ] Call the plumber',
+        '  the number is in the drawer',
+        '',
+        '  second paragraph, still its description',
+      ].join('\n');
+      expect(_waits(file), isEmpty);
+    });
+
+    test('a nested todo is inside its parent\'s body', () {
+      expect(_waits('- [ ] outer\n  - [ ] inner'), isEmpty);
+    });
+
+    test('the next todo is no part of the body before it', () {
+      final file = [
+        '- [ ] Call the plumber',
+        '  the number is in the drawer',
+        '- [ ] Pay the invoice',
+      ].join('\n');
+      expect(_waits(file), isEmpty);
+    });
+
+    test('the paragraph under a todo is the day\'s, not the todo\'s', () {
+      // An unindented line under a task is a line of the file, which here
+      // means it waits. Only what is indented belongs to the todo.
+      final file = [
+        '- [ ] Call the plumber',
+        '',
+        'and then buy a wrench',
+      ].join('\n');
+      expect(_waits(file), ['2:and then buy a wrench']);
+    });
+
+    test('indented under no todo is indented under nothing', () {
+      // The rule says "under a todo" and means it, or a program that happens
+      // to pipe in indented text hides its own lines in a body that is not
+      // there.
+      expect(_waits('# Status\n  an idea'), ['1:  an idea']);
+      expect(_waits('a line\n  another line'),
+          ['0:a line', '1:  another line']);
+    });
+  });
+
+  group('what a day marks, a backlog does not', () {
+    test('a note, a log and an event all wait', () {
+      // A consequence rather than an intuition: these are no todo, so nothing
+      // here reads their marks. They are unmarked until they are sent to a day
+      // that does.
+      expect(_waits('- & a note of something'), ['0:- & a note of something']);
+      expect(_waits('- ! a log of something'), ['0:- ! a log of something']);
+      expect(_waits('- @09:30 Standup'), ['0:- @09:30 Standup']);
+      expect(_waits('- @ Birthday of Sam'), ['0:- @ Birthday of Sam']);
+    });
+
+    test('an event\'s description waits beside it', () {
+      // Not a todo's body, so nothing carries it: the line and what is written
+      // under it both stand in the file waiting.
+      final file = ['- @09:30 Standup', '  bring the numbers'].join('\n');
+      expect(_waits(file), ['0:- @09:30 Standup', '1:  bring the numbers']);
+    });
+
+    test('a line put aside behind > waits', () {
+      // Hiding is a day's way of being done with a line; a backlog has no day,
+      // and a mark no one set there is a thing to look at rather than ignore.
+      expect(_waits('> - [ ] Call the plumber'),
+          ['0:> - [ ] Call the plumber']);
+    });
+  });
+
+  group('the count the tab\'s dot reads', () {
+    test('it counts the lines, in step with the lines themselves', () {
+      final file = 'one\n\n# Chapter\n- [ ] todo\n  its own line\ntwo\n';
+      expect(Backlog.waitingCount(file), Backlog.waiting(file).length);
+      expect(Backlog.waitingCount(file), 2);
+    });
+
+    test('a file of nothing but structure and todos is quiet', () {
+      final file = [
+        '# Inbox',
+        '',
+        '- [x] Booked the train',
+        '  confirmation in the mail',
+        '',
+        '## Later',
+        '- [ ] Renew the passport',
+      ].join('\n');
+      expect(Backlog.waitingCount(file), 0);
+    });
+
+    test('a piped block reddens the dot once per thought, not per blank', () {
+      final piped = '\n\nfirst line\nsecond line\n\n';
+      expect(Backlog.waitingCount(piped), 2);
+    });
+
+    test('a file written with CRLF counts lines, not line endings', () {
+      expect(Backlog.waitingCount('one\r\ntwo\r\n'), 2);
+      expect(_waits('one\r\ntwo\r\n'), ['0:one', '1:two']);
+    });
+
+    test('the whole file read at once, as the monitor hands it over', () {
+      final file = [
+        '# Inbox',                          // 0  structure
+        '',                                 // 1
+        'Book the train home',              // 2  waits
+        '',                                 // 3
+        '- [ ] Pay the invoice',            // 4  dealt with
+        '  27.12.2026 - wire it',           // 5  its body
+        '',                                 // 6
+        '  0171 222 3333',                  // 7  the body's second paragraph
+        '- & found a good biography',       // 8  no todo, so it waits
+        '  worth reading twice',            // 9  and so does what is under it
+        '@misc whatever the mail gave me',  // 10 waits
+        '',                                 // 11
+        '## Someday',                       // 12 structure
+        '- [ ] Learn to sail',              // 13 dealt with
+      ].join('\n');
+      // Line 9 is the one worth pausing on: it is indented, and it is under
+      // nothing that counts. A note holds no body here, because a note is no
+      // todo, so the words piped beneath it wait in their own right.
+      expect(_waits(file), [
+        '2:Book the train home',
+        '8:- & found a good biography',
+        '9:  worth reading twice',
+        '10:@misc whatever the mail gave me',
+      ]);
+      expect(Backlog.waitingCount(file), 4);
+    });
+  });
+}
