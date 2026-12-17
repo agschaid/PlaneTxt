@@ -8,6 +8,10 @@ import 'package:planetxt_core/planetxt_core.dart';
 List<String> _waits(String content) =>
     Backlog.waiting(content).map((w) => '${w.line}:${w.text}').toList();
 
+/// Every line put aside, the same way.
+List<String> _aside(String content) =>
+    Backlog.aside(content).map((w) => '${w.line}:${w.text}').toList();
+
 void main() {
   group('the rule, read from the bottom up', () {
     test('an empty file says nothing is waiting', () {
@@ -158,11 +162,54 @@ void main() {
       expect(_waits(file), ['0:- @09:30 Standup', '1:  bring the numbers']);
     });
 
-    test('a line put aside behind > waits', () {
-      // Hiding is a day's way of being done with a line; a backlog has no day,
-      // and a mark no one set there is a thing to look at rather than ignore.
-      expect(_waits('> - [ ] Call the plumber'),
-          ['0:> - [ ] Call the plumber']);
+    test('a > in front of prose quotes it, which is no hiding', () {
+      // Only a `>` in front of an item is the day's way of being done with a
+      // line; in front of prose it is a quote, and a quote the day shows. So
+      // this waits, and nothing is listed under it.
+      expect(_waits('>> a thought worth keeping'),
+          ['0:>> a thought worth keeping']);
+      expect(_aside('>> a thought worth keeping'), isEmpty);
+    });
+
+    test('a > in front of a header waits, and opens no chapter', () {
+      expect(_waits('>> # Chapter'), ['0:>> # Chapter']);
+      expect(_aside('>> # Chapter'), isEmpty);
+    });
+  });
+
+  group('what was put aside is dealt with, and still shown', () {
+    test('a hidden todo sets the dot no more, and is listed aside', () {
+      final file = '>> - [ ] Call the plumber';
+      expect(_waits(file), isEmpty);
+      expect(_aside(file), ['0:>> - [ ] Call the plumber']);
+      expect(Backlog.waitingCount(file), 0);
+    });
+
+    test('a hidden todo keeps its body beside it', () {
+      final file = [
+        '>> - [ ] Call the plumber',
+        '    the number is in the drawer',
+        '',
+        '    second paragraph',
+      ].join('\n');
+      // One line listed, because the list is of the things a person can take a
+      // decision about; what is written under them goes wherever they go.
+      expect(_aside(file), ['0:>> - [ ] Call the plumber']);
+      expect(_waits(file), isEmpty);
+    });
+
+    test('hiding is a way out of the pile only if the pile agrees', () {
+      final file = [
+        '- [ ] Book the train',
+        '>> - [ ] Call the plumber',
+        '>> - [ ] Return the books',
+      ].join('\n');
+      expect(Backlog.waitingCount(file), 0);
+      expect(Backlog.aside(file).length, 2);
+    });
+
+    test('the marks are kept, since undoing one needs them', () {
+      expect(Backlog.aside('>> - [ ] t')[0].text, '>> - [ ] t');
     });
   });
 
@@ -223,6 +270,31 @@ void main() {
         '10:@misc whatever the mail gave me',
       ]);
       expect(Backlog.waitingCount(file), 4);
+    });
+
+    test('a file as it is really written', () {
+      final file = [
+        'asd1',
+        '- [ ] t1',
+        '',
+        '# chapter',
+        'asd2',
+        '- [ ] t2',
+        '    xxx',
+        '    yyy',
+        '',
+        '    zzz',
+        '',
+        '>> - [ ] t3',
+      ].join('\n');
+      // t1 and t2 are todos and so are dealt with, `xxx`, `yyy` and `zzz` with
+      // them: a description runs over paragraphs, so the blank line before
+      // `zzz` ends nothing. `t3` is hidden, which is a decision rather than a
+      // line nobody has looked at. What is left is what was written plainly,
+      // and nothing else.
+      expect(_waits(file), ['0:asd1', '4:asd2']);
+      expect(Backlog.waitingCount(file), 2);
+      expect(_aside(file), ['11:>> - [ ] t3']);
     });
   });
 }

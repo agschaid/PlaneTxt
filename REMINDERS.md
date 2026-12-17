@@ -83,6 +83,8 @@ quick notes, and whatever another program pipes in.
 
   * a chapter header is structure, and a todo — with the lines that belong to
     it — is dealt with;
+  * so is a todo put aside behind `>`, listed apart rather than counted: a
+    decision about a line is not a line nobody has looked at;
   * *literally* everything else in the file is unprocessed content;
   * unprocessed content puts a red dot on the backlog's own tab, the fourth
     icon of the bottom bar — not a banner, and nothing in the calendar;
@@ -200,13 +202,19 @@ the two ways of doing it both cost more than the M3 swap.
 Written as code first, the same day: `Backlog.waiting(content)` and
 `Backlog.waitingCount(content)` in `packages/planetxt_core/lib/src/backlog.dart`
 — the rule, and the count the dot reads, with no UI and no file access in sight
-of them. Two things the code settled that the note left open:
+of them. Three things the code settled that the note left open:
 
   * a body reached through a blank line is still that todo's: the reader lets a
     description run over paragraphs, so indented text under a todo waits
     nowhere, with a blank above it or without one;
   * an indented line under a `- &` note or a `- @09:30` event waits beside the
-    line that holds it, because a body belongs to a todo and to nothing else.
+    line that holds it, because a body belongs to a todo and to nothing else;
+  * a todo the day was told to hide, `>>` in front of it, is dealt with rather
+    than waiting, and is listed under a "put aside" heading so it is never
+    lost. Hiding is a decision about a line, and it cannot be the way out of
+    the pile while the pile still says it is in. Only a `>` in front of an item
+    hides one, as in a day: in front of prose it is a quote the day shows, so
+    `>> a thought` waits, and `>> # Chapter` waits and opens no chapter.
 
 One hole, taken with open eyes:
 
