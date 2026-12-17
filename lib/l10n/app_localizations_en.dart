@@ -569,6 +569,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to rename note. A file with that name may already exist.';
 
   @override
+  String get notesRenameFileHint =>
+      'Its name on disk, extension included: the app renames the file and never writes in it.';
+
+  @override
+  String get notesRenameNeedsOwnExtension =>
+      'A read-only text file keeps an extension of its own: it cannot become a note here.';
+
+  @override
+  String notesRenamedOffList(String name) {
+    return '\"$name\" is renamed - a name the folder\'s settings do not ask for, so it stays on disk and leaves this list.';
+  }
+
+  @override
   String get noteItemEmpty => 'Empty note';
 
   @override

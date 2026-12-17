@@ -573,6 +573,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de renommer la note. Un fichier porte peut-être déjà ce nom.';
 
   @override
+  String get notesRenameFileHint =>
+      'Son nom sur le disque, extension comprise : l’application renomme le fichier, elle n’y écrit jamais.';
+
+  @override
+  String get notesRenameNeedsOwnExtension =>
+      'Un fichier texte en lecture seule garde une extension à lui : il ne peut pas devenir une note ici.';
+
+  @override
+  String notesRenamedOffList(String name) {
+    return '« $name » est renommé : aucun motif des Paramètres du dossier ne demande ce nom, le fichier reste sur le disque et quitte cette liste.';
+  }
+
+  @override
   String get noteItemEmpty => 'Note vide';
 
   @override

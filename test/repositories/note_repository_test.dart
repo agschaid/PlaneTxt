@@ -247,7 +247,7 @@ void main() {
       expect(notes.single.content, 'caf\u00e9');
     });
 
-    test('a plain note is never written, renamed, archived or deleted',
+    test('a plain note is never written into, whatever else is done to it',
         () async {
       writeInclude(['a.txt']);
       write('a.txt', 'read me only');
@@ -255,13 +255,75 @@ void main() {
           .singleWhere((n) => n.relativePath == 'a.txt');
 
       await expectLater(repository.save(plain), throwsA(isA<ArgumentError>()));
-      await expectLater(repository.rename(plain, 'b.txt'),
-          throwsA(isA<ArgumentError>()));
-      await expectLater(
-          repository.archive(plain), throwsA(isA<ArgumentError>()));
-      await expectLater(
-          repository.delete(plain), throwsA(isA<ArgumentError>()));
       expect(noteFile('a.txt').readAsStringSync(), 'read me only');
+    });
+
+    test('a plain note is named, moved away and deleted like any file',
+        () async {
+      writeInclude(['*.txt']);
+      write('old/a.txt', 'read me only');
+      final plain = (await repository.loadAll())
+          .singleWhere((n) => n.relativePath == 'old/a.txt');
+
+      // The extension is part of the name the file is looked up by, so a
+      // rename keeps it: no `.md` is added to a folder's own text file. The
+      // path a rename is given is from the notes folder, as ever.
+      final renamed = await repository.rename(plain, 'old/b.txt');
+      expect(renamed.relativePath, 'old/b.txt');
+      expect(renamed.plain, isTrue);
+      expect(noteFile('old/b.txt').readAsStringSync(), 'read me only');
+      expect(noteFile('old/a.txt').existsSync(), isFalse);
+
+      // Archiving keeps the file's kind and its subfolder alike.
+      final archived = await repository.archive(renamed);
+      expect(archived, 'archives/old/b.txt');
+      expect(File('${tempDir.path}/Org/archives/old/b.txt').readAsStringSync(),
+          'read me only');
+
+      // Undoing that puts it back where it came from, and then it goes.
+      final back = await repository.unarchive(archived, 'old/b.txt');
+      expect(back?.relativePath, 'old/b.txt');
+      expect(noteFile('old/b.txt').readAsStringSync(), 'read me only');
+
+      await repository.delete(back!);
+      expect(noteFile('old/b.txt').existsSync(), isFalse);
+    });
+
+    test('a text file keeps a name of its own kind when renamed', () async {
+      writeInclude(['a.txt']);
+      write('a.txt', 'read me only');
+      final plain = (await repository.loadAll())
+          .singleWhere((n) => n.relativePath == 'a.txt');
+
+      // Markdown is read in a strict batch, which one Latin-1 dump would take
+      // the whole list down with: a file the folder only reads is not made
+      // into the app's own note by naming it.
+      await expectLater(
+          repository.rename(plain, 'a.md'), throwsA(isA<ArgumentError>()));
+      expect(noteFile('a.txt').readAsStringSync(), 'read me only');
+
+      // Within its own kind, anything goes - even a name no pattern asks for.
+      final renamed = await repository.rename(plain, 'a.text');
+      expect(renamed.relativePath, 'a.text');
+      expect(renamed.plain, isTrue);
+    });
+
+    test('renamed past every pattern, the file stays and the list drops it',
+        () async {
+      writeInclude(['*.txt']);
+      write('a.txt', 'read me only');
+      final plain = (await repository.loadAll())
+          .singleWhere((n) => n.relativePath == 'a.txt');
+      expect(repository.folderAsksFor('a.txt'), isTrue);
+
+      final renamed = await repository.rename(plain, 'a.backup');
+
+      expect(renamed.relativePath, 'a.backup');
+      expect(repository.folderAsksFor('a.backup'), isFalse);
+      expect(await repository.loadAll(), isEmpty);
+      // Nothing is lost by leaving the list: it is on disk, named what was
+      // typed, and the app never had a claim on the name.
+      expect(noteFile('a.backup').readAsStringSync(), 'read me only');
     });
 
     test('Markdown is untouched by any of this', () async {

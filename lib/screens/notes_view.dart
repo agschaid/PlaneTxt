@@ -487,10 +487,15 @@ class _RenameNoteDialog extends StatefulWidget {
 
 class _RenameNoteDialogState extends State<_RenameNoteDialog> {
   late TextEditingController _nameController;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
+    // A text file is named by the whole name on disk, extension included -
+    // that is the name its own program and the folder's patterns look it up
+    // by - while a note of the app's own is named without its `.md`, which
+    // the app puts back.
     _nameController = TextEditingController(text: widget.note.fileName);
   }
 
@@ -507,8 +512,16 @@ class _RenameNoteDialogState extends State<_RenameNoteDialog> {
       title: Text(l10n.notesRenameTitle),
       content: TextField(
         controller: _nameController,
+        onChanged: (_) {
+          // A name tried once and refused is forgotten the moment it is edited.
+          if (_error != null) setState(() => _error = null);
+        },
         decoration: InputDecoration(
           labelText: l10n.notesNameLabel,
+          helperText: widget.note.plain ? l10n.notesRenameFileHint : null,
+          helperMaxLines: 3,
+          errorText: _error,
+          errorMaxLines: 3,
         ),
       ),
       actions: [
@@ -528,25 +541,43 @@ class _RenameNoteDialogState extends State<_RenameNoteDialog> {
     final newName = _nameController.text.trim();
     if (newName.isEmpty || newName == widget.note.fileName) return;
 
+    // A text file the app only reads is named within its own kind: a `.md`
+    // would hand it to the strict Markdown reader, and to the editor, which
+    // read-only rules out. The reason belongs under the field, where the name
+    // was typed, rather than in a snack bar three seconds later.
+    if (widget.note.plain && newName.endsWith('.md')) {
+      setState(() => _error = context.l10n.notesRenameNeedsOwnExtension);
+      return;
+    }
+
     final noteFileProvider =
         Provider.of<NoteFileProvider>(context, listen: false);
     final l10n = context.l10n;
-    final success = await noteFileProvider.renameNoteFile(widget.note, newName);
+    final renamed =
+        await noteFileProvider.renameNoteFile(widget.note, newName);
 
     if (!mounted) return;
 
-    if (success) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.notesRenamed(newName))),
-      );
-    } else {
+    if (renamed == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.notesRenameFailed),
           backgroundColor: Colors.red,
         ),
       );
+      return;
     }
+    Navigator.of(context).pop();
+    // Named away from every pattern the folder asks for, a text file stays on
+    // disk and leaves the list: renamed is the truth, and so is where it went.
+    final offList =
+        renamed.plain && !noteFileProvider.folderAsksFor(renamed.relativePath);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(offList
+            ? l10n.notesRenamedOffList(renamed.displayName)
+            : l10n.notesRenamed(renamed.displayName)),
+      ),
+    );
   }
 }

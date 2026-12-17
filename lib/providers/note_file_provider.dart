@@ -210,46 +210,57 @@ class NoteFileProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> renameNoteFile(NoteFile note, String newName) async {
+  /// Rename a note, keeping it in the folder it stands in. Returns the note
+  /// under its new name, or null for a name that is no name and for a file
+  /// that would not move - either of which the caller says about.
+  ///
+  /// A text file the folder only reads is named as it was typed, extension
+  /// included: the program that wrote it looks for that name, so
+  /// [sanitizeFileName] leaves it alone where [sanitizeNoteName] would
+  /// rewrite it and lose the `.txt` with the rest.
+  Future<NoteFile?> renameNoteFile(NoteFile note, String newName) async {
     Log.d('📝 NoteFileProvider: Renaming note ${note.fileName} to $newName');
 
-    // Validate new name
-    if (newName.trim().isEmpty) {
-      Log.w('📝 NoteFileProvider: New name is empty');
-      return false;
-    }
-
-    // Clean the new name
-    final cleanName = sanitizeNoteName(newName);
+    final cleanName =
+        note.plain ? sanitizeFileName(newName) : sanitizeNoteName(newName);
     if (cleanName.isEmpty) {
-      Log.w('📝 NoteFileProvider: Cleaned name is empty');
-      return false;
+      Log.w('📝 NoteFileProvider: "$newName" leaves no name behind');
+      return null;
     }
 
-    // Create new relative path
+    // A Markdown note's `.md` is the app's to add; a text file's extension
+    // was typed with its name and travels inside it.
+    final fileName = note.plain ? cleanName : '$cleanName.md';
     final newRelativePath = note.folderPath.isEmpty
-        ? '$cleanName.md'
-        : '${note.folderPath}/$cleanName.md';
+        ? fileName
+        : '${note.folderPath}/$fileName';
 
     try {
       if (!_storageService.isInitialized) {
         Log.e('❌ NoteFileProvider: Storage not initialized');
-        return false;
+        return null;
       }
 
-      await _noteRepository.rename(note, newRelativePath);
+      final renamed = await _noteRepository.rename(note, newRelativePath);
 
       // Reload notes
       await loadNoteFiles();
 
       Log.d(
           '📝 NoteFileProvider: Successfully renamed note to $newRelativePath');
-      return true;
+      return renamed;
     } catch (e) {
       Log.e('❌ NoteFileProvider: Error renaming note', error: e);
-      return false;
+      return null;
     }
   }
+
+  /// Whether the folder asks for a file named [relativePath], and so lists it:
+  /// a text file renamed to a name none of the folder's patterns answer for
+  /// stays on disk and leaves the list, which the user should hear from the
+  /// app rather than find out by looking for it.
+  bool folderAsksFor(String relativePath) =>
+      _noteRepository.folderAsksFor(relativePath);
 
   /// Move [note] to the archives folder. Returns where it went, for
   /// [unarchiveNoteFile].

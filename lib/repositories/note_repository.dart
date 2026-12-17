@@ -210,12 +210,24 @@ class NoteRepository extends BaseRepository<NoteFile> {
 
   // --- domain-specific methods ----------------------------------------------
 
-  /// A plain text file is the folder's to keep, not the app's to change.
+  /// A plain text file's content is the folder's to keep, not the app's to
+  /// change: only the writes that put text into a file ask this. Naming such
+  /// a file, moving it and removing it are the folder's own business, which
+  /// is why the three of them go through.
   Never _refusePlain(NoteFile note) {
     throw ArgumentError(
       '${note.relativePath} is a read-only text file',
     );
   }
+
+  /// Whether the folder asks for the file at [relativePath], which is what
+  /// puts it in the notes list: a Markdown note always is asked for, a text
+  /// file only while one of the folder's patterns names it. A rename can end
+  /// that, leaving a file on disk that the list no longer shows - which the
+  /// UI says rather than lets the user wonder about. Answered from the
+  /// patterns read at the last scan, the same ones the list was built from.
+  bool folderAsksFor(String relativePath) =>
+      relativePath.endsWith('.md') || _include.includes(relativePath);
 
   /// Get cached notes.
   List<NoteFile> get cachedNotes => List.unmodifiable(cache.values);
@@ -264,7 +276,12 @@ class NoteRepository extends BaseRepository<NoteFile> {
     }
   }
 
-  String _sanitizeRelativePath(String relativePath) {
+  /// The path a write to the notes folder may use: inside it, no `..`, and
+  /// ending in [extension] when it does not already - `.md` for a note of the
+  /// app's own, and nothing for a file whose whole name, extension included,
+  /// is what was typed.
+  String _sanitizeRelativePath(String relativePath,
+      {String extension = '.md'}) {
     final trimmed = relativePath.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError('Note path cannot be empty');
@@ -283,8 +300,8 @@ class NoteRepository extends BaseRepository<NoteFile> {
     }
 
     var sanitized = path.posix.joinAll(segments);
-    if (!sanitized.endsWith('.md')) {
-      sanitized = '$sanitized.md';
+    if (extension.isNotEmpty && !sanitized.endsWith(extension)) {
+      sanitized = '$sanitized$extension';
     }
 
     return sanitized;
@@ -332,9 +349,27 @@ class NoteRepository extends BaseRepository<NoteFile> {
   }
 
   /// Rename/move a note within the notes directory.
+  ///
+  /// A text file the folder was asked to list is renamed like any other file -
+  /// its name is the folder's business, only its content is not - and keeps
+  /// the name as typed, extension included: `map.txt` is looked up by that
+  /// name by whatever wrote it. It stays a text file, whatever name it is
+  /// given; see the guard below for why the app will not hand it its editor.
   Future<NoteFile> rename(NoteFile noteFile, String newRelativePath) async {
-    if (noteFile.plain) _refusePlain(noteFile);
-    final sanitized = _sanitizeRelativePath(newRelativePath);
+    final sanitized = _sanitizeRelativePath(newRelativePath,
+        extension: noteFile.plain ? '' : '.md');
+    // An extension is not only a name: it decides which reader a file gets.
+    // Markdown goes through the strict batch read, which expects UTF-8 and
+    // takes the whole notes list down with one file that is not - and an old
+    // mindmap dump is under no obligation to be. A text file the folder only
+    // reads is therefore named within its own kind; making one of the app's
+    // own notes is a step of rewriting it, which read-only rules out.
+    if (noteFile.plain && sanitized.endsWith('.md')) {
+      throw ArgumentError(
+        '${noteFile.relativePath} is a read-only text file, which keeps its '
+        'extension',
+      );
+    }
     final newStorePath = StorageService.notePath(sanitized);
 
     final store = storageService.store!;
@@ -350,6 +385,10 @@ class NoteRepository extends BaseRepository<NoteFile> {
       path: newStorePath,
       relativePath: sanitized,
       lastModified: DateTime.now(),
+      // The extension decides what the file is, so it decides this too: a
+      // note renamed away from Markdown becomes a text file the folder only
+      // reads, which is what the next scan will say as well.
+      plain: !sanitized.endsWith('.md'),
     );
     cache[renamed.relativePath] = renamed;
     Log.d('📝 NoteRepository: Renamed ${noteFile.relativePath} → $sanitized');
@@ -359,13 +398,17 @@ class NoteRepository extends BaseRepository<NoteFile> {
   /// Move [noteFile] to `archives/`, in the same subfolder: out of the
   /// notes list, still in the synced folder. A name already taken there
   /// gets a number. Returns the archived file's store path.
+  ///
+  /// The extension travels with the file, which for a text file the folder
+  /// only reads is part of what it is: an archived `map.txt` is still the
+  /// file its own program opens, wherever it is put.
   Future<String> archive(NoteFile noteFile) async {
-    if (noteFile.plain) _refusePlain(noteFile);
     final store = storageService.store!;
+    final extension = path.posix.extension(noteFile.relativePath);
     final base = path.posix.withoutExtension(noteFile.relativePath);
-    var target = '${StorageService.archivesDirName}/$base.md';
+    var target = '${StorageService.archivesDirName}/$base$extension';
     for (var n = 2; await store.exists(target); n++) {
-      target = '${StorageService.archivesDirName}/$base ($n).md';
+      target = '${StorageService.archivesDirName}/$base ($n)$extension';
     }
     await store.rename(noteFile.path, target);
     cache.remove(noteFile.relativePath);
@@ -389,9 +432,10 @@ class NoteRepository extends BaseRepository<NoteFile> {
     return loadByRelativePath(relativePath);
   }
 
-  /// Delete note file.
+  /// Delete note file - a text file the folder only reads included, once the
+  /// user has been asked: a file is not less theirs because the app was told
+  /// to keep its hands off its contents.
   Future<void> delete(NoteFile noteFile) async {
-    if (noteFile.plain) _refusePlain(noteFile);
     try {
       await storageService.store!.delete(noteFile.path);
       cache.remove(noteFile.relativePath);

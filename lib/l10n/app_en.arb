@@ -850,6 +850,24 @@
   "@notesRenameFailed": {
     "description": "Snack bar when renaming a note failed"
   },
+  "notesRenameFileHint": "Its name on disk, extension included: the app renames the file and never writes in it.",
+  "@notesRenameFileHint": {
+    "description": "Helper under the name field when renaming a read-only text file, whose extension is part of its name"
+  },
+  "notesRenameNeedsOwnExtension": "A read-only text file keeps an extension of its own: it cannot become a note here.",
+  "@notesRenameNeedsOwnExtension": {
+    "description": "Error under the name field when a read-only text file was given a .md name, which would hand it to the Markdown editor"
+  },
+  "notesRenamedOffList": "\"{name}\" is renamed - a name the folder's settings do not ask for, so it stays on disk and leaves this list.",
+  "@notesRenamedOffList": {
+    "description": "Snack bar after a read-only text file was renamed to a name no `includeReadOnly` pattern answers for, which takes it out of the notes list",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "old notes.txt"
+      }
+    }
+  },
   "noteItemEmpty": "Empty note",
   "@noteItemEmpty": {
     "description": "Preview of a note that has no text"

@@ -94,41 +94,41 @@ class NoteListItem extends StatelessWidget {
                   ],
                 ),
               ),
-            // A plain text file is the folder's to keep, not the app's to
-            // rename, move or destroy: the menu says what the app will do.
-            if (!note.plain) ...[
-              if (onArchive != null)
-                PopupMenuItem(
-                  value: 'archive',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.archive_outlined),
-                      const SizedBox(width: 8),
-                      Text(l10n.commonArchive),
-                    ],
-                  ),
-                ),
+            // What the app will not do to a text file it was only asked to
+            // read is write in it. Giving it another name, moving it away and
+            // removing it are the folder's own business, which is what these
+            // three are: the same menu a note of the app's own gets.
+            if (onArchive != null)
               PopupMenuItem(
-                value: 'rename',
+                value: 'archive',
                 child: Row(
                   children: [
-                    const Icon(Icons.edit),
+                    const Icon(Icons.archive_outlined),
                     const SizedBox(width: 8),
-                    Text(l10n.commonRename),
+                    Text(l10n.commonArchive),
                   ],
                 ),
               ),
-              PopupMenuItem(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    const Icon(Icons.delete),
-                    const SizedBox(width: 8),
-                    Text(l10n.commonDelete),
-                  ],
-                ),
+            PopupMenuItem(
+              value: 'rename',
+              child: Row(
+                children: [
+                  const Icon(Icons.edit),
+                  const SizedBox(width: 8),
+                  Text(l10n.commonRename),
+                ],
               ),
-            ],
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  const Icon(Icons.delete),
+                  const SizedBox(width: 8),
+                  Text(l10n.commonDelete),
+                ],
+              ),
+            ),
           ],
         ),
         onTap: onTap,

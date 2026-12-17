@@ -40,6 +40,40 @@ void main() {
     ));
   }
 
+  File notesFile(String name) => File('${tempDir.path}/Org/notes/$name');
+  File archivedFile(String name) =>
+      File('${tempDir.path}/Org/archives/$name');
+
+  /// The three-dot menu of the row titled [title], opened.
+  Future<void> openMenuOf(WidgetTester tester, String title) async {
+    await tester.tap(find.descendant(
+      of: find.ancestor(
+          of: find.text(title), matching: find.byType(NoteListItem)),
+      matching: find.byIcon(Icons.more_vert),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  /// A press whose answer is a write to a real file, which the fake clock of a
+  /// widget test never lets finish: [before] puts the field right if the press
+  /// needs one, then [button] is pressed and a real wait and a frame are given
+  /// one after the other until [asked] is true of the folder, plus a few more
+  /// turns - which is what the write needs to get back to the screen and say
+  /// what it did there.
+  Future<void> pressed(
+      WidgetTester tester, Finder button, bool Function() asked,
+      {Future<void> Function()? before}) async {
+    await tester.pumpAndSettle();
+    if (before != null) await before();
+    await tester.tap(button);
+    for (var turn = 0, waits = 0; turn < 80 && waits < 8; turn++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump(const Duration(milliseconds: 10));
+      if (asked()) waits++;
+    }
+  }
+
   testWidgets('folders start folded and unfold on a tap', (tester) async {
     await pumpNotes(tester);
 
@@ -124,40 +158,140 @@ void main() {
     expect(find.text('old notes.txt'), findsWidgets);
   });
 
-  testWidgets('a plain note offers share, but no rename, archive or delete',
+  testWidgets('a text file has the whole menu, like a note of the app itself',
       (tester) async {
     plantPlainNote();
     await pumpNotes(tester);
 
-    final menu = find.descendant(
-      of: find.ancestor(
-          of: find.text('old notes.txt'), matching: find.byType(NoteListItem)),
-      matching: find.byIcon(Icons.more_vert),
-    );
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
+    await openMenuOf(tester, 'old notes.txt');
 
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Rename'), findsNothing);
-    expect(find.text('Archive'), findsNothing);
-    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Archive'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
   });
 
   testWidgets('a Markdown note keeps its full menu', (tester) async {
     plantPlainNote();
     await pumpNotes(tester);
 
-    final menu = find.descendant(
-      of: find.ancestor(
-          of: find.text('Courses'), matching: find.byType(NoteListItem)),
-      matching: find.byIcon(Icons.more_vert),
-    );
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
+    await openMenuOf(tester, 'Courses');
 
     expect(find.text('Share'), findsOneWidget);
     expect(find.text('Rename'), findsOneWidget);
     expect(find.text('Archive'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('renaming a text file keeps the name as typed, extension and '
+      'folder included', (tester) async {
+    plantPlainNote();
+    await pumpNotes(tester);
+
+    await openMenuOf(tester, 'old notes.txt');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    // The field holds the whole name on disk: an extension the app added or
+    // rewrote would be a file its own program cannot find.
+    final field = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    expect(tester.widget<TextField>(field).controller!.text, 'old notes.txt');
+    expect(find.textContaining('Its name on disk, extension included'),
+        findsOneWidget);
+
+    // The answer waits for a rescan of the folder, so the press is not asked
+    // of the file alone: the dialog is gone before the app has told its news.
+    await pressed(tester, find.widgetWithText(TextButton, 'Rename'),
+        () => notesFile('older notes.txt').existsSync() &&
+            find.byType(AlertDialog).evaluate().isEmpty,
+        before: () => tester.enterText(field, 'older notes.txt'));
+
+    expect(notesFile('older notes.txt').readAsStringSync(),
+        'the council\tcalled');
+    expect(notesFile('old notes.txt').existsSync(), isFalse);
+    expect(find.text('older notes.txt'), findsOneWidget);
+    expect(find.textContaining('Note renamed to "older notes.txt"'),
+        findsOneWidget);
+  });
+
+  testWidgets('a text file is not named into a Markdown note', (tester) async {
+    plantPlainNote();
+    await pumpNotes(tester);
+
+    await openMenuOf(tester, 'old notes.txt');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    final field = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(field, 'old notes.md');
+    await tester.tap(find.widgetWithText(TextButton, 'Rename'));
+    await tester.pumpAndSettle();
+
+    // The reason shows where the name was typed, and the dialog stays open
+    // with it: the file is neither moved nor renamed, and neither is it lost.
+    expect(find.textContaining('keeps an extension of its own'),
+        findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(notesFile('old notes.md').existsSync(), isFalse);
+    expect(notesFile('old notes.txt').readAsStringSync(),
+        'the council\tcalled');
+  });
+
+  testWidgets('a text file renamed past every pattern says where it went',
+      (tester) async {
+    plantPlainNote();
+    await pumpNotes(tester);
+
+    await openMenuOf(tester, 'old notes.txt');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    final field = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    // `*.txt` is what asks for this file; a name behind another extension is
+    // one no pattern answers for.
+    await pressed(tester, find.widgetWithText(TextButton, 'Rename'),
+        () => notesFile('old notes.backup').existsSync() &&
+            find.byType(AlertDialog).evaluate().isEmpty,
+        before: () => tester.enterText(field, 'old notes.backup'));
+
+    expect(find.text('old notes.backup'), findsNothing); // out of the list
+    expect(find.textContaining('do not ask for'), findsOneWidget);
+    // And nothing is lost by it: the file is there, named what was typed.
+    expect(notesFile('old notes.backup').existsSync(), isTrue);
+  });
+
+  testWidgets('a text file is archived with its extension, and comes back',
+      (tester) async {
+    plantPlainNote();
+    await pumpNotes(tester);
+
+    await openMenuOf(tester, 'old notes.txt');
+    await pressed(tester, find.text('Archive'),
+        () => archivedFile('old notes.txt').existsSync());
+    expect(find.text('old notes.txt'), findsNothing);
+
+    await pressed(tester, find.text('Undo'),
+        () => notesFile('old notes.txt').existsSync());
+    expect(find.text('old notes.txt'), findsOneWidget);
+    // A write leaves the provider watching its own back for two seconds; the
+    // frames run that out so no timer is left standing when the test ends.
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a text file is deleted once the answer is yes', (tester) async {
+    plantPlainNote();
+    await pumpNotes(tester);
+
+    await openMenuOf(tester, 'old notes.txt');
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    await pressed(tester, find.widgetWithText(TextButton, 'Delete'),
+        () => !notesFile('old notes.txt').existsSync());
+    expect(notesFile('old notes.txt').existsSync(), isFalse);
+    expect(find.text('old notes.txt'), findsNothing);
   });
 }

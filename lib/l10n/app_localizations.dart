@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    ...GlobalMaterialLocalizations.delegates,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1013,6 +1016,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to rename note. A file with that name may already exist.'**
   String get notesRenameFailed;
+
+  /// Helper under the name field when renaming a read-only text file, whose extension is part of its name
+  ///
+  /// In en, this message translates to:
+  /// **'Its name on disk, extension included: the app renames the file and never writes in it.'**
+  String get notesRenameFileHint;
+
+  /// Error under the name field when a read-only text file was given a .md name, which would hand it to the Markdown editor
+  ///
+  /// In en, this message translates to:
+  /// **'A read-only text file keeps an extension of its own: it cannot become a note here.'**
+  String get notesRenameNeedsOwnExtension;
+
+  /// Snack bar after a read-only text file was renamed to a name no `includeReadOnly` pattern answers for, which takes it out of the notes list
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" is renamed - a name the folder\'s settings do not ask for, so it stays on disk and leaves this list.'**
+  String notesRenamedOffList(String name);
 
   /// Preview of a note that has no text
   ///
