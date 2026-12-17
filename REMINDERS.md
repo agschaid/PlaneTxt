@@ -271,6 +271,60 @@ One hole, taken with open eyes:
     from: startup, resume, the storage folder being switched, and the monitor.
 
 Still open from the notes above, in the order they want doing: the hand-off to
-`searchAll` and a hit that selects the tab; the way out that sends a line to a
-day of its own, with the `>> moved to …` marker for a line that carries no mark;
-the cli's `backlog` commands; and Settings' field for the path.
+`searchAll` and a hit that selects the tab; the cli's `backlog` commands; and
+Settings' field for the path.
+
+### The revision: two kinds of line, and no third
+
+The pile holds exactly two things, and the tab says which one a line is:
+
+  * an **idea** — written down, not yet turned into anything anyone could do.
+    This is the half the dot counts, the half that nags;
+  * a **todo** — actionable, and actionable is enough: it has no day because its
+    owner has not chosen one, which is a decision about the calendar and not
+    about the work. The dot is silent about these, and stays silent however many
+    pile up: unscheduled todos must not nag.
+
+Everything in this file is already put aside, so no mark may hide a line here:
+`>>` is ordinary text, `BacklogReading.aside` dies, and the two actions that
+wrote it (`putAside`, `letWait`) go with it — hiding stays a day's business,
+where there is something to be hidden *from*. A line that cannot be seen and
+cannot be counted is the one failure this tab cannot have.
+
+What each line's menu does, which is the whole of the tab:
+
+  * an idea: promote it to a todo (the plain `- [ ]`, at its own indentation, a
+    bullet it carries kept; a line another tool marked `- &`, `- !` or `- @`
+    keeps its mark and stays an idea — two marks on one line mean nothing);
+    delete it; go to it in the editor;
+  * a todo: schedule it, which is the day's own postpone picker — from today,
+    where the day's postpone starts from tomorrow — moving the todo and what is
+    written under it into that day's todos chapter, writing the day from the
+    template when it does not exist yet, and leaving **nothing** behind: no
+    `>> moved to …` trace, because a trace here is an unprocessed-looking line
+    that nags forever; delete it; go to it in the editor.
+
+Delete asks no question. Triage happens forty times in a sitting, and a question
+answered forty times is a wall: the line goes, and the snackbar holds Undo. The
+day is written first and the pile second, so a refusal on either side leaves the
+todo somewhere it can be found rather than nowhere; a pile that moved under the
+second write leaves the todo in both files, and says so in as many words.
+
+**Later, when the core stands:**
+
+  * promote *and* schedule in one action, for the idea whose day is obvious the
+    moment it is read. Held back on purpose: reading the line is the point of
+    promoting it, and a shortcut that skips the reading turns raw ideas into
+    dated todos unexamined;
+  * a focus editor for one todo — that line alone on the screen, its text and
+    nothing else, for the todo whose body needs real editing;
+  * the body of a todo shown in the tab, maybe folded, rather than the line
+    alone: an idea promoted is often a paragraph, and a row of three lines with
+    an ellipsis is where a body goes to be forgotten;
+  * with the body, the chapters it stands in — the pile's own headers above it,
+    as context on the row, since `# Wedding` two chapters up is the whole reason
+    the line says what it says;
+  * whether the pile's own headers order the two lists as dividers, so a backlog
+    organised by hand reads organised rather than flattened;
+  * and whether tapping a row anywhere is the jump to its line in the editor,
+    with the actions behind the menu icon alone.
