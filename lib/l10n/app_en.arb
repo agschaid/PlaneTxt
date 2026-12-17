@@ -1787,37 +1787,37 @@
   },
   "mainNavBacklog": "Backlog",
   "@mainNavBacklog": {
-    "description": "Bottom navigation tab: the file of what has no day yet"
-  },
-  "backlogWaiting": "{count, plural, =0{Nothing is waiting} =1{1 line is waiting} other{{count} lines are waiting}}",
-  "@backlogWaiting": {
     "description":
-        "The backlog's header, under its name: how many lines no one has dealt with",
+        "Bottom navigation tab: the ideas and the undated todos of the backlog file"
+  },
+  "backlogIdeaCount": "{count, plural, =0{No idea to process} =1{1 idea to process} other{{count} ideas to process}}",
+  "@backlogIdeaCount": {
+    "description":
+        "The backlog's header, under its name: how many lines nobody has turned into anything yet",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "backlogWaitingTooltip": "Lines no one has dealt with yet: what the red dot on this tab counts",
-  "@backlogWaitingTooltip": {
-    "description": "Tooltip for the count under the backlog's name, and for the dot on its tab"
+  "backlogIdeaCountTooltip": "What the red dot counts: lines nobody has turned into anything yet",
+  "@backlogIdeaCountTooltip": {
+    "description":
+        "Tooltip for the count under the backlog's name, and for the dot on its tab"
   },
-  "backlogSectionAside": "Put aside",
-  "@backlogSectionAside": {
-    "description": "Section of the backlog: lines their owner marked as seen without waiting"
-  },
-  "backlogSectionTodos": "Dealt with",
+  "backlogSectionTodos": "Todos with no day",
   "@backlogSectionTodos": {
-    "description": "Section of the backlog: the lines it has already decided about, and so does not count"
+    "description":
+        "Section of the backlog: the todos that are actionable, with no day chosen for them"
   },
-  "backlogAddButton": "Add a line",
+  "backlogAddButton": "Write an idea",
   "@backlogAddButton": {
-    "description": "Floating button on the backlog: adds a line to the file"
+    "description":
+        "Floating button on the backlog: writes a line at the end of the file"
   },
   "backlogAddTitle": "Something with no day yet",
   "@backlogAddTitle": {
-    "description": "Title of the dialog behind the backlog's add button"
+    "description": "Title of the dialog behind the backlog's capture button"
   },
   "backlogAddHint": "Write it down",
   "@backlogAddHint": {
@@ -1825,11 +1825,12 @@
   },
   "backlogAddEmpty": "Nothing was typed",
   "@backlogAddEmpty": {
-    "description": "Said when a line is added without anything typed in it"
+    "description": "Said when an idea is written down without anything typed in the field"
   },
-  "backlogAddDone": "Written down, and waiting",
+  "backlogAddDone": "Written down as an idea",
   "@backlogAddDone": {
-    "description": "Confirmation once a quick line has been added to the backlog: it is in the file, and the dot counts it"
+    "description":
+        "Confirmation once a line has been added to the backlog: it is in the file, and the dot counts it"
   },
   "backlogEditFile": "Edit the file",
   "@backlogEditFile": {
@@ -1839,11 +1840,11 @@
   "@backlogFileHint": {
     "description": "Hint under the backlog's path, saying what the file is"
   },
-  "backlogEmpty": "Nothing waits",
+  "backlogEmpty": "Nothing to process",
   "@backlogEmpty": {
-    "description": "The backlog when its file holds nothing to deal with"
+    "description": "The backlog when its file holds neither an idea nor a todo"
   },
-  "backlogEmptyHint": "Anything written to the file that has no day of its own waits here. A line typed below, or one another program pipes in.",
+  "backlogEmptyHint": "Any line that is no header and no todo is an idea, and shows here: one written below, or one another program pipes into the file.",
   "@backlogEmptyHint": {
     "description": "Second line of the empty backlog, saying what would appear here"
   },
@@ -1858,38 +1859,38 @@
   },
   "backlogRefused": "The file changed elsewhere, so nothing was written. It is shown as it stands.",
   "@backlogRefused": {
-    "description": "Said when a line's edit was refused because the file moved under it"
+    "description":
+        "Said when a line's edit was refused because the file moved under it"
   },
   "backlogMarkTodo": "Make it a todo",
   "@backlogMarkTodo": {
-    "description": "Menu action on a waiting line: writes the todo mark in front of it"
+    "description": "Menu action on an idea: writes the todo mark in front of the line"
   },
-  "backlogPutAside": "Put it aside",
-  "@backlogPutAside": {
-    "description": "Menu action on a line: marks it as seen, so it is listed without waiting"
-  },
-  "backlogLetWait": "Let it wait again",
-  "@backlogLetWait": {
-    "description": "Menu action on a put-aside line: takes the mark off, so it waits again"
+  "backlogMarkedByAnother": "Another program marked this line: a note, a log or an event",
+  "@backlogMarkedByAnother": {
+    "description":
+        "Reason under the greyed-out action, for a line that carries a mark of another program's"
   },
   "backlogLineMenu": "What to do with this line",
   "@backlogLineMenu": {
-    "description":
-        "Tooltip of a backlog line's menu, which holds its marks and its deletion"
+    "description": "Tooltip of a backlog line's menu, which holds what it can become"
   },
   "backlogDelete": "Take it out",
   "@backlogDelete": {
-    "description": "Menu action on a line: writes it out of the file, which no mark is doing"
+    "description":
+        "Menu action on a line: writes it out of the file, which no mark is doing"
   },
-  "backlogDeleteTitle": "Take this line out of the backlog?",
-  "@backlogDeleteTitle": {
-    "description": "Title of the question asked before a backlog line is written out of the file"
+  "backlogDeleted": "Out of the file: {text}",
+  "@backlogDeleted": {
+    "description":
+        "Confirmation once a line has been written out of the backlog, with an Undo action beside it",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
   },
-  "backlogDeleteBody": "The file will lose the line. Nothing else is touched.",
-  "@backlogDeleteBody": {
-    "description": "Body of the question asked before a backlog line is deleted"
-  },
-  "backlogEditorHint": "One line per thought. A chapter header is structure; a todo is dealt with; anything else is waiting.",
+  "backlogEditorHint": "One line per thought. A header is structure, `- [ ]` is a todo with no day, and anything else is an idea.",
   "@backlogEditorHint": {
     "description": "Hint of the editor opened on the backlog file, saying what its lines mean"
   },

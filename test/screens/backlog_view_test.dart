@@ -55,86 +55,88 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-  testWidgets('says what waits, and where the rest of the file went',
-      (tester) async {
+  testWidgets('says what the pile holds, and what it is not', (tester) async {
     writePile('book the train\n'
         'find a biography\n'
         '- [ ] already a todo\n'
-        '>> - [ ] not tonight\n'
+        '>> - [ ] written with a hiding nobody asked for\n'
         '# a chapter\n');
     await pumpBacklog(tester);
 
     expect(find.text('Backlog'), findsOneWidget);
-    expect(find.text('2 lines are waiting'), findsOneWidget);
+    expect(find.text('3 ideas to process'), findsOneWidget);
     expect(find.text('book the train'), findsOneWidget);
     expect(find.text('find a biography'), findsOneWidget);
-    // The two lists the rule is quiet about are on the screen all the same:
-    // a line the tab marks moves down rather than off.
-    expect(find.text('Dealt with · 1'), findsOneWidget);
+    // A todo is actionable with no day: counted nowhere, listed all the same,
+    // because that is where a promoted idea lands.
+    expect(find.text('Todos with no day · 1'), findsOneWidget);
     expect(find.text('- [ ] already a todo'), findsOneWidget);
-    expect(find.text('Put aside · 1'), findsOneWidget);
-    expect(find.text('>> - [ ] not tonight'), findsOneWidget);
-    // A header is structure, and a structure is not a line to deal with.
+    // Nothing hides in this pile: a line written to be hidden is an idea like
+    // any other, on the screen and in the count - hence three, not two.
+    expect(find.text('>> - [ ] written with a hiding nobody asked for'),
+        findsOneWidget);
+    // A header is structure, and structure is not a line to deal with.
     expect(find.text('# a chapter'), findsNothing);
   });
 
-  testWidgets("a row's menu makes its line a todo, and the count falls",
+  testWidgets("an idea's menu makes it a todo, and the count falls",
       (tester) async {
     writePile('book the train\n');
     await pumpBacklog(tester);
-    expect(find.text('1 line is waiting'), findsOneWidget);
+    expect(find.text('1 idea to process'), findsOneWidget);
 
     // The whole row opens the menu, so a line does not have to be aimed at.
     await tapAndWait(tester, find.text('book the train'));
     await tapAndWait(tester, find.text('Make it a todo'));
 
-    expect(find.text('Nothing is waiting'), findsOneWidget);
-    expect(find.text('Dealt with · 1'), findsOneWidget);
+    expect(find.text('No idea to process'), findsOneWidget);
+    expect(find.text('Todos with no day · 1'), findsOneWidget);
     expect(find.text('- [ ] book the train'), findsOneWidget);
     expect(file.readAsStringSync(), '- [ ] book the train\n');
   });
 
-  testWidgets('a line put aside is seen without waiting, and waits again',
+  testWidgets('a line another program marked says why it stays an idea',
       (tester) async {
-    writePile('a thought\n');
+    writePile('- & found a biography\n');
     await pumpBacklog(tester);
 
-    await tapAndWait(tester, find.text('a thought'));
-    await tapAndWait(tester, find.text('Put it aside'));
+    await tapAndWait(tester, find.text('- & found a biography'));
+    // The entry is there to be read rather than pressed: two marks on one line
+    // mean nothing, and the `&` belongs to whoever wrote it. Asked and
+    // answered, which is more than a menu that quietly lacks the entry says.
+    expect(
+        find.text('Another program marked this line: a note, a log or an event'),
+        findsOneWidget);
 
-    expect(find.text('Nothing is waiting'), findsOneWidget);
-    expect(find.text('Put aside · 1'), findsOneWidget);
-    // The mark is written into the file, not kept aside in memory: another
-    // reader of the folder sees the same decision.
-    expect(file.readAsStringSync(), '>> - [ ] a thought\n');
-
-    await tapAndWait(tester, find.text('>> - [ ] a thought'));
-    await tapAndWait(tester, find.text('Let it wait again'));
-
-    expect(find.text('1 line is waiting'), findsOneWidget);
-    expect(find.text('Put aside'), findsNothing);
-    // The hiding and the checkbox it brought come off together: the promise
-    // of the menu is the rule's answer, that this line waits again.
-    expect(file.readAsStringSync(), '- a thought\n');
+    // Closed by the space beside it, and nothing was written.
+    await tester.runAsync(() async {
+      await tester.tapAt(const Offset(6, 6));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await tester.pumpAndSettle();
+    });
+    expect(file.readAsStringSync(), '- & found a biography\n');
+    expect(find.text('1 idea to process'), findsOneWidget);
   });
 
-  testWidgets('taking a line out asks first, then writes the file',
+  testWidgets('a line taken out is gone from the file, and offered back',
       (tester) async {
-    writePile('gone\n-still here\n');
+    writePile('gone\nstill here\n');
     await pumpBacklog(tester);
 
     await tapAndWait(tester, find.text('gone'));
     await tapAndWait(tester, find.text('Take it out'));
-    // A line written out of a file is the one action no mark is undoing, so
-    // it is asked about before it happens.
-    expect(find.text('Take this line out of the backlog?'), findsOneWidget);
-    await tapAndWait(tester, find.text('Delete'));
 
+    // Asked with no question first: the undo is the whole safety net.
     expect(find.text('gone'), findsNothing);
-    expect(file.readAsStringSync(), '-still here\n');
+    expect(file.readAsStringSync(), 'still here\n');
+    expect(find.text('Out of the file: gone'), findsOneWidget);
+
+    await tapAndWait(tester, find.text('Undo'));
+    expect(file.readAsStringSync(), 'gone\nstill here\n');
+    expect(find.text('2 ideas to process'), findsOneWidget);
   });
 
-  testWidgets('a quick note joins the pile and the count at once',
+  testWidgets('a quick idea joins the pile and the count at once',
       (tester) async {
     writePile('what was there\n');
     await pumpBacklog(tester);
@@ -143,21 +145,21 @@ void main() {
     await tester.enterText(find.byType(TextField), 'a thought with no day');
     await tapAndWait(tester, find.text('Save'));
 
-    expect(file.readAsStringSync(),
-        'what was there\na thought with no day');
-    expect(find.text('2 lines are waiting'), findsOneWidget);
+    expect(
+        file.readAsStringSync(), 'what was there\na thought with no day');
+    expect(find.text('2 ideas to process'), findsOneWidget);
     expect(find.text('a thought with no day'), findsOneWidget);
   });
 
   testWidgets('an empty pile is said as an empty pile', (tester) async {
     await pumpBacklog(tester);
 
-    expect(find.text('Nothing waits'), findsOneWidget);
-    expect(find.text('Nothing is waiting'), findsOneWidget);
+    expect(find.text('Nothing to process'), findsOneWidget);
+    expect(find.text('No idea to process'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
-  testWidgets('the file is one tap away, and its saves reach it',
+  testWidgets('the file is one tap away, on the file as it stands',
       (tester) async {
     writePile('book the train\n');
     await pumpBacklog(tester);

@@ -1299,41 +1299,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mainNavBacklog => 'En attente';
 
   @override
-  String backlogWaiting(int count) {
+  String backlogIdeaCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count lignes en attente',
-      one: '1 ligne en attente',
-      zero: 'Rien en attente',
+      other: '$count idées à traiter',
+      one: '1 idée à traiter',
+      zero: 'Aucune idée à traiter',
     );
     return '$_temp0';
   }
 
   @override
-  String get backlogWaitingTooltip =>
-      'Les lignes que personne n’a traitées : c’est ce que compte le point rouge de cet onglet';
+  String get backlogIdeaCountTooltip =>
+      'Ce que compte le point rouge : les lignes que personne n’a encore transformées en quoi que ce soit';
 
   @override
-  String get backlogSectionAside => 'Mises de côté';
+  String get backlogSectionTodos => 'Tâches sans jour';
 
   @override
-  String get backlogSectionTodos => 'Traitées';
-
-  @override
-  String get backlogAddButton => 'Ajouter une ligne';
+  String get backlogAddButton => 'Écrire une idée';
 
   @override
   String get backlogAddTitle => 'Quelque chose sans jour';
 
   @override
-  String get backlogAddHint => 'Écrivez ici';
+  String get backlogAddHint => 'Écrivez-le';
 
   @override
   String get backlogAddEmpty => 'Rien n’a été écrit';
 
   @override
-  String get backlogAddDone => 'Écrite, et en attente';
+  String get backlogAddDone => 'Écrite comme une idée';
 
   @override
   String get backlogEditFile => 'Modifier le fichier';
@@ -1343,18 +1340,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un fichier Markdown simple, où un autre programme peut aussi écrire';
 
   @override
-  String get backlogEmpty => 'Rien n’attend';
+  String get backlogEmpty => 'Rien à traiter';
 
   @override
   String get backlogEmptyHint =>
-      'Attend ici tout ce que le fichier contient et qui n’a pas de jour : une ligne écrite ci-dessous, ou qu’un autre programme y envoie.';
+      'Toute ligne qui n’est ni un titre ni une tâche est une idée, et paraît ici : une ligne écrite ci-dessous, ou qu’un autre programme envoie dans le fichier.';
 
   @override
   String get backlogNoStorage =>
       'Aucun dossier de stockage pour accueillir des lignes';
 
   @override
-  String get backlogUnreadable => 'La lecture des lignes en attente a échoué';
+  String get backlogUnreadable => 'La lecture des lignes a échoué';
 
   @override
   String get backlogRefused =>
@@ -1364,10 +1361,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backlogMarkTodo => 'En faire une tâche';
 
   @override
-  String get backlogPutAside => 'La mettre de côté';
-
-  @override
-  String get backlogLetWait => 'Qu’elle attende de nouveau';
+  String get backlogMarkedByAnother =>
+      'Un autre programme a marqué cette ligne : note, journal ou rendez-vous';
 
   @override
   String get backlogLineMenu => 'Ce qu’on peut faire de cette ligne';
@@ -1376,15 +1371,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backlogDelete => 'L’enlever';
 
   @override
-  String get backlogDeleteTitle => 'Enlever cette ligne du fichier ?';
-
-  @override
-  String get backlogDeleteBody =>
-      'Le fichier perdra la ligne. Rien d’autre n’est touché.';
+  String backlogDeleted(String text) {
+    return 'Ligne enlevée du fichier : $text';
+  }
 
   @override
   String get backlogEditorHint =>
-      'Une idée par ligne. Un titre de chapitre est de la structure ; une tâche est traitée ; tout le reste attend.';
+      'Une idée par ligne. Un titre est de la structure, « - [ ] » est une tâche sans jour, et tout le reste est une idée.';
 
   @override
   String get backlogEditorSaved => 'Lignes enregistrées';

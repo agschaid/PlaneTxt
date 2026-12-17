@@ -38,14 +38,17 @@ void main() {
       final read = await repository.read();
       expect(read!.content, 'one\n- [ ] two\n');
       expect(read.modified, isNotNull);
-      expect(read.reading.waiting.map((w) => w.text), ['one']);
+      expect(read.reading.ideas.map((w) => w.text), ['one']);
     });
 
     test('what the read answers is what the dot counts', () async {
       await repository.write('one\n\n# chapter\n- [ ] two\n>> - [ ] three\n');
       final reading = (await repository.read())!.reading;
-      expect(reading.waitingCount, 1);
-      expect(reading.aside.map((w) => w.line), [4]);
+      // The header is structure, `- [ ] two` is a todo with no day, and the
+      // two lines left are ideas - the hidden-looking one exactly like the
+      // plain one, since nothing hides in this pile.
+      expect(reading.ideas.map((w) => w.line), [0, 4]);
+      expect(reading.todos.length, 1);
     });
 
     test('the pile follows the folder that names it', () async {

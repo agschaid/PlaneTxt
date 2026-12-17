@@ -88,21 +88,20 @@ void main() {
   });
 
   group('the dot\'s provider', () {
-    test('it counts what waits, and lists what the rule is quiet about',
-        () async {
+    test('it counts the ideas, and lists the todos separately', () async {
       final provider = BacklogProvider();
       file.writeAsStringSync('one\n- [ ] two\n>> - [ ] three\n');
       await provider.refresh();
-      expect(provider.waitingCount, 1);
-      expect(provider.hasWaiting, isTrue);
-      expect(provider.aside.map((l) => l.text), ['>> - [ ] three']);
-      // A todo is dealt with, and still a line someone wrote down: the tab
-      // shows it rather than letting a mark make it disappear.
+      expect(provider.ideaCount, 2);
+      expect(provider.hasIdeas, isTrue);
+      expect(provider.ideas.map((l) => l.text), ['one', '>> - [ ] three']);
+      // A todo is actionable and has no day, which is a decision rather than a
+      // thought nobody has looked at: counted nowhere, and shown all the same.
       expect(provider.todos.map((l) => l.text), ['- [ ] two']);
 
       await provider.save('- [ ] one\n');
-      expect(provider.waitingCount, 0);
-      expect(provider.hasWaiting, isFalse);
+      expect(provider.ideaCount, 0);
+      expect(provider.hasIdeas, isFalse);
       expect(provider.error, isNull);
       provider.dispose();
     });
@@ -110,7 +109,7 @@ void main() {
     test('a line piped in while the app is open reaches the dot', () async {
       final provider = BacklogProvider();
       await provider.refresh();
-      expect(provider.waitingCount, 0);
+      expect(provider.ideaCount, 0);
       // The beat has to have seen the file once before it can miss a change
       // to it, which is what a start does in the app.
       await FileMonitorService().checkBacklogFile();
@@ -121,68 +120,117 @@ void main() {
       // refresh too.
       await FileMonitorService().checkBacklogFile();
 
-      expect(provider.waitingCount, 1);
+      expect(provider.ideaCount, 1);
       provider.dispose();
     });
 
-    test('marking a piped line a todo falls the dot and keeps the line',
-        () async {
+    test('promoting an idea falls the dot and keeps the line', () async {
       final provider = BacklogProvider();
       file.writeAsStringSync('call the plumber\n');
       await provider.refresh();
-      expect(provider.waitingCount, 1);
+      expect(provider.ideaCount, 1);
 
-      expect(await provider.markTodo(provider.waiting.single),
+      expect(await provider.markTodo(provider.ideas.single),
           BacklogEdit.written);
-      expect(provider.waitingCount, 0);
+      expect(provider.ideaCount, 0);
       expect(provider.todos.map((l) => l.text), ['- [ ] call the plumber']);
       expect(file.readAsStringSync(), '- [ ] call the plumber\n');
       provider.dispose();
     });
 
-    test('a line put aside stops waiting, is still shown, and comes back',
+    test('a line already marked, by this app or another, is left alone',
         () async {
       final provider = BacklogProvider();
-      file.writeAsStringSync('a thought I am not ready for\n');
+      file.writeAsStringSync('- [ ] already a todo\n- & found a biography\n');
       await provider.refresh();
 
-      expect(await provider.putAside(provider.waiting.single),
-          BacklogEdit.written);
-      expect(provider.waitingCount, 0);
-      expect(provider.aside.map((l) => l.text),
-          ['>> - [ ] a thought I am not ready for']);
-      expect(provider.todos, isEmpty,
-          reason: 'behind the > it is hidden, not a todo the day shows');
+      // Two marks on one line mean nothing, and the `&` belongs to whoever
+      // wrote it: an idea whose line carries a note's, a log's or an event's
+      // mark stays an idea, and says that nothing happened.
+      expect(await provider.markTodo(provider.todos.single),
+          BacklogEdit.unchanged);
+      expect(await provider.markTodo(provider.ideas.single),
+          BacklogEdit.unchanged);
+      expect(file.readAsStringSync(),
+          '- [ ] already a todo\n- & found a biography\n');
+      provider.dispose();
+    });
 
-      // The hiding and the checkbox it brought with it come off together:
-      // what the menu promises is the rule's answer, and the line is back in
-      // the pile nagging, its words untouched.
-      expect(await provider.letWait(provider.aside.single),
-          BacklogEdit.written);
-      expect(provider.waitingCount, 1);
-      expect(provider.aside, isEmpty);
-      expect(file.readAsStringSync(), '- a thought I am not ready for\n');
+    test('a hiding written over a todo leaves it an idea', () async {
+      // The file may arrive from anywhere, `>>` marks included. Nothing hides
+      // in this pile, so the line is an idea the dot counts rather than a
+      // todo, and it is neither lost nor silent.
+      final provider = BacklogProvider();
+      file.writeAsStringSync('>> - [ ] not tonight\n');
+      await provider.refresh();
+
+      expect(provider.ideaCount, 1);
+      expect(provider.todos, isEmpty);
       provider.dispose();
     });
 
     test('an edit the file would not change answers that nothing happened',
         () async {
       final provider = BacklogProvider();
-      file.writeAsStringSync('- [ ] already a todo\n');
+      file.writeAsStringSync('a thought\n');
       await provider.refresh();
 
+      expect(await provider.markTodo(provider.ideas.single),
+          BacklogEdit.written);
       expect(await provider.markTodo(provider.todos.single),
           BacklogEdit.unchanged);
-      expect(file.readAsStringSync(), '- [ ] already a todo\n');
+      expect(file.readAsStringSync(), '- [ ] a thought\n');
       provider.dispose();
     });
 
-    test('a line the file no longer holds stops the edit rather than '
-        'moving it', () async {
+    test('a deleted line goes, and comes back where it stood', () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('keep\ntoss\nkeep too\n');
+      await provider.refresh();
+      final tossed = provider.ideas[1];
+
+      expect(await provider.remove(tossed), BacklogEdit.written);
+      expect(file.readAsStringSync(), 'keep\nkeep too\n');
+
+      expect(await provider.restore(tossed), BacklogEdit.written);
+      expect(file.readAsStringSync(), 'keep\ntoss\nkeep too\n');
+      expect(provider.ideaCount, 3);
+
+      // The Undo pressed twice, or after the line was put back by hand, does
+      // not write the thought a second time.
+      expect(await provider.restore(tossed), BacklogEdit.unchanged);
+      expect(file.readAsStringSync(), 'keep\ntoss\nkeep too\n');
+      provider.dispose();
+    });
+
+    test('an Undo lands the line a place away when the file moved under it',
+        () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('keep\ntoss\n');
+      await provider.refresh();
+      final tossed = provider.ideas[1];
+      expect(await provider.remove(tossed), BacklogEdit.written);
+
+      // A line piped in since the delete, so the index the screen holds is no
+      // longer the place the line had. It goes in where the remembered index
+      // now is: a pile of thoughts rather than a database, and the line is
+      // back word for word either way.
+      file.writeAsStringSync('keep\nfirst from elsewhere\n');
+      advance();
+      await provider.refresh();
+
+      expect(await provider.restore(tossed), BacklogEdit.written);
+      expect(file.readAsStringSync(),
+          'keep\ntoss\nfirst from elsewhere\n');
+      expect(provider.ideaCount, 3);
+      provider.dispose();
+    });
+
+    test('an edit the file refuses is said rather than hidden', () async {
       final provider = BacklogProvider();
       file.writeAsStringSync('first\nsecond\n');
       await provider.refresh();
-      final second = provider.waiting.last;
+      final second = provider.ideas.last;
 
       // Another hand - the Notes tab, a sync, a shell - writes first, and
       // the line the screen holds is now the first of two new ones.
@@ -193,7 +241,7 @@ void main() {
           reason: 'an index remembered before the write is not the line now');
       // The pile shown is the pile on disk, not the one the edit was meant
       // against.
-      expect(provider.waitingCount, 2);
+      expect(provider.ideaCount, 2);
       expect(provider.content, contains('a line from elsewhere'));
       expect(file.readAsStringSync(), 'a line from elsewhere\nand one more\n');
       provider.dispose();
@@ -207,8 +255,7 @@ void main() {
       await provider.append('a thought worth keeping');
       expect(file.readAsStringSync(),
           'what was already there\na thought worth keeping');
-      expect(provider.waitingCount, 2,
-          reason: 'the dot cannot lag the keyboard');
+      expect(provider.ideaCount, 2, reason: 'the dot cannot lag the keyboard');
       provider.dispose();
     });
 
@@ -221,7 +268,7 @@ void main() {
 
       await provider.append('the first thing with no day');
       expect(file.readAsStringSync(), 'the first thing with no day');
-      expect(provider.waitingCount, 1);
+      expect(provider.ideaCount, 1);
       provider.dispose();
     });
 
@@ -229,7 +276,7 @@ void main() {
       file.deleteSync();
       final provider = BacklogProvider();
       await provider.refresh();
-      expect(provider.waitingCount, 0);
+      expect(provider.ideaCount, 0);
       expect(provider.isRead, isTrue);
       expect(provider.error, isNull);
       expect(provider.content, isEmpty);

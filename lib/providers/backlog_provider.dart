@@ -52,8 +52,7 @@ class BacklogProvider extends ChangeNotifier {
   bool _read = false;
   bool _busy = false;
   String? _error;
-  BacklogReading _reading =
-      const BacklogReading(waiting: [], aside: [], todos: []);
+  BacklogReading _reading = const BacklogReading(ideas: [], todos: []);
 
   BacklogProvider() {
     Log.i('🚀 BacklogProvider: Constructor called');
@@ -72,28 +71,26 @@ class BacklogProvider extends ChangeNotifier {
   /// rather than calling them all an empty backlog.
   bool get hasStorage => _storageService.store != null;
 
-  /// The lines that wait, in the order the file holds them.
-  List<BacklogLine> get waiting => _reading.waiting;
+  /// The ideas: lines nobody has turned into anything yet, in the order the
+  /// file holds them. These are what the tab is for and what its dot counts.
+  List<BacklogLine> get ideas => _reading.ideas;
 
-  /// The lines their owner put aside behind `>`, so that they are seen without
-  /// waiting.
-  List<BacklogLine> get aside => _reading.aside;
-
-  /// The file's own todos: written down and dealt with, so the dot is quiet
-  /// about them, and listed by the tab all the same.
+  /// The todos: actionable, and with no day because no day has been chosen.
+  /// The dot says nothing about these, and the tab lists them because they are
+  /// what an idea becomes, and a person watching an idea promoted wants to see
+  /// it arrive rather than vanish.
   List<BacklogLine> get todos => _reading.todos;
 
-  /// How many lines wait: what the tab's dot reads, and the whole reason this
-  /// file is read on a beat.
-  int get waitingCount => _reading.waitingCount;
+  /// How many ideas there are: what the tab's dot reads, and the whole reason
+  /// this file is read on a beat.
+  int get ideaCount => _reading.ideaCount;
 
   /// Whether there is a dot to show at all.
-  bool get hasWaiting => _reading.waiting.isNotEmpty;
+  bool get hasIdeas => _reading.ideas.isNotEmpty;
 
-  /// Whether the file holds anything at all, which is what tells an empty
-  /// backlog from one that has only structure and todos in it.
-  bool get isEmpty => _reading.waiting.isEmpty && _reading.aside.isEmpty &&
-      _reading.todos.isEmpty;
+  /// Whether the file holds either kind of line at all, which is what tells an
+  /// empty backlog from one that has only structure in it.
+  bool get isEmpty => _reading.ideas.isEmpty && _reading.todos.isEmpty;
 
   /// The whole file, as the last read had it. An edit writes this back, so a
   /// save carries the structure and the dealt-with lines along untouched.
@@ -128,10 +125,11 @@ class BacklogProvider extends ChangeNotifier {
       _onDisk = read?.content;
       _modified = read?.modified;
       _reading = read?.reading ??
-          const BacklogReading(waiting: [], aside: [], todos: []);
+          const BacklogReading(ideas: [], todos: []);
       _read = true;
       _error = null;
-      Log.i('📥 BacklogProvider: $waitingCount line(s) waiting in $path');
+      Log.i('📥 BacklogProvider: $ideaCount idea(s), ${todos.length} todo(s) '
+          'in $path');
     } catch (e) {
       _error = e is FileOperationException ? e.message : e.toString();
       Log.e('❌ BacklogProvider: the backlog could not be read', error: e);
@@ -183,25 +181,51 @@ class BacklogProvider extends ChangeNotifier {
     return save(_content.endsWith('\n') ? '$_content$text' : '$_content\n$text');
   }
 
-  /// Mark [line] a todo, which is how a line a tool piped in stops waiting:
-  /// the checkbox is what says someone has decided what the line is.
+  /// Make [line] a todo, which is what the tab does with an idea its owner has
+  /// turned into something actionable. An idea that carries another program's
+  /// mark - a note, a log, an event - is left as it stands and answers
+  /// [BacklogEdit.unchanged], because two marks on one line mean nothing.
   Future<BacklogEdit> markTodo(BacklogLine line) =>
       editLine(line, Backlog.markTodo(line.text));
 
-  /// Put [line] aside behind a `>`, the file's own mark for a line that is
-  /// seen without waiting.
-  Future<BacklogEdit> putAside(BacklogLine line) =>
-      editLine(line, Backlog.putAside(line.text));
-
-  /// Let [line] wait again: the marks it was hidden behind come off, and it
-  /// returns to the top of the pile, where it naggingly belongs.
-  Future<BacklogEdit> letWait(BacklogLine line) =>
-      editLine(line, Backlog.letWait(line.text));
-
-  /// Take [line] out of the file. The way out that a person means when they
-  /// say they are done with a line: the other marks keep it, this one does
-  /// not, so it is the one a screen asks about first.
+  /// Take [line] out of the file. A delete asks no question: triage happens
+  /// forty times in a sitting and a question answered forty times is a wall.
+  /// The screen that asked is the one offering Undo, with [restore].
   Future<BacklogEdit> remove(BacklogLine line) => editLine(line, null);
+
+  /// Put [line] back where it stood, which is the Undo of a delete.
+  ///
+  /// The index is the one the line had when it was taken out. A line piped in
+  /// since then has moved everything below it down by one, and the line lands a
+  /// line away from where it was rather than at the end of the file - close
+  /// enough for a pile of thoughts, and better than refusing the Undo of a line
+  /// this app still holds word for word. What is checked is the file, as ever:
+  /// a write that would land on a file this provider has not read is refused.
+  Future<BacklogEdit> restore(BacklogLine line) async {
+    if (_content.isEmpty) {
+      await save(line.text);
+      return BacklogEdit.written;
+    }
+    final lines = MarkdownParser.splitLines(_content);
+    final at = line.line.clamp(0, lines.length);
+    if (at < lines.length && lines[at] == line.text) {
+      return BacklogEdit.unchanged; // it never left, or it was put back once
+    }
+    final updated = [
+      ...lines.take(at),
+      line.text,
+      ...lines.skip(at),
+    ].join('\n');
+    try {
+      await save(updated);
+      return BacklogEdit.written;
+    } on FileConflictException {
+      Log.w('⚠️ BacklogProvider: the file changed on disk, so the line is '
+          'not put back');
+      await refresh();
+      return BacklogEdit.refused;
+    }
+  }
 
   /// Write [replacement] where [line] stood, null for taking the line away,
   /// and refuse the whole thing when the file no longer holds that line at

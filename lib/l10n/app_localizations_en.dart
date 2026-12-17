@@ -1279,29 +1279,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mainNavBacklog => 'Backlog';
 
   @override
-  String backlogWaiting(int count) {
+  String backlogIdeaCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count lines are waiting',
-      one: '1 line is waiting',
-      zero: 'Nothing is waiting',
+      other: '$count ideas to process',
+      one: '1 idea to process',
+      zero: 'No idea to process',
     );
     return '$_temp0';
   }
 
   @override
-  String get backlogWaitingTooltip =>
-      'Lines no one has dealt with yet: what the red dot on this tab counts';
+  String get backlogIdeaCountTooltip =>
+      'What the red dot counts: lines nobody has turned into anything yet';
 
   @override
-  String get backlogSectionAside => 'Put aside';
+  String get backlogSectionTodos => 'Todos with no day';
 
   @override
-  String get backlogSectionTodos => 'Dealt with';
-
-  @override
-  String get backlogAddButton => 'Add a line';
+  String get backlogAddButton => 'Write an idea';
 
   @override
   String get backlogAddTitle => 'Something with no day yet';
@@ -1313,7 +1310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backlogAddEmpty => 'Nothing was typed';
 
   @override
-  String get backlogAddDone => 'Written down, and waiting';
+  String get backlogAddDone => 'Written down as an idea';
 
   @override
   String get backlogEditFile => 'Edit the file';
@@ -1323,11 +1320,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'A plain Markdown file, which another program can write to as well';
 
   @override
-  String get backlogEmpty => 'Nothing waits';
+  String get backlogEmpty => 'Nothing to process';
 
   @override
   String get backlogEmptyHint =>
-      'Anything written to the file that has no day of its own waits here. A line typed below, or one another program pipes in.';
+      'Any line that is no header and no todo is an idea, and shows here: one written below, or one another program pipes into the file.';
 
   @override
   String get backlogNoStorage =>
@@ -1344,10 +1341,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backlogMarkTodo => 'Make it a todo';
 
   @override
-  String get backlogPutAside => 'Put it aside';
-
-  @override
-  String get backlogLetWait => 'Let it wait again';
+  String get backlogMarkedByAnother =>
+      'Another program marked this line: a note, a log or an event';
 
   @override
   String get backlogLineMenu => 'What to do with this line';
@@ -1356,15 +1351,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backlogDelete => 'Take it out';
 
   @override
-  String get backlogDeleteTitle => 'Take this line out of the backlog?';
-
-  @override
-  String get backlogDeleteBody =>
-      'The file will lose the line. Nothing else is touched.';
+  String backlogDeleted(String text) {
+    return 'Out of the file: $text';
+  }
 
   @override
   String get backlogEditorHint =>
-      'One line per thought. A chapter header is structure; a todo is dealt with; anything else is waiting.';
+      'One line per thought. A header is structure, `- [ ]` is a todo with no day, and anything else is an idea.';
 
   @override
   String get backlogEditorSaved => 'Backlog saved';

@@ -475,14 +475,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               // The dot says only "there is something"; the number and the
               // reason are what a long press is for, and are the same words
               // the tab itself says when it opens.
-              message: '${l10n.backlogWaiting(backlog.waitingCount)}\n'
-                  '${l10n.backlogWaitingTooltip}',
+              message: '${l10n.backlogIdeaCount(backlog.ideaCount)}\n'
+                  '${l10n.backlogIdeaCountTooltip}',
               child: Badge(
                 // `Badge` with no label is a dot: six pixels of the theme's
                 // error colour over the icon's corner. It is state, not news,
-                // so there is nothing to dismiss - it falls when the lines
-                // do, and a folder with nothing waiting shows nothing.
-                isLabelVisible: backlog.hasWaiting,
+                // so there is nothing to dismiss - it falls when the ideas do,
+                // and a folder with none of them shows nothing.
+                isLabelVisible: backlog.hasIdeas,
                 backgroundColor: scheme.error,
                 child: const Icon(Icons.inbox_outlined),
               ),

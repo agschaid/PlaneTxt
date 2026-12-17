@@ -2091,43 +2091,37 @@ abstract class AppLocalizations {
   /// **'No recent notes'**
   String get homeWidgetNoRecentNotes;
 
-  /// Bottom navigation tab: the file of what has no day yet
+  /// Bottom navigation tab: the ideas and the undated todos of the backlog file
   ///
   /// In en, this message translates to:
   /// **'Backlog'**
   String get mainNavBacklog;
 
-  /// The backlog's header, under its name: how many lines no one has dealt with
+  /// The backlog's header, under its name: how many lines nobody has turned into anything yet
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Nothing is waiting} =1{1 line is waiting} other{{count} lines are waiting}}'**
-  String backlogWaiting(int count);
+  /// **'{count, plural, =0{No idea to process} =1{1 idea to process} other{{count} ideas to process}}'**
+  String backlogIdeaCount(int count);
 
   /// Tooltip for the count under the backlog's name, and for the dot on its tab
   ///
   /// In en, this message translates to:
-  /// **'Lines no one has dealt with yet: what the red dot on this tab counts'**
-  String get backlogWaitingTooltip;
+  /// **'What the red dot counts: lines nobody has turned into anything yet'**
+  String get backlogIdeaCountTooltip;
 
-  /// Section of the backlog: lines their owner marked as seen without waiting
+  /// Section of the backlog: the todos that are actionable, with no day chosen for them
   ///
   /// In en, this message translates to:
-  /// **'Put aside'**
-  String get backlogSectionAside;
-
-  /// Section of the backlog: the lines it has already decided about, and so does not count
-  ///
-  /// In en, this message translates to:
-  /// **'Dealt with'**
+  /// **'Todos with no day'**
   String get backlogSectionTodos;
 
-  /// Floating button on the backlog: adds a line to the file
+  /// Floating button on the backlog: writes a line at the end of the file
   ///
   /// In en, this message translates to:
-  /// **'Add a line'**
+  /// **'Write an idea'**
   String get backlogAddButton;
 
-  /// Title of the dialog behind the backlog's add button
+  /// Title of the dialog behind the backlog's capture button
   ///
   /// In en, this message translates to:
   /// **'Something with no day yet'**
@@ -2139,16 +2133,16 @@ abstract class AppLocalizations {
   /// **'Write it down'**
   String get backlogAddHint;
 
-  /// Said when a line is added without anything typed in it
+  /// Said when an idea is written down without anything typed in the field
   ///
   /// In en, this message translates to:
   /// **'Nothing was typed'**
   String get backlogAddEmpty;
 
-  /// Confirmation once a quick line has been added to the backlog: it is in the file, and the dot counts it
+  /// Confirmation once a line has been added to the backlog: it is in the file, and the dot counts it
   ///
   /// In en, this message translates to:
-  /// **'Written down, and waiting'**
+  /// **'Written down as an idea'**
   String get backlogAddDone;
 
   /// Backlog's action to open the whole file in the editor
@@ -2163,16 +2157,16 @@ abstract class AppLocalizations {
   /// **'A plain Markdown file, which another program can write to as well'**
   String get backlogFileHint;
 
-  /// The backlog when its file holds nothing to deal with
+  /// The backlog when its file holds neither an idea nor a todo
   ///
   /// In en, this message translates to:
-  /// **'Nothing waits'**
+  /// **'Nothing to process'**
   String get backlogEmpty;
 
   /// Second line of the empty backlog, saying what would appear here
   ///
   /// In en, this message translates to:
-  /// **'Anything written to the file that has no day of its own waits here. A line typed below, or one another program pipes in.'**
+  /// **'Any line that is no header and no todo is an idea, and shows here: one written below, or one another program pipes into the file.'**
   String get backlogEmptyHint;
 
   /// The backlog when no storage folder has been chosen, so its file cannot be looked at
@@ -2193,25 +2187,19 @@ abstract class AppLocalizations {
   /// **'The file changed elsewhere, so nothing was written. It is shown as it stands.'**
   String get backlogRefused;
 
-  /// Menu action on a waiting line: writes the todo mark in front of it
+  /// Menu action on an idea: writes the todo mark in front of the line
   ///
   /// In en, this message translates to:
   /// **'Make it a todo'**
   String get backlogMarkTodo;
 
-  /// Menu action on a line: marks it as seen, so it is listed without waiting
+  /// Reason under the greyed-out action, for a line that carries a mark of another program's
   ///
   /// In en, this message translates to:
-  /// **'Put it aside'**
-  String get backlogPutAside;
+  /// **'Another program marked this line: a note, a log or an event'**
+  String get backlogMarkedByAnother;
 
-  /// Menu action on a put-aside line: takes the mark off, so it waits again
-  ///
-  /// In en, this message translates to:
-  /// **'Let it wait again'**
-  String get backlogLetWait;
-
-  /// Tooltip of a backlog line's menu, which holds its marks and its deletion
+  /// Tooltip of a backlog line's menu, which holds what it can become
   ///
   /// In en, this message translates to:
   /// **'What to do with this line'**
@@ -2223,22 +2211,16 @@ abstract class AppLocalizations {
   /// **'Take it out'**
   String get backlogDelete;
 
-  /// Title of the question asked before a backlog line is written out of the file
+  /// Confirmation once a line has been written out of the backlog, with an Undo action beside it
   ///
   /// In en, this message translates to:
-  /// **'Take this line out of the backlog?'**
-  String get backlogDeleteTitle;
-
-  /// Body of the question asked before a backlog line is deleted
-  ///
-  /// In en, this message translates to:
-  /// **'The file will lose the line. Nothing else is touched.'**
-  String get backlogDeleteBody;
+  /// **'Out of the file: {text}'**
+  String backlogDeleted(String text);
 
   /// Hint of the editor opened on the backlog file, saying what its lines mean
   ///
   /// In en, this message translates to:
-  /// **'One line per thought. A chapter header is structure; a todo is dealt with; anything else is waiting.'**
+  /// **'One line per thought. A header is structure, `- [ ]` is a todo with no day, and anything else is an idea.'**
   String get backlogEditorHint;
 
   /// Confirmation once the backlog file has been saved

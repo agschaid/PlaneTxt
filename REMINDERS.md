@@ -310,6 +310,17 @@ day is written first and the pile second, so a refusal on either side leaves the
 todo somewhere it can be found rather than nowhere; a pile that moved under the
 second write leaves the todo in both files, and says so in as many words.
 
+**Built from it**, in one slice: `Backlog.read` answers `ideas` and `todos`, and
+the `ideaCount` the dot reads; the hiding is gone from core and tab alike, so a
+`>> - [ ]` line is an idea, counted and shown. The tab is two lists, an idea's
+menu makes it a todo or takes it out of the file, an idea another tool marked is
+greyed with the reason under it, and a delete asks no question and offers Undo,
+which writes the line back where it stood (`BacklogProvider.restore`).
+
+What the revision promised and the tab does not do yet: *schedule* a todo, and
+*go to it in the editor*. The schedule comes next - it is the whole reason the
+todos are listed rather than left to the file.
+
 **Later, when the core stands:**
 
   * promote *and* schedule in one action, for the idea whose day is obvious the

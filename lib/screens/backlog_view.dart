@@ -6,19 +6,19 @@ import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
-/// The pile of what has no day yet: the lines no one has dealt with, their
-/// ways out, and the file itself one tap away.
+/// The pile of what has no day yet: the ideas nobody has turned into anything,
+/// and the todos that are actionable and undated.
 ///
-/// The tab is the prompt, so it is the prompt alone: what waits is at the top
-/// with what can be done about it, and the count the bottom bar's dot carries
-/// is the same number this screen says. Nothing here is dismissed - the dot
-/// falls as the lines do, and a line stays on this screen until it is marked,
-/// moved or written out.
+/// The tab is the prompt, so it is the prompt alone. The ideas are at the top,
+/// with what can be made of them, and the count the bottom bar's dot carries is
+/// the same number this screen says. Todos follow: written down, actionable,
+/// and waiting for a day the way a letter waits for a stamp - the dot says
+/// nothing about these, and the list shows them because they are what an idea
+/// becomes and a person who promotes one wants to watch it arrive.
 ///
-/// Three lists, in the order the rule reads them: what waits, what was put
-/// aside behind a `>`, and what the file already holds as a todo. The last is
-/// quiet by the rule and shown all the same, because a line this tab has just
-/// marked has to move somewhere the eye can follow rather than off the screen.
+/// Nothing in this file is hidden, so nothing here is hidden either: a line the
+/// app cannot make sense of is an idea and gets a row, which is the one
+/// difference between an inbox and a hole.
 class BacklogView extends StatefulWidget {
   const BacklogView({super.key});
 
@@ -32,8 +32,8 @@ class _BacklogViewState extends State<BacklogView> {
     super.initState();
     // Every tab stays alive behind the one that shows, so this is reached only
     // when nothing else has asked for the file: a first frame that has not
-    // looked yet would otherwise say "nothing waits" about a pile it has not
-    // read.
+    // looked yet would otherwise say "nothing to process" about a pile it has
+    // not read.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final provider = context.read<BacklogProvider>();
@@ -54,7 +54,7 @@ class _BacklogViewState extends State<BacklogView> {
               Expanded(child: _Body(provider: provider)),
             ],
           ),
-          // Quick add: a thought with no day belongs in the pile, and the
+          // Quick capture: a thought with no day belongs in the pile, and the
           // dot counts it in the same second. Floating, as in the notes, so
           // the lines have the height and the last of them can be scrolled
           // out from under it.
@@ -62,7 +62,7 @@ class _BacklogViewState extends State<BacklogView> {
             right: 16,
             bottom: 16,
             child: FloatingActionButton(
-              onPressed: () => _addLine(provider),
+              onPressed: () => _capture(provider),
               tooltip: l10n.backlogAddButton,
               child: const Icon(Icons.add),
             ),
@@ -73,12 +73,12 @@ class _BacklogViewState extends State<BacklogView> {
   }
 
   /// Ask for a line and put it at the end of the file.
-  Future<void> _addLine(BacklogProvider provider) async {
+  Future<void> _capture(BacklogProvider provider) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => const _AddDialog(),
+      builder: (context) => const _CaptureDialog(),
     );
     if (!mounted || text == null) return;
     if (text.trim().isEmpty) {
@@ -88,23 +88,24 @@ class _BacklogViewState extends State<BacklogView> {
     await provider.append(text);
     if (!mounted) return;
     // Said rather than left to the dot, which is on a tab the person may
-    // already have left: the line is in the file, and it is waiting.
+    // already have left: the line is in the file, and it waits to be thought
+    // about.
     messenger.showSnackBar(SnackBar(content: Text(l10n.backlogAddDone)));
   }
 }
 
-/// The line asked for by the add button. It owns the field's controller: the
-/// dialogue's route outlives the answer by the length of its closing
-/// animation, and a controller handed in from outside is disposed while that
-/// animation is still reading it.
-class _AddDialog extends StatefulWidget {
-  const _AddDialog();
+/// The line asked for by the capture button. It owns the field's controller: the
+/// dialogue's route outlives the answer by the length of its closing animation,
+/// and a controller handed in from outside is disposed while that animation is
+/// still reading it.
+class _CaptureDialog extends StatefulWidget {
+  const _CaptureDialog();
 
   @override
-  State<_AddDialog> createState() => _AddDialogState();
+  State<_CaptureDialog> createState() => _CaptureDialogState();
 }
 
-class _AddDialogState extends State<_AddDialog> {
+class _CaptureDialogState extends State<_CaptureDialog> {
   final TextEditingController _controller = TextEditingController();
 
   @override
@@ -141,8 +142,8 @@ class _AddDialogState extends State<_AddDialog> {
   }
 }
 
-/// The tab's own header: what the pile is, how much of it waits, and the two
-/// doors - the file, and a fresh read of it.
+/// The tab's own header: what the pile is, how much of it is still an idea, and
+/// the two doors - the file, and a fresh read of it.
 class _Header extends StatelessWidget {
   final BacklogProvider provider;
 
@@ -154,8 +155,8 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       // The same margins as the notes' search field, so the tabs' content
-      // starts in one line. No title of its own height: the count says what
-      // a title would, and says it anew on every read.
+      // starts in one line. No title of its own height: the count says what a
+      // title would, and says it anew on every read.
       padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
       child: Row(
         children: [
@@ -172,9 +173,9 @@ class _Header extends StatelessWidget {
                   Text(l10n.mainNavBacklog,
                       style: theme.textTheme.titleMedium),
                   Text(
-                    l10n.backlogWaiting(provider.waitingCount),
+                    l10n.backlogIdeaCount(provider.ideaCount),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: provider.hasWaiting
+                      color: provider.hasIdeas
                           ? theme.colorScheme.error
                           : theme.colorScheme.outline,
                     ),
@@ -202,7 +203,10 @@ class _Header extends StatelessWidget {
   /// against what it was opened with, and a piped line since the last read
   /// should be in the text the person is about to edit rather than discovered
   /// by the save that would have erased it.
-  Future<void> _openFile(BuildContext context, BacklogProvider provider) async {
+  Future<void> _openFile(
+    BuildContext context,
+    BacklogProvider provider,
+  ) async {
     final navigator = Navigator.of(context);
     await provider.refresh();
     if (!context.mounted) return;
@@ -222,7 +226,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The three lists, the empty pile, and what a pile that cannot be read says.
+/// The two lists, the empty pile, and what a pile that cannot be read says.
 class _Body extends StatelessWidget {
   final BacklogProvider provider;
 
@@ -239,25 +243,18 @@ class _Body extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: provider.refresh,
       child: provider.isEmpty
-          ? _Empty()
+          ? const _Empty()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
               children: [
-                for (final line in provider.waiting)
-                  _LineTile(line: line, kind: _Kind.waiting),
-                if (provider.aside.isNotEmpty) ...[
-                  _Section(
-                      title: l10n.backlogSectionAside,
-                      count: provider.aside.length),
-                  for (final line in provider.aside)
-                    _LineTile(line: line, kind: _Kind.aside),
-                ],
+                for (final line in provider.ideas)
+                  _LineTile(line: line, kind: _Kind.idea),
                 if (provider.todos.isNotEmpty) ...[
                   _Section(
                       title: l10n.backlogSectionTodos,
                       count: provider.todos.length),
                   for (final line in provider.todos)
-                    _LineTile(line: line, kind: _Kind.dealtWith),
+                    _LineTile(line: line, kind: _Kind.todo),
                 ],
               ],
             ),
@@ -265,16 +262,16 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// What a listed line is, which is what decides the actions offered on it and
-/// how loudly it is shown.
-enum _Kind { waiting, aside, dealtWith }
+/// What a listed line is, which decides the actions offered on it and how
+/// loudly it is shown.
+enum _Kind { idea, todo }
 
-/// One line of the file, with what can be done about it.
+/// One line of the file, with what can be made of it.
 ///
 /// The line is shown as the file holds it, marks and indentation included: the
-/// mark is the truth about the line, and the section it stands under is what
-/// the rule makes of it. Tapping the row opens the same menu as its icon, so a
-/// row is not a thing that has to be aimed at.
+/// mark is the truth about the line, and the list it stands under is what the
+/// rule makes of it. Tapping the row opens the same menu as its icon, so a row
+/// is not a thing that has to be aimed at.
 class _LineTile extends StatefulWidget {
   final BacklogLine line;
   final _Kind kind;
@@ -288,42 +285,49 @@ class _LineTile extends StatefulWidget {
 class _LineTileState extends State<_LineTile> {
   final GlobalKey<PopupMenuButtonState<dynamic>> _menu = GlobalKey();
 
+  /// An idea another program marked - a note, a log, an event - is left with
+  /// the mark it has. Two marks on one line mean nothing, and the one it
+  /// carries belongs to whoever wrote it, to be taken to a day that reads it.
+  bool get _markedByAnother {
+    final text = widget.line.text;
+    return MarkdownParser.isNoteLine(text) ||
+        MarkdownParser.isLogLine(text) ||
+        MarkdownParser.isEventLine(text);
+  }
+
   Future<void> _apply(BacklogProvider provider, _Action action) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final BacklogEdit result;
+    final line = widget.line;
     switch (action) {
       case _Action.markTodo:
-        result = await provider.markTodo(widget.line);
-      case _Action.putAside:
-        result = await provider.putAside(widget.line);
-      case _Action.letWait:
-        result = await provider.letWait(widget.line);
+        // The row itself answers this one: the line stays in the file and
+        // moves down to the todos, where the eye is already looking.
+        await provider.markTodo(line);
       case _Action.remove:
-        final sure = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(l10n.backlogDeleteTitle),
-            content: Text(l10n.backlogDeleteBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text(l10n.commonCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(l10n.commonDelete),
-              ),
-            ],
+        final result = await provider.remove(line);
+        if (!mounted || result != BacklogEdit.written) {
+          if (mounted && result == BacklogEdit.refused) {
+            _sayRefused(messenger, l10n);
+          }
+          return;
+        }
+        // Asked with no question first, so the undo is the whole safety net:
+        // the line goes back word for word, where it stood.
+        messenger.showSnackBar(SnackBar(
+          content: Text(l10n.backlogDeleted(line.text)),
+          action: SnackBarAction(
+            label: l10n.commonUndo,
+            onPressed: () => provider.restore(line),
           ),
-        );
-        if (sure != true) return;
-        result = await provider.remove(widget.line);
+        ));
     }
-    if (!mounted || result != BacklogEdit.refused) return;
-    // The line the screen held is not the line the file holds. Saying so is
-    // the whole difference between a tab that was overruled and one that
-    // quietly did nothing.
+  }
+
+  /// The line the screen held is not the line the file holds. Saying so is the
+  /// whole difference between a tab that was overruled and one that quietly
+  /// did nothing.
+  void _sayRefused(ScaffoldMessengerState messenger, AppLocalizations l10n) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.backlogRefused)));
   }
 
@@ -331,13 +335,7 @@ class _LineTileState extends State<_LineTile> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final waiting = widget.kind == _Kind.waiting;
-    final actions = <_Action>[
-      if (waiting) _Action.markTodo,
-      if (waiting || widget.kind == _Kind.dealtWith) _Action.putAside,
-      if (widget.kind == _Kind.aside) _Action.letWait,
-      _Action.remove,
-    ];
+    final isIdea = widget.kind == _Kind.idea;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -359,7 +357,7 @@ class _LineTileState extends State<_LineTile> {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     textDirection: paragraphDirectionOf(widget.line.text),
-                    style: waiting
+                    style: isIdea
                         ? theme.textTheme.bodyLarge
                         : theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant),
@@ -373,11 +371,30 @@ class _LineTileState extends State<_LineTile> {
                 onSelected: (action) =>
                     _apply(context.read<BacklogProvider>(), action),
                 itemBuilder: (context) => [
-                  for (final action in actions)
+                  if (isIdea)
                     PopupMenuItem<_Action>(
-                      value: action,
-                      child: Text(action._label(l10n)),
+                      // Greyed with its reason rather than left out: a person
+                      // who asks for a todo on a line that carries somebody
+                      // else's mark is owed the answer, not silence.
+                      value: _Action.markTodo,
+                      enabled: !_markedByAnother,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l10n.backlogMarkTodo),
+                          if (_markedByAnother)
+                            Text(
+                              l10n.backlogMarkedByAnother,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.outline),
+                            ),
+                        ],
+                      ),
                     ),
+                  PopupMenuItem<_Action>(
+                    value: _Action.remove,
+                    child: Text(l10n.backlogDelete),
+                  ),
                 ],
               ),
             ],
@@ -388,19 +405,10 @@ class _LineTileState extends State<_LineTile> {
   }
 }
 
-/// What a row's menu offers. The mark each one writes is the file's own, so a
-/// line dealt with here is dealt with the same way in the app that reads the
+/// What a row's menu offers. The mark one of them writes is the file's own, so
+/// a line dealt with here is dealt with the same way in the app that reads the
 /// file next, and in the one that piped it in.
-enum _Action { markTodo, putAside, letWait, remove }
-
-extension on _Action {
-  String _label(AppLocalizations l10n) => switch (this) {
-        _Action.markTodo => l10n.backlogMarkTodo,
-        _Action.putAside => l10n.backlogPutAside,
-        _Action.letWait => l10n.backlogLetWait,
-        _Action.remove => l10n.backlogDelete,
-      };
-}
+enum _Action { markTodo, remove }
 
 /// A section's name and how many lines it holds, over the lines it names.
 class _Section extends StatelessWidget {
@@ -424,10 +432,12 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// The pile when the file holds nothing to deal with. Said plainly: an empty
-/// inbox is a good state, and it is worth telling from one that has only
-/// structure in it - which the lists above do show.
+/// The pile when the file holds neither an idea nor a todo. Said plainly: an
+/// empty inbox is a good state, and it is worth telling from one that has only
+/// structure in it.
 class _Empty extends StatelessWidget {
+  const _Empty();
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -447,8 +457,7 @@ class _Empty extends StatelessWidget {
                 Icon(Icons.inbox_outlined,
                     size: 56, color: theme.colorScheme.outline),
                 const SizedBox(height: 12),
-                Text(l10n.backlogEmpty,
-                    style: theme.textTheme.titleMedium),
+                Text(l10n.backlogEmpty, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 32),

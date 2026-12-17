@@ -157,8 +157,9 @@ class BacklogRead {
 
   const BacklogRead({required this.content, this.modified});
 
-  /// What the rule makes of the content: which lines wait and which were put
-  /// aside. Asked once per read, which is what keeps the dot's count and the
-  /// tab's list one answer about one file rather than two about two moments.
+  /// What the rule makes of the content: which of its lines are ideas and
+  /// which are todos. Asked once per read, which is what keeps the dot's count
+  /// and the tab's lists one answer about one file rather than two about two
+  /// moments.
   BacklogReading get reading => Backlog.read(content);
 }
