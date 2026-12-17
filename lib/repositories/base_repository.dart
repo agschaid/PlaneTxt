@@ -3,10 +3,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt/repositories/disk_knowledge.dart';
 import 'package:planetxt/utils/conflict_files.dart';
-import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/logger.dart';
-import 'package:planetxt_core/planetxt_core.dart';
 
 /// Base class for file-backed repositories with caching, parallel loading,
 /// incremental updates, and disk-persisted cache.
@@ -23,7 +22,8 @@ import 'package:planetxt_core/planetxt_core.dart';
 ///  - [matchEntry] / [loadSingleEntry]: how to recognise and parse files
 ///  - [fileKey]: unique cache key for an item (date, relativePath, …)
 ///  - [serializeItem] / [deserializeItem]: JSON round-trip for disk cache
-abstract class BaseRepository<T> {
+abstract class BaseRepository<T> with DiskKnowledge {
+  @override
   final StorageService storageService;
 
   final Map<String, T> cache = {};
@@ -40,6 +40,7 @@ abstract class BaseRepository<T> {
   String get cacheFileName;
 
   /// Short tag for log messages (e.g. `📅 DailyRepository`).
+  @override
   String get tag;
 
   /// Whether listing should recurse into subdirectories.
@@ -246,54 +247,6 @@ abstract class BaseRepository<T> {
       ..addAll(entries.map((e) => e.relPath).where(isConflictCopy));
     if (_conflictFiles.isNotEmpty) {
       Log.w('⚠️ $tag: ${_conflictFiles.length} conflict copies found');
-    }
-  }
-
-  /// Two writes closer than this can share an mtime (FAT and exFAT round
-  /// to 2 s), so an mtime alone can't tell them apart.
-  static const Duration mtimePrecision = Duration(seconds: 2);
-
-  /// Last content this repository read per store path, with the file's
-  /// mtime and when it was read: lets [checkExpected] skip a read when the
-  /// file has not been touched since.
-  final Map<String, (DateTime, DateTime, String)> _knownDisk = {};
-
-  /// Record that a read of [relPath] returned [content] while the file had
-  /// modification time [mtime].
-  void rememberDisk(String relPath, DateTime? mtime, String content) {
-    if (mtime == null) {
-      _knownDisk.remove(relPath);
-    } else {
-      _knownDisk[relPath] = (mtime, DateTime.now(), content);
-    }
-  }
-
-  /// Drop what is known of [relPath], after writing it: another write in
-  /// the same mtime tick would go unnoticed, so the next check reads it.
-  void forgetDisk(String relPath) => _knownDisk.remove(relPath);
-
-  /// Throw [FileConflictException] unless [relPath] still holds what the
-  /// caller expects. Compares content, not mtimes alone: sync tools keep
-  /// the source mtime, which can be older than our last write. The known
-  /// content stands in for a read only if it was read once the file's
-  /// mtime tick was over (the "racy timestamp" check git does).
-  Future<void> checkExpected(String relPath, ExpectedContent expected) async {
-    final store = storageService.store!;
-    final mtime = await store.modified(relPath);
-    final known = _knownDisk[relPath];
-    final onDisk = (mtime != null &&
-            known != null &&
-            known.$1 == mtime &&
-            known.$2.difference(mtime) >= mtimePrecision)
-        ? known.$3
-        : await store.read(relPath);
-    if (onDisk != expected.content) {
-      Log.w('⚠️ $tag: $relPath changed on disk since it was read');
-      throw FileConflictException(
-        '$relPath changed on disk since it was read',
-        filePath: relPath,
-        diskContent: onDisk,
-      );
     }
   }
 

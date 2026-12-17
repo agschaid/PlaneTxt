@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:planetxt/services/notification_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/logger.dart';
@@ -31,6 +33,17 @@ class FileMonitorService {
   /// the UI, not only the notification scheduler.
   void Function(String date)? onDailyFileChanged;
 
+  /// Called when the backlog's file changes on disk, which is how a line an
+  /// outside program pipes in reddens the tab's dot without the app being
+  /// told. The beat is the days' - native events where they are available,
+  /// else a slow poll - and the file is asked for by name on it, cheap
+  /// enough to ask every time and the only new read this costs.
+  ///
+  /// Awaited, unlike the days' callback: the beat's work is one small read,
+  /// and a beat that finished before the read did would let two beats start
+  /// the same refresh.
+  Future<void> Function()? onBacklogChanged;
+
   Future<void> initialize() async {
     final store = _storageService.store;
     if (store == null) {
@@ -61,6 +74,8 @@ class FileMonitorService {
     await _watchSubscription?.cancel();
     _watchSubscription = null;
     _lastModified.clear();
+    _backlogSeen = false;
+    _backlogModified = null;
     await initialize();
   }
 
@@ -128,6 +143,8 @@ class FileMonitorService {
     final store = _storageService.store;
     if (store == null) return;
 
+    await checkBacklogFile();
+
     try {
       final entries = await store.list(_storageService.dailiesRelDir,
           recursive: true);
@@ -179,6 +196,54 @@ class FileMonitorService {
   /// the FileMonitorService won't immediately cancel and re-schedule.
   void markRecentlyScheduled(String date) {
     _recentlyScheduledDates[date] = DateTime.now();
+  }
+
+  DateTime? _backlogModified;
+  bool _backlogSeen = false;
+
+  /// Forget what was last seen of the backlog's file, so the next look is a
+  /// first look. The storage root is what changed in the app's own use (see
+  /// [reinitialize]); a test of one beat needs the same clean slate without
+  /// the watching and the notifications that come with a new root.
+  @visibleForTesting
+  void forgetBacklogSighting() {
+    _backlogSeen = false;
+    _backlogModified = null;
+  }
+
+  /// Whether the backlog's file has changed, asked by name rather than
+  /// picked out of the days' listing: the folder may put the file anywhere,
+  /// and one `stat` says what a scan would have to guess. The first look
+  /// only records what it found, so a start is not mistaken for a write.
+  ///
+  /// Public because it is a beat of its own: every watch event and every
+  /// poll runs it, and a test of the dot's refresh should not have to wait
+  /// for either.
+  Future<void> checkBacklogFile() async {
+    final store = _storageService.store;
+    if (store == null) return;
+    try {
+      final modified = await store.modified(_storageService.backlogRelPath);
+      // A missing file is a state of its own, not a moment: the pile being
+      // gone, and never having been there, are two different answers.
+      final wasThere = _backlogModified != null;
+      final isThere = modified != null;
+      final changed = _backlogSeen &&
+          (isThere != wasThere ||
+              (isThere && !_backlogModified!.isAtSameMomentAs(modified)));
+      _backlogSeen = true;
+      _backlogModified = modified;
+      if (changed) {
+        Log.i('📁 FileMonitorService: The backlog changed on disk');
+        final noticed = onBacklogChanged;
+        if (noticed != null) await noticed();
+      }
+    } catch (e) {
+      // A file that cannot be asked about is said so by the read that
+      // follows, not by a warning on every beat of the monitor.
+      Log.d('📁 FileMonitorService: The backlog could not be asked about',
+          error: e);
+    }
   }
 
   Future<void> _handleFileChange(String date, String relPath) async {
