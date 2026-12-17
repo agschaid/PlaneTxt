@@ -336,4 +336,41 @@ void main() {
       expect(noteFile('Plan.md').readAsStringSync(), 'edited fine');
     });
   });
+
+  group('NoteRepository with an unreadable note', () {
+    // Latin-1 "Réunion": the "é" byte is not valid UTF-8. A note of some other
+    // program's making, or of a sync peer's: Markdown by its name, and bytes
+    // the strict Markdown reader has no way with.
+    const latin1Bytes = [0x52, 0xE9, 0x75, 0x6E, 0x69, 0x6F, 0x6E];
+
+    void writeBytes(String relPath, List<int> bytes) =>
+        noteFile(relPath)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes);
+
+    test('loadAll still loads the readable notes', () async {
+      noteFile('Plan.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('readable');
+      writeBytes('Réunion.md', latin1Bytes);
+
+      final notes = await repository.loadAll();
+
+      // The bulk read that chokes falls back to reading one file at a time, so
+      // the bad note misses from the list and takes nothing down with it.
+      expect(notes.map((n) => n.relativePath), ['Plan.md']);
+      expect(noteFile('Réunion.md').readAsBytesSync(), latin1Bytes);
+    });
+
+    test('reading one such note throws rather than saying it is missing',
+        () async {
+      writeBytes('Réunion.md', latin1Bytes);
+
+      // "Missing" would start an editor from an empty note and write it over
+      // the bytes on the first save. An error leaves the file alone.
+      await expectLater(
+          repository.loadByRelativePath('Réunion.md'), throwsA(anything));
+      expect(noteFile('Réunion.md').readAsBytesSync(), latin1Bytes);
+    });
+  });
 }
