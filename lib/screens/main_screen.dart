@@ -402,23 +402,55 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
+      // Material 3's own bar, rather than the Material 2 one it replaced: the
+      // older widget hides the labels of the tabs nobody is on as soon as there
+      // are four, which is what a tab carried by a count has to be built on.
+      // This one shows every label at any number of destinations, and takes a
+      // `Badge` - a dot, at no label - over a destination's icon.
+      bottomNavigationBar: _navBar(context),
+    );
+  }
+
+  /// The tab bar.
+  ///
+  /// Its colours are named here rather than left to the widget's defaults,
+  /// which are `secondaryContainer` and `onSecondaryContainer` - tones these
+  /// hand-built schemes never set, so each falls back to a colour picked for
+  /// something else: the icon's, `onSecondary`, is black on Gruvbox and would
+  /// have vanished into the pill. A handful of lines here is cheaper and truer
+  /// than ten guesses at tonal palettes. The chosen tab keeps the colour the
+  /// Material 2 bar gave it, the theme's primary; the other tabs take the
+  /// palette's own dimmed foreground.
+  Widget _navBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        indicatorColor: scheme.primary.withValues(alpha: .18),
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      child: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
           setState(() {
             _currentIndex = index;
           });
         },
-        items: [
-          BottomNavigationBarItem(
+        destinations: [
+          NavigationDestination(
             icon: const Icon(Icons.calendar_today),
             label: context.l10n.mainNavCalendar,
           ),
-          BottomNavigationBarItem(
+          NavigationDestination(
             icon: const Icon(Icons.note),
             label: context.l10n.mainNavNotes,
           ),
-          BottomNavigationBarItem(
+          NavigationDestination(
             icon: const Icon(Icons.settings),
             label: context.l10n.mainNavSettings,
           ),
