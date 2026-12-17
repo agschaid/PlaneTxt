@@ -1294,4 +1294,98 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeWidgetNoRecentNotes => 'Aucune note récente';
+
+  @override
+  String get mainNavBacklog => 'En attente';
+
+  @override
+  String backlogWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lignes en attente',
+      one: '1 ligne en attente',
+      zero: 'Rien en attente',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backlogWaitingTooltip =>
+      'Les lignes que personne n’a traitées : c’est ce que compte le point rouge de cet onglet';
+
+  @override
+  String get backlogSectionAside => 'Mises de côté';
+
+  @override
+  String get backlogSectionTodos => 'Traitées';
+
+  @override
+  String get backlogAddButton => 'Ajouter une ligne';
+
+  @override
+  String get backlogAddTitle => 'Quelque chose sans jour';
+
+  @override
+  String get backlogAddHint => 'Écrivez ici';
+
+  @override
+  String get backlogAddEmpty => 'Rien n’a été écrit';
+
+  @override
+  String get backlogAddDone => 'Écrite, et en attente';
+
+  @override
+  String get backlogEditFile => 'Modifier le fichier';
+
+  @override
+  String get backlogFileHint =>
+      'Un fichier Markdown simple, où un autre programme peut aussi écrire';
+
+  @override
+  String get backlogEmpty => 'Rien n’attend';
+
+  @override
+  String get backlogEmptyHint =>
+      'Attend ici tout ce que le fichier contient et qui n’a pas de jour : une ligne écrite ci-dessous, ou qu’un autre programme y envoie.';
+
+  @override
+  String get backlogNoStorage =>
+      'Aucun dossier de stockage pour accueillir des lignes';
+
+  @override
+  String get backlogUnreadable => 'La lecture des lignes en attente a échoué';
+
+  @override
+  String get backlogRefused =>
+      'Le fichier a changé ailleurs : rien n’a été écrit, et il est montré tel qu’il est.';
+
+  @override
+  String get backlogMarkTodo => 'En faire une tâche';
+
+  @override
+  String get backlogPutAside => 'La mettre de côté';
+
+  @override
+  String get backlogLetWait => 'Qu’elle attende de nouveau';
+
+  @override
+  String get backlogLineMenu => 'Ce qu’on peut faire de cette ligne';
+
+  @override
+  String get backlogDelete => 'L’enlever';
+
+  @override
+  String get backlogDeleteTitle => 'Enlever cette ligne du fichier ?';
+
+  @override
+  String get backlogDeleteBody =>
+      'Le fichier perdra la ligne. Rien d’autre n’est touché.';
+
+  @override
+  String get backlogEditorHint =>
+      'Une idée par ligne. Un titre de chapitre est de la structure ; une tâche est traitée ; tout le reste attend.';
+
+  @override
+  String get backlogEditorSaved => 'Lignes enregistrées';
 }

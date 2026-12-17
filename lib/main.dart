@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
@@ -58,6 +59,13 @@ class PlaneTxtApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DirectoryProvider()),
         ChangeNotifierProvider(create: (_) => DailyFileProvider()),
         ChangeNotifierProvider(create: (_) => NoteFileProvider()),
+        // The pile of what has no day yet, and the count its tab's dot
+        // carries. The bar reads it from its first frame (see
+        // _MainScreenState._navBar), which is what makes the count true on a
+        // tab nobody has opened: every tab stays alive behind the one that
+        // shows, and a dot that only starts counting when it is looked at has
+        // been lying.
+        ChangeNotifierProvider(create: (_) => BacklogProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {

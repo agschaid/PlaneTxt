@@ -2090,6 +2090,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No recent notes'**
   String get homeWidgetNoRecentNotes;
+
+  /// Bottom navigation tab: the file of what has no day yet
+  ///
+  /// In en, this message translates to:
+  /// **'Backlog'**
+  String get mainNavBacklog;
+
+  /// The backlog's header, under its name: how many lines no one has dealt with
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing is waiting} =1{1 line is waiting} other{{count} lines are waiting}}'**
+  String backlogWaiting(int count);
+
+  /// Tooltip for the count under the backlog's name, and for the dot on its tab
+  ///
+  /// In en, this message translates to:
+  /// **'Lines no one has dealt with yet: what the red dot on this tab counts'**
+  String get backlogWaitingTooltip;
+
+  /// Section of the backlog: lines their owner marked as seen without waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Put aside'**
+  String get backlogSectionAside;
+
+  /// Section of the backlog: the lines it has already decided about, and so does not count
+  ///
+  /// In en, this message translates to:
+  /// **'Dealt with'**
+  String get backlogSectionTodos;
+
+  /// Floating button on the backlog: adds a line to the file
+  ///
+  /// In en, this message translates to:
+  /// **'Add a line'**
+  String get backlogAddButton;
+
+  /// Title of the dialog behind the backlog's add button
+  ///
+  /// In en, this message translates to:
+  /// **'Something with no day yet'**
+  String get backlogAddTitle;
+
+  /// Hint of the field the backlog line is typed in
+  ///
+  /// In en, this message translates to:
+  /// **'Write it down'**
+  String get backlogAddHint;
+
+  /// Said when a line is added without anything typed in it
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was typed'**
+  String get backlogAddEmpty;
+
+  /// Confirmation once a quick line has been added to the backlog: it is in the file, and the dot counts it
+  ///
+  /// In en, this message translates to:
+  /// **'Written down, and waiting'**
+  String get backlogAddDone;
+
+  /// Backlog's action to open the whole file in the editor
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the file'**
+  String get backlogEditFile;
+
+  /// Hint under the backlog's path, saying what the file is
+  ///
+  /// In en, this message translates to:
+  /// **'A plain Markdown file, which another program can write to as well'**
+  String get backlogFileHint;
+
+  /// The backlog when its file holds nothing to deal with
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waits'**
+  String get backlogEmpty;
+
+  /// Second line of the empty backlog, saying what would appear here
+  ///
+  /// In en, this message translates to:
+  /// **'Anything written to the file that has no day of its own waits here. A line typed below, or one another program pipes in.'**
+  String get backlogEmptyHint;
+
+  /// The backlog when no storage folder has been chosen, so its file cannot be looked at
+  ///
+  /// In en, this message translates to:
+  /// **'There is no storage folder for a pile to live in'**
+  String get backlogNoStorage;
+
+  /// The backlog when its file cannot be read - said rather than shown as empty
+  ///
+  /// In en, this message translates to:
+  /// **'The backlog could not be read'**
+  String get backlogUnreadable;
+
+  /// Said when a line's edit was refused because the file moved under it
+  ///
+  /// In en, this message translates to:
+  /// **'The file changed elsewhere, so nothing was written. It is shown as it stands.'**
+  String get backlogRefused;
+
+  /// Menu action on a waiting line: writes the todo mark in front of it
+  ///
+  /// In en, this message translates to:
+  /// **'Make it a todo'**
+  String get backlogMarkTodo;
+
+  /// Menu action on a line: marks it as seen, so it is listed without waiting
+  ///
+  /// In en, this message translates to:
+  /// **'Put it aside'**
+  String get backlogPutAside;
+
+  /// Menu action on a put-aside line: takes the mark off, so it waits again
+  ///
+  /// In en, this message translates to:
+  /// **'Let it wait again'**
+  String get backlogLetWait;
+
+  /// Tooltip of a backlog line's menu, which holds its marks and its deletion
+  ///
+  /// In en, this message translates to:
+  /// **'What to do with this line'**
+  String get backlogLineMenu;
+
+  /// Menu action on a line: writes it out of the file, which no mark is doing
+  ///
+  /// In en, this message translates to:
+  /// **'Take it out'**
+  String get backlogDelete;
+
+  /// Title of the question asked before a backlog line is written out of the file
+  ///
+  /// In en, this message translates to:
+  /// **'Take this line out of the backlog?'**
+  String get backlogDeleteTitle;
+
+  /// Body of the question asked before a backlog line is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'The file will lose the line. Nothing else is touched.'**
+  String get backlogDeleteBody;
+
+  /// Hint of the editor opened on the backlog file, saying what its lines mean
+  ///
+  /// In en, this message translates to:
+  /// **'One line per thought. A chapter header is structure; a todo is dealt with; anything else is waiting.'**
+  String get backlogEditorHint;
+
+  /// Confirmation once the backlog file has been saved
+  ///
+  /// In en, this message translates to:
+  /// **'Backlog saved'**
+  String get backlogEditorSaved;
 }
 
 class _AppLocalizationsDelegate

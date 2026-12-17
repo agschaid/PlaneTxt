@@ -1274,4 +1274,98 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetNoRecentNotes => 'No recent notes';
+
+  @override
+  String get mainNavBacklog => 'Backlog';
+
+  @override
+  String backlogWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines are waiting',
+      one: '1 line is waiting',
+      zero: 'Nothing is waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backlogWaitingTooltip =>
+      'Lines no one has dealt with yet: what the red dot on this tab counts';
+
+  @override
+  String get backlogSectionAside => 'Put aside';
+
+  @override
+  String get backlogSectionTodos => 'Dealt with';
+
+  @override
+  String get backlogAddButton => 'Add a line';
+
+  @override
+  String get backlogAddTitle => 'Something with no day yet';
+
+  @override
+  String get backlogAddHint => 'Write it down';
+
+  @override
+  String get backlogAddEmpty => 'Nothing was typed';
+
+  @override
+  String get backlogAddDone => 'Written down, and waiting';
+
+  @override
+  String get backlogEditFile => 'Edit the file';
+
+  @override
+  String get backlogFileHint =>
+      'A plain Markdown file, which another program can write to as well';
+
+  @override
+  String get backlogEmpty => 'Nothing waits';
+
+  @override
+  String get backlogEmptyHint =>
+      'Anything written to the file that has no day of its own waits here. A line typed below, or one another program pipes in.';
+
+  @override
+  String get backlogNoStorage =>
+      'There is no storage folder for a pile to live in';
+
+  @override
+  String get backlogUnreadable => 'The backlog could not be read';
+
+  @override
+  String get backlogRefused =>
+      'The file changed elsewhere, so nothing was written. It is shown as it stands.';
+
+  @override
+  String get backlogMarkTodo => 'Make it a todo';
+
+  @override
+  String get backlogPutAside => 'Put it aside';
+
+  @override
+  String get backlogLetWait => 'Let it wait again';
+
+  @override
+  String get backlogLineMenu => 'What to do with this line';
+
+  @override
+  String get backlogDelete => 'Take it out';
+
+  @override
+  String get backlogDeleteTitle => 'Take this line out of the backlog?';
+
+  @override
+  String get backlogDeleteBody =>
+      'The file will lose the line. Nothing else is touched.';
+
+  @override
+  String get backlogEditorHint =>
+      'One line per thought. A chapter header is structure; a todo is dealt with; anything else is waiting.';
+
+  @override
+  String get backlogEditorSaved => 'Backlog saved';
 }

@@ -4,10 +4,12 @@ import 'dart:io';
 
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/screens/backlog_view.dart';
 import 'package:planetxt/screens/calendar_view.dart';
 import 'package:planetxt/screens/conflict_screen.dart';
 import 'package:planetxt/screens/notes_view.dart';
@@ -33,9 +35,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   bool _storageBannerDismissed = false;
   Set<String> _dismissedConflicts = {};
 
+  /// The tabs, in the order the bar below names them.
   final List<Widget> _screens = [
     const CalendarView(),
     const NotesView(),
+    const BacklogView(),
     const PreferencesScreen(),
   ];
 
@@ -101,6 +105,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       await Future.wait([
         context.read<DailyFileProvider>().loadDailyFilesIncremental(),
         context.read<NoteFileProvider>().loadNoteFilesIncremental(),
+        // One small file, and the dot on its tab is meant to be true on
+        // every tab, including after a while in the background - which is
+        // exactly when another program may have piped a line into it.
+        context.read<BacklogProvider>().refresh(),
       ]);
 
       Log.d('🚀 MainScreen: Incremental refresh completed');
@@ -160,6 +168,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
       // Start file-change monitoring (native events or SAF polling).
       await FileMonitorService().initialize();
+
+      if (!mounted) return;
+
+      // The pile of what has no day yet, read once the monitor has started
+      // watching its file: the dot is on the bar from the first frame after
+      // this, and what it says is what the file held.
+      await context.read<BacklogProvider>().refresh();
 
       if (!mounted) return;
 
@@ -423,6 +438,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// palette's own dimmed foreground.
   Widget _navBar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    // Watched here rather than in the tab: the dot is on the bar, which is
+    // above every tab, and it is the bar that has to be true.
+    final backlog = context.watch<BacklogProvider>();
     return NavigationBarTheme(
       data: NavigationBarThemeData(
         indicatorColor: scheme.primary.withValues(alpha: .18),
@@ -441,18 +460,38 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             _currentIndex = index;
           });
         },
+        // In the order of [_screens].
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.calendar_today),
-            label: context.l10n.mainNavCalendar,
+            label: l10n.mainNavCalendar,
           ),
           NavigationDestination(
             icon: const Icon(Icons.note),
-            label: context.l10n.mainNavNotes,
+            label: l10n.mainNavNotes,
+          ),
+          NavigationDestination(
+            icon: Tooltip(
+              // The dot says only "there is something"; the number and the
+              // reason are what a long press is for, and are the same words
+              // the tab itself says when it opens.
+              message: '${l10n.backlogWaiting(backlog.waitingCount)}\n'
+                  '${l10n.backlogWaitingTooltip}',
+              child: Badge(
+                // `Badge` with no label is a dot: six pixels of the theme's
+                // error colour over the icon's corner. It is state, not news,
+                // so there is nothing to dismiss - it falls when the lines
+                // do, and a folder with nothing waiting shows nothing.
+                isLabelVisible: backlog.hasWaiting,
+                backgroundColor: scheme.error,
+                child: const Icon(Icons.inbox_outlined),
+              ),
+            ),
+            label: l10n.mainNavBacklog,
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings),
-            label: context.l10n.mainNavSettings,
+            label: l10n.mainNavSettings,
           ),
         ],
       ),

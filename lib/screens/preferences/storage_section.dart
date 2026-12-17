@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
@@ -357,6 +358,7 @@ class StorageSection extends StatelessWidget {
     final directoryProvider = context.read<DirectoryProvider>();
     final dailyProvider = context.read<DailyFileProvider>();
     final noteProvider = context.read<NoteFileProvider>();
+    final backlogProvider = context.read<BacklogProvider>();
     await directoryProvider.initializeDirectories(context);
     // Re-attach the file monitor to the new root (watch vs polling may
     // differ between io and SAF roots).
@@ -366,5 +368,8 @@ class StorageSection extends StatelessWidget {
     // "building cache" banner covers the wait.
     unawaited(dailyProvider.loadDailyFiles(forceReload: true));
     unawaited(noteProvider.loadNoteFiles(forceReload: true));
+    // One small file, read rather than cached, so the dot on its tab speaks
+    // of the new folder rather of the one that was just left behind.
+    unawaited(backlogProvider.refresh());
   }
 }
