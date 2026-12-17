@@ -33,6 +33,7 @@
 ### Changed
 - The day logic - parsing a day, editing its items, naming its files - now lives in `packages/planetxt_core`, a plain Dart package that a command line can build on as the app does; nothing a day holds or shows changed
 - The tab bar is Material 3's own widget now: the chosen tab sits in a pill of the theme's primary, the rest keep the palette's dimmed foreground, and every label is still shown beside its icon - which is the point of the change, since the Material 2 bar hides the labels of the tabs nobody is on as soon as four ask for room, and a tab that carries the count of waiting things needs both the room and the label. What the new widget would have taken from a theme - `secondaryContainer` for the pill, `onSecondaryContainer` for the icon, tones none of the ten palettes name - the app now names itself
+- Notes' "Add Note" button floats in the corner of the list instead of standing in a row of its own above the tab bar, which gives the list the 88dp that row used to hold: a row and a half of notes that used to need a scroll
 - A chapter now holds the chapters written under it, so a line under `## Yesterday`, itself under `# 📝 Logs`, is a log where it used to be a note
 
 ### Fixed

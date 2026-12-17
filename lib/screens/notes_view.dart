@@ -41,82 +41,98 @@ class _NotesViewState extends State<NotesView> {
         final filteredNotes = _filterNotes(noteFileProvider.noteFiles);
         final entries = _listEntries(filteredNotes);
 
-        return Column(
+        // The list and its button share a box rather than a column: an
+        // in-flow button costs the list a strip of its own height at the
+        // bottom, on every visit, while a floating one covers a row that can
+        // be scrolled out from under it. See the padding on the list below.
+        return Stack(
+          fit: StackFit.expand,
           children: [
-            // Search bar
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: l10n.notesSearchHint,
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                            });
-                          },
-                          icon: const Icon(Icons.clear),
-                        )
-                      : null,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+            Column(
+              children: [
+                // Search bar
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: l10n.notesSearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                });
+                              },
+                              icon: const Icon(Icons.clear),
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
+                    },
                   ),
                 ),
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value;
-                  });
-                },
-              ),
+
+                // Notes list
+                Expanded(
+                  child: filteredNotes.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                              // The bottom is the button's height and its two
+                          // margins: enough for the last row to be scrolled
+                          // clear of it, which is what floating things ask.
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                          itemCount: entries.length,
+                          itemBuilder: (context, index) {
+                            final entry = entries[index];
+                            if (entry is _FolderEntry) {
+                              return _FolderHeader(
+                                folder: entry.folder,
+                                count: entry.count,
+                                open: _openFolders.contains(entry.folder),
+                                onTap: () => setState(() {
+                                  if (!_openFolders.remove(entry.folder)) {
+                                    _openFolders.add(entry.folder);
+                                  }
+                                }),
+                              );
+                            }
+                            final note = entry as NoteFile;
+                            return NoteListItem(
+                              note: note,
+                              // In a search, folders are not grouped.
+                              showFolder: _searchQuery.isNotEmpty,
+                              onTap: () => _openNote(note),
+                              onRename: () => _renameNote(note),
+                              onDelete: () => _deleteNote(note),
+                              onShare: () => _shareNote(note),
+                              onArchive: () => _archiveNote(note),
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
 
-            // Notes list
-            Expanded(
-              child: filteredNotes.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: entries.length,
-                      itemBuilder: (context, index) {
-                        final entry = entries[index];
-                        if (entry is _FolderEntry) {
-                          return _FolderHeader(
-                            folder: entry.folder,
-                            count: entry.count,
-                            open: _openFolders.contains(entry.folder),
-                            onTap: () => setState(() {
-                              if (!_openFolders.remove(entry.folder)) {
-                                _openFolders.add(entry.folder);
-                              }
-                            }),
-                          );
-                        }
-                        final note = entry as NoteFile;
-                        return NoteListItem(
-                          note: note,
-                          // In a search, folders are not grouped.
-                          showFolder: _searchQuery.isNotEmpty,
-                          onTap: () => _openNote(note),
-                          onRename: () => _renameNote(note),
-                          onDelete: () => _deleteNote(note),
-                          onShare: () => _shareNote(note),
-                          onArchive: () => _archiveNote(note),
-                        );
-                      },
-                    ),
-            ),
-
-            // Add note button
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: FloatingActionButton.extended(
+            // Add note. Floating rather than a row of its own, so the list has
+            // the height back. It hangs over the last row's own menu, which is
+            // the one thing a floating button costs; the list's bottom padding
+            // is what lets that row be scrolled out from under it.
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: FloatingActionButton(
                 onPressed: _addNote,
-                icon: const Icon(Icons.add),
-                label: Text(l10n.notesAddButton),
+                tooltip: l10n.notesAddButton, // the icon's only name
+                child: const Icon(Icons.add),
               ),
             ),
           ],
