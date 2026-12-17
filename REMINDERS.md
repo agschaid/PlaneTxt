@@ -236,10 +236,41 @@ One hole, taken with open eyes:
     what waits at the top, with its ways out. The calendar's "3 todos left
     undone" card (`calendarUndoneOn`) is worth a look only as a *layout*, and
     nothing of the backlog belongs in the calendar itself.
-  * Quick add wants that door too: a quick note with no day belongs in the
-    backlog, and the dot counts it in the same second, or the dot lags the
-    keyboard and stops being trusted.
+  * The app's own quick add modal still has no "no day" destination: the tab
+    has its own `+`, which is the door for a thought typed while already in the
+    pile, but a quick note opened from the day wants to be sent there too.
   * The cli wants `backlog append` and `backlog list`, and a count cheap enough
     for a shell prompt of its own. A plaintext shape only one app can read is
     the one thing this format exists to avoid.
-  * l10n: the tab's label, what the dot means, the ways out and their plurals.
+  * `backlog.file` is read from `conf.json` and normalised like every other
+    folder-config path, but Settings has no field for it yet, so today the key
+    is for the cli, a sync tool, or a hand at the file. Where the field goes, it
+    owes the reader one warning the note above already wrote: a path outside the
+    dailies folder is a path the monitor does not watch, and the dot then learns
+    of a piped line only on a resume.
+
+**Built**, in five slices, each green on its own:
+
+  * the rule and the count — `Backlog.waiting`, `aside` and `todos`, and the
+    `waitingCount` the dot reads — in `planetxt_core`;
+  * the path: `StoragePath.normalize` in core, one rule for every folder-config
+    path, `backlog.file` in the conf and `StorageService.backlogRelPath`;
+  * the file: `BacklogRepository` with the conflict check `BaseRepository` used
+    to keep private (`DiskKnowledge`, now shared rather than paraphrased), and
+    `FileMonitorService.checkBacklogFile` on its beat, with an awaited callback
+    so two beats cannot start one refresh;
+  * the marks: `Backlog.markTodo`, `putAside` and `letWait`, `BacklogProvider`
+    answering an edit with written / refused / unchanged — refused being the
+    case where the line moved under the index the screen was holding, so nothing
+    is written and the file is read again — and a lost conflict copy kept beside
+    the pile rather than in `notes/`;
+  * the tab: `lib/screens/backlog_view.dart`, its three lists, its row menus,
+    its `+` and its door to the editor (`lib/widgets/backlog_editor.dart`, the
+    one `MarkdownEditor` route), the fourth `NavigationBar` destination with
+    `Badge(isLabelVisible: …, label: null)`, and the four points the file is read
+    from: startup, resume, the storage folder being switched, and the monitor.
+
+Still open from the notes above, in the order they want doing: the hand-off to
+`searchAll` and a hit that selects the tab; the way out that sends a line to a
+day of its own, with the `>> moved to …` marker for a line that carries no mark;
+the cli's `backlog` commands; and Settings' field for the path.
