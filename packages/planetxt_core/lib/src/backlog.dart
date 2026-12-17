@@ -1,4 +1,5 @@
 import 'markdown_parser.dart';
+import 'storage_path.dart';
 
 /// One line of a backlog, named by where it stands in the file.
 class BacklogLine {
@@ -78,6 +79,25 @@ class BacklogReading {
 /// know - would have a backlog organised under headings of its own nag for as
 /// long as it was kept.
 class Backlog {
+  /// The name the file has where the folder says nothing of it. It is a
+  /// name rather than a path because the default sits beside the day
+  /// files, and where those live is a setting of its own.
+  static const defaultFileName = 'backlog.md';
+
+  /// Where the file lives: [said], the folder's word in `backlog.file`,
+  /// when it says a place within the storage folder, else the default
+  /// beside [dailiesFolder].
+  ///
+  /// A word naming a place outside the storage folder is no word about
+  /// the backlog, so it is refused here rather than trusted: a folder read
+  /// on one device must not be steered by a sync tool into another one's
+  /// files. Each reader decides how loudly to say so - the app falls back
+  /// to the default and logs, a command line answers an error.
+  static String pathFor({required String dailiesFolder, String? said}) {
+    final path = said == null ? null : StoragePath.normalize(said);
+    return path ?? StoragePath.within(dailiesFolder, defaultFileName);
+  }
+
   /// Which lines of [content] wait, and which were put aside.
   ///
   /// A body is reached by never being looked at: the walk steps from an item

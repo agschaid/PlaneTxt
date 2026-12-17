@@ -19,5 +19,6 @@ export 'src/log.dart';
 export 'src/markdown_parser.dart';
 export 'src/moved_todo.dart';
 export 'src/note_file.dart';
+export 'src/storage_path.dart';
 export 'src/text_include.dart';
 export 'src/version.dart';

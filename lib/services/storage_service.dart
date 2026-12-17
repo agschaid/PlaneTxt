@@ -40,6 +40,10 @@ class StorageService {
   /// inside the notes folder - the days then read as notes too.
   String _dailiesRel = dailiesDirName;
 
+  /// The file of what has no day yet, relative to the root. The configured
+  /// path while one is usable, else the default beside the days' files.
+  String _backlogRel = '$dailiesDirName/${Backlog.defaultFileName}';
+
   /// Set when a configured SAF tree is no longer accessible (grant revoked,
   /// folder deleted). The UI should prompt the user to pick the folder again.
   bool storageAccessLost = false;
@@ -50,29 +54,25 @@ class StorageService {
   /// The folder the days' files live in, relative to the storage root.
   String get dailiesRelDir => _dailiesRel;
 
+  /// The file of what has no day yet, relative to the storage root. It is
+  /// the folder's own `backlog.file` while the folder names one; the days'
+  /// folder otherwise, which is the folder the file monitor watches and so
+  /// the only place a line an outside program pipes in is noticed on the
+  /// monitor's beat rather than whenever some other read happens to pass.
+  String get backlogRelPath => _backlogRel;
+
   /// Human-readable description of the active storage root.
   String get storageDescription =>
       _store?.rootDescription ?? 'Not initialized';
 
   /// [raw] typed as a custom dailies folder, turned into a root-relative
   /// posix path: null when [raw] is empty (the default folder), a
-  /// [FormatException] when it is absolute or leaves the storage root.
-  static String? normalizeDailiesSubPath(String raw) {
-    final slashed = raw.trim().replaceAll(r'\', '/');
-    if (slashed.isEmpty) return null;
-    if (slashed.startsWith('/') || RegExp(r'^[A-Za-z]:').hasMatch(slashed)) {
-      throw const FormatException('not a relative folder');
-    }
-    final segments = slashed
-        .split('/')
-        .where((s) => s.isNotEmpty && s != '.')
-        .toList();
-    if (segments.isEmpty) throw const FormatException('no folder given');
-    if (segments.contains('..')) {
-      throw const FormatException('leaves the storage folder');
-    }
-    return segments.join('/');
-  }
+  /// [FormatException] when it is absolute or leaves the storage root. The
+  /// rule is [StoragePath.normalize], which every path the folder keeps
+  /// its words as follows - the backlog's file among them - so that one
+  /// setting cannot reach further than another.
+  static String? normalizeDailiesSubPath(String raw) =>
+      StoragePath.normalize(raw);
 
   /// The dailies folder for a configured [subPath], falling back to the
   /// default when it is empty or unusable (a setting written by an older
@@ -85,6 +85,21 @@ class StorageService {
       Log.e('❌ StorageService: Ignoring invalid dailies folder "$subPath"',
           error: e);
       return dailiesDirName;
+    }
+  }
+
+  /// The backlog's file for a configured [subPath], within [dailiesRel] -
+  /// the default for an empty one, and the default again for an unusable
+  /// one, which like the dailies' folder must not stop the app from
+  /// starting. The pile of lines waits in a file either way; only its
+  /// place was argued about.
+  static String _backlogOrDefault(String? subPath, String dailiesRel) {
+    try {
+      return Backlog.pathFor(dailiesFolder: dailiesRel, said: subPath);
+    } catch (e) {
+      Log.e('❌ StorageService: Ignoring invalid backlog file "$subPath"',
+          error: e);
+      return Backlog.pathFor(dailiesFolder: dailiesRel);
     }
   }
 
@@ -103,6 +118,10 @@ class StorageService {
     String? safTreeUri,
     String? safDisplayName,
     String? Function()? dailiesSubPath,
+
+    /// The file of what has no day yet, as the storage folder names it in
+    /// `backlog.file`; null or empty takes the default beside the days.
+    String? Function()? backlogFile,
 
     /// Called with the store as soon as it exists, before the folder for
     /// the days is settled - long enough for the folder to read what it
@@ -149,6 +168,7 @@ class StorageService {
       }
     }
     _dailiesRel = _dailiesOrDefault(dailiesSubPath?.call());
+    _backlogRel = _backlogOrDefault(backlogFile?.call(), _dailiesRel);
 
     try {
       await _store!.ensureDirectory(_dailiesRel);
@@ -174,10 +194,11 @@ class StorageService {
   /// the path_provider plugin.
   @visibleForTesting
   void useStoreForTesting(FileStore store, Directory privateRoot,
-      {String? dailiesSubPath}) {
+      {String? dailiesSubPath, String? backlogFile}) {
     _store = store;
     _privateRoot = privateRoot;
     _dailiesRel = _dailiesOrDefault(dailiesSubPath);
+    _backlogRel = _backlogOrDefault(backlogFile, _dailiesRel);
     storageAccessLost = false;
   }
 

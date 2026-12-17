@@ -32,6 +32,7 @@ class DirectoryProvider extends ChangeNotifier {
         // the hearing.
         onStoreReady: themeProvider.readFolderConfig,
         dailiesSubPath: () => themeProvider.customDailiesPath,
+        backlogFile: () => themeProvider.backlogFile,
       );
 
       _initialized = true;

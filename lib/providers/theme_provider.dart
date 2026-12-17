@@ -73,6 +73,14 @@ class ThemeProvider extends ChangeNotifier {
   String? get customDailiesPath =>
       _folder != null ? _folder!.dailiesFolder : _customDailiesPath;
 
+  /// Where the file of what has no day yet lives, as the folder says in
+  /// `backlog.file`; null while it says nothing, and the default beside
+  /// the days' files then answers. Nothing is remembered on the device for
+  /// this one, unlike the days' folder: a pile of lines that some other
+  /// program pipes into is one file of one folder, not one file per device
+  /// that happens to be looking at it.
+  String? get backlogFile => _folder?.backlogFile;
+
   /// The template a missing day is written from: the folder's
   /// `.templates/daily.md` where it keeps one, its JSON's words failing
   /// that, the device's memory where the folder is silent, and the

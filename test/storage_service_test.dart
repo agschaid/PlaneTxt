@@ -172,5 +172,29 @@ void main() {
           dailiesSubPath: '../escape');
       expect(StorageService().dailiesRelDir, 'dailies');
     });
+
+    test('the backlog file follows the days, unless the folder names it', () {
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          dailiesSubPath: 'notes/Dailies');
+      expect(
+          StorageService().backlogRelPath, 'notes/Dailies/backlog.md');
+
+      // Named by the folder, it goes where it is told - even out of the
+      // days' folder, which costs the monitor's beat and is said so where
+      // the setting is offered.
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          dailiesSubPath: 'notes/Dailies', backlogFile: 'Inbox.md');
+      expect(StorageService().backlogRelPath, 'Inbox.md');
+
+      // Unusable, as for the days' folder: the pile of lines is nowhere
+      // near as important as the days, so the default answers and the odd
+      // word is what gets logged.
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          backlogFile: '../escape');
+      expect(StorageService().backlogRelPath, 'dailies/backlog.md');
+    });
   });
 }

@@ -30,6 +30,23 @@ void main() {
       expect(FolderConfig.tryParse(''), isNull);
     });
 
+    test('where the backlog file lives, said in its own section', () {
+      final config = FolderConfig.tryParse(
+          '{"version": 1, "backlog": {"file": "Inbox.md"}}')!;
+      expect(config.backlogFile, 'Inbox.md');
+      // Unsaid, which is the common case: the reader has a default of its
+      // own to fall back on.
+      expect(FolderConfig.tryParse('{"dailies": {"folder": "d"}}')!
+          .backlogFile, isNull);
+      expect(FolderConfig.empty.backlogFile, isNull);
+      // And of the wrong type, as for every other word, nothing is said.
+      expect(
+          FolderConfig.tryParse('{"backlog": {"file": 7}}')!.backlogFile,
+          isNull);
+      expect(FolderConfig.tryParse('{"backlog": "Inbox.md"}')!.backlogFile,
+          isNull);
+    });
+
     test('a key of the wrong type, wherever it sits, says nothing', () {
       final config = FolderConfig.tryParse('''
         {"dailies": {"folder": 42, "headers": "all of them",
@@ -129,6 +146,7 @@ void main() {
         logHeaderRegex: r'^#\s+Journal',
         notesHeaderRegex: r'^#\s+Notes',
         notesOnlyInNotesChapter: true,
+        backlogFile: 'notes/Inbox.md',
         includeReadOnly: ['mindmaps/', '*.txt', '!drafts/'],
       );
       final back = FolderConfig.tryParse(config.toJsonString())!;
@@ -139,7 +157,20 @@ void main() {
       expect(back.logHeaderRegex, r'^#\s+Journal');
       expect(back.notesHeaderRegex, r'^#\s+Notes');
       expect(back.notesOnlyInNotesChapter, isTrue);
+      expect(back.backlogFile, 'notes/Inbox.md');
       expect(back.includeReadOnly, ['mindmaps/', '*.txt', '!drafts/']);
+    });
+
+    test('the backlog\'s word is written in its own section, and alone', () {
+      expect(FolderConfig.empty.copyWith(backlogFile: 'Inbox.md').toJson(),
+          {'version': 1, 'backlog': {'file': 'Inbox.md'}});
+      // Unsaid again, and the section goes with the word: an empty
+      // `backlog` section would say "as ever" no more clearly than nothing.
+      final told = FolderConfig.empty
+          .copyWith(backlogFile: 'Inbox.md')
+          .copyWith(backlogFile: null);
+      expect(told.backlogFile, isNull);
+      expect(told.json.containsKey('backlog'), isFalse);
     });
 
     test('the file is written indented, ending in a newline', () {

@@ -34,6 +34,7 @@ import 'daily_template.dart';
 ///     "folder": "notes/Dailies",
 ///     "headers": {"todos": "^#\\s+Done"}
 ///   },
+///   "backlog": {"file": "Inbox.md"},
 ///   "notes": {"includeReadOnly": ["mindmaps/", "*.txt"]}
 /// }
 /// ```
@@ -119,6 +120,17 @@ class FolderConfig {
   /// [templatePath] takes it.
   String? get dailyTemplate => _text(['dailies', 'template']);
 
+  // --- the backlog's words -----------------------------------------------
+
+  /// The file holding what has no day yet, relative to the storage root:
+  /// `notes/backlog.md`, say, or `Inbox.md` at the root. Absent means the
+  /// default, which is the dailies folder's own `backlog.md` - the folder
+  /// the app watches, so a line an outside program pipes in is seen on the
+  /// monitor's beat rather than whenever some other read happens to pass.
+  /// A path elsewhere is honoured and costs that beat, which is worth
+  /// saying where the setting is offered rather than left to be found.
+  String? get backlogFile => _text(['backlog', 'file']);
+
   // --- the notes' words --------------------------------------------------
 
   /// The patterns naming the plain text files the notes folder may be
@@ -150,6 +162,7 @@ class FolderConfig {
     Object? notesOnlyInNotesChapter = _keep,
     Object? dailyTemplate = _keep,
     bool clearDailyTemplate = false,
+    Object? backlogFile = _keep,
     Object? includeReadOnly = _keep,
   }) {
     final said = _plain(json);
@@ -165,6 +178,7 @@ class FolderConfig {
     tell(['dailies', 'headers', 'logs'], logHeaderRegex);
     tell(['dailies', 'headers', 'notes'], notesHeaderRegex);
     tell(['dailies', 'notesOnlyInNotesChapter'], notesOnlyInNotesChapter);
+    tell(['backlog', 'file'], backlogFile);
     if (clearDailyTemplate) {
       _place(said, ['dailies', 'template'], null);
     } else {
