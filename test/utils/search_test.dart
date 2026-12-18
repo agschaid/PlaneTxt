@@ -37,6 +37,44 @@ void main() {
     expect(hits.single.lines, ['call 0', 'call 1', 'call 2']);
   });
 
+  test('finds a line of the backlog and says which line it stands on', () {
+    final hits = searchAll('plumber',
+        dailies: [], notes: [], backlog: 'a thought\n- [ ] call the plumber\n');
+    final hit = hits.single;
+    // The previews are trimmed; the place is the file's own line, indent and
+    // marks included, because it is where the editor will be brought.
+    expect(hit.lines, ['- [ ] call the plumber']);
+    expect(hit.backlog?.line, 1);
+    expect(hit.backlog?.text, '- [ ] call the plumber');
+  });
+
+  test('searches the pile as the file it is, not as the tab lists it', () {
+    // A header and a line another program marked are neither idea nor todo, and
+    // a word sitting in one is no less of an answer for it.
+    final hits = searchAll('wedding',
+        dailies: [],
+        notes: [],
+        backlog: '# Wedding\n- & ideas from the wedding\n');
+    expect(hits.single.lines, ['# Wedding', '- & ideas from the wedding']);
+  });
+
+  test('puts the pile after the days and before the notes', () {
+    final hits = searchAll('plan',
+        dailies: [day('20261001', 'plan A')],
+        notes: [note('Ideas.md', 'a plan'), note('Plan.md', 'nothing here')],
+        backlog: 'the plan with no day');
+    expect(
+        hits.map((h) =>
+            h.date ?? (h.backlog != null ? 'backlog' : h.note!.relativePath)),
+        ['20261001', 'backlog', 'Plan.md', 'Ideas.md']);
+  });
+
+  test('a pile with nothing in it answers nothing', () {
+    expect(
+        searchAll('plan', dailies: [], notes: [], backlog: '').map((h) => h.lines),
+        isEmpty);
+  });
+
   test('an empty query finds nothing', () {
     expect(searchAll('  ', dailies: [day('20261010', 'x')], notes: []),
         isEmpty);

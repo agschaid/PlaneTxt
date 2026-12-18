@@ -694,7 +694,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get editorConflictKeepMine => 'Garder la mienne';
 
   @override
-  String get searchHint => 'Rechercher dans les jours et les notes';
+  String get searchHint => 'Rechercher dans les jours, l’attente et les notes';
 
   @override
   String get searchPrompt => 'Tapez pour rechercher';

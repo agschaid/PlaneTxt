@@ -194,7 +194,7 @@ class _Header extends StatelessWidget {
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            onPressed: () => _openFile(context, provider),
+            onPressed: () => openBacklogFile(context, provider),
             tooltip: l10n.backlogEditFile,
             icon: const Icon(Icons.edit_note),
           ),
@@ -206,13 +206,16 @@ class _Header extends StatelessWidget {
 }
 
 /// The file in the editor, optionally opening on [line]: the header's button
-/// asks for the file, a row's menu asks for the line it is standing on.
+/// asks for the file, a row's menu asks for the line it is standing on, and a
+/// hit of the search asks for the line its word was found on. The three are one
+/// door because the pile is one file, and a person sent to it by a search or by
+/// their own row means that line and not the top of the file.
 ///
 /// Read again first: the editor's saves are checked against what it was opened
 /// with, and a piped line since the last read should be in the text the person
 /// is about to edit rather than discovered by the save that would have erased
 /// it.
-Future<void> _openFile(
+Future<void> openBacklogFile(
   BuildContext context,
   BacklogProvider provider, {
   BacklogLine? line,
@@ -349,7 +352,7 @@ class _LineTileState extends State<_LineTile> {
         // The door to the file itself, opened on the line: for the thought
         // whose fix is a paragraph rather than a mark, and for the line whose
         // meaning is somewhere in what the pile holds around it.
-        await _openFile(context, provider, line: line);
+        await openBacklogFile(context, provider, line: line);
       case _Action.remove:
         final block = provider.blockOf(line);
         final result = await provider.remove(line);

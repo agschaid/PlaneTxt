@@ -123,9 +123,10 @@ default is worth more than it looks:
     nothing else, so the dot would go stale for the sake of a search hit. Better
     both ways: keep the default where the monitor is, and hand the backlog to
     `searchAll` explicitly — a third list, or as a `NoteFile` in the second — so
-    "searchable" survives someone setting a path the app cannot guess. The
-    search already copes with one file answering as two things, so a backlog hit
-    can say it is the backlog and go to the tab.
+    "searchable" survives someone setting a path the app cannot guess. Built as
+    a third kind of hit, not a `NoteFile` slipped into the second list: the pile
+    is one file rather than a shelf of them, so a hit in it is a *line* of it,
+    which a `NoteFile` cannot carry and which the editor is now opened on.
   * And from the Notes tab the file is a note like any other, which is the risk
     taken knowingly: someone renames, archives or deletes the very file a tab is
     about. Archive is the sharp one — the tab's file is gone, and the tab has to
@@ -270,9 +271,8 @@ One hole, taken with open eyes:
     `Badge(isLabelVisible: …, label: null)`, and the four points the file is read
     from: startup, resume, the storage folder being switched, and the monitor.
 
-Still open from the notes above, in the order they want doing: the hand-off to
-`searchAll` and a hit that selects the tab; the cli's `backlog` commands; and
-Settings' field for the path.
+Still open from the notes above, in the order they want doing: the cli's
+`backlog` commands; and Settings' field for the path.
 
 ### The revision: two kinds of line, and no third
 
@@ -334,6 +334,18 @@ looked for by its words in the file as the refresh found it, not by the index th
 row was built with, since a line piped in above moves every line below it down;
 a line the file no longer holds - one another program took away - opens the file
 at its top rather than at a guess.
+
+The search answers for the pile too, as a third kind of hit: `searchAll` is given
+the file's content beside the days and the notes and answers a `SearchHit.backlog`
+carrying the line its first match stands on. It is searched as the file it is
+rather than as the tab's two lists - a word may sit in a header, or in a line
+another program marked, and neither is less of an answer for not being an idea -
+and its hit is named for what it is and stands after the days, before the notes.
+A hit opens `openBacklogFile` on that line, the same door the tab's rows and the
+tab's header use: selecting the tab was the note's guess at a destination and the
+lesser one, since a search knows the line and a tab would leave the person to
+look for it. `searchHint` grew to say the pile is searched, because a hint that
+names two of three things is a promise about the wrong scope.
 
 **Later, when the core stands:**
 

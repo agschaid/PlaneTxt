@@ -1224,7 +1224,7 @@ abstract class AppLocalizations {
   /// Hint of the search screen's field
   ///
   /// In en, this message translates to:
-  /// **'Search days and notes'**
+  /// **'Search days, the backlog and notes'**
   String get searchHint;
 
   /// Search screen before two letters were typed

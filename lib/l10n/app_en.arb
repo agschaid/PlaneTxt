@@ -1022,7 +1022,7 @@
   "@editorConflictKeepMine": {
     "description": "Conflict dialog button: overwrites the version on disk with the editor's"
   },
-  "searchHint": "Search days and notes",
+  "searchHint": "Search days, the backlog and notes",
   "@searchHint": {
     "description": "Hint of the search screen's field"
   },

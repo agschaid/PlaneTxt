@@ -187,7 +187,7 @@
   "editorConflictKeepBoth": "Garder les deux",
   "editorConflictRecreateWithMine": "Recréer avec la mienne",
   "editorConflictKeepMine": "Garder la mienne",
-  "searchHint": "Rechercher dans les jours et les notes",
+  "searchHint": "Rechercher dans les jours, l’attente et les notes",
   "searchPrompt": "Tapez pour rechercher",
   "searchNoResults": "Aucun résultat",
   "markdownOpenFailed": "Impossible d’ouvrir {link}",

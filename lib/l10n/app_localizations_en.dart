@@ -690,7 +690,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorConflictKeepMine => 'Keep mine';
 
   @override
-  String get searchHint => 'Search days and notes';
+  String get searchHint => 'Search days, the backlog and notes';
 
   @override
   String get searchPrompt => 'Type to search';
