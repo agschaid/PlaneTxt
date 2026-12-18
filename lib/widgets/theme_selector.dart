@@ -74,6 +74,7 @@ class ThemeSelector extends StatelessWidget {
         AppTheme.adwaita => l10n.themeDescriptionAdwaita,
         AppTheme.monokai => l10n.themeDescriptionMonokai,
         AppTheme.everforest => l10n.themeDescriptionEverforest,
+        AppTheme.solarized => l10n.themeDescriptionSolarized,
       };
 
   Widget _buildThemePreview(ThemeData theme) {

@@ -446,6 +446,12 @@ abstract class AppLocalizations {
   /// **'Comfortable and pleasant color scheme'**
   String get themeDescriptionEverforest;
 
+  /// Description of the Solarized color theme; the quoted line is that palette's own tagline, translated
+  ///
+  /// In en, this message translates to:
+  /// **'\"Precision colors for machines and people\": the published palette, in both its themes'**
+  String get themeDescriptionSolarized;
+
   /// Settings tile and dialog title: regex of the header where todos are inserted
   ///
   /// In en, this message translates to:

@@ -32,7 +32,7 @@ PlaneTxt (formerly Planova) is the successor of MOrg: it replaces the calendar.t
 - **ICS import**: share an .ics file to PlaneTxt to merge its events into the right days, an all-day event coming in as an event of the whole day. Importing the same file twice adds nothing. Any other shared text can be added to today as a todo, an event or a log, or saved as a new note.
 - **Home screen widget** (Android): today's events and todos, with light and dark styles and adjustable transparency.
 - **Languages**: English and French, following the device's language. More can be added, see [Translations](#translations).
-- **Themes**: system, light or dark mode, with Gruvbox, Nord, Adwaita, Monokai and Everforest color themes.
+- **Themes**: system, light or dark mode, with Gruvbox, Nord, Adwaita, Monokai, Everforest and Solarized color themes.
 - **Your storage, your rules**: keep the default app folder or pick any folder through the system picker. No storage permission is needed.
 - **External edits are safe**: files changed by another tool are picked up, writes are atomic, and nothing is overwritten silently.
 - **Sync conflicts**: when a file changed on two devices at once, PlaneTxt shows both versions line by line and keeps the one you pick, or both.

@@ -58,6 +58,7 @@
   "themeDescriptionAdwaita": "Thème par défaut de GNOME",
   "themeDescriptionMonokai": "Palette Monokai classique",
   "themeDescriptionEverforest": "Palette de couleurs confortable et agréable",
+  "themeDescriptionSolarized": "« Des couleurs précises pour les machines et les gens » : la palette publiée, dans ses deux thèmes",
   "headersTodoTitle": "Motif de l’en-tête des tâches",
   "headersTodoDescription": "Définissez l’expression régulière qui reconnaît l’en-tête sous lequel insérer les tâches.",
   "headersTodoExample": "Reconnaît « # Todos », « # ✅ Todos », « # Tasks », etc.",

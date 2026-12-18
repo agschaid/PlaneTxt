@@ -197,6 +197,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Comfortable and pleasant color scheme';
 
   @override
+  String get themeDescriptionSolarized =>
+      '\"Precision colors for machines and people\": the published palette, in both its themes';
+
+  @override
   String get headersTodoTitle => 'Todo Header Pattern';
 
   @override

@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+/// The palettes, in the order the selector lists them.
+///
+/// A palette is kept by its *index* in the device's settings, so one joins at
+/// the end: inserted anywhere else, every folder's stored number would go on
+/// naming a different palette than the person chose.
 enum AppTheme {
   gruvbox,
   nord,
   adwaita,
   monokai,
   everforest,
+  solarized,
 }
 
 class AppThemeData {
@@ -53,6 +59,12 @@ class AppThemes {
       description: 'Comfortable and pleasant color scheme',
       lightTheme: _everforestLightTheme,
       darkTheme: _everforestDarkTheme,
+    ),
+    AppTheme.solarized: AppThemeData(
+      name: 'Solarized',
+      description: 'Precision colors for machines and people',
+      lightTheme: _solarizedLightTheme,
+      darkTheme: _solarizedDarkTheme,
     ),
   };
 
@@ -312,6 +324,83 @@ class AppThemes {
       elevation: 0,
       backgroundColor: Color(0xFF343F44), // bg1
       foregroundColor: Color(0xFFD3C6AA), // fg
+    ),
+  );
+
+  // Solarized Themes
+  //
+  // The hexes are the published set and the set only: the tones of the contrast
+  // ramp - base3 lightest through base03 darkest - and the eight accents, which
+  // are the same in both themes because a palette designed as a pair takes its
+  // balance from that. Substituting a colour that merely looks agreeable here
+  // would be a different palette wearing this name.
+  //
+  // What is chosen is which tone answers which Material role, and both themes
+  // answer it the same way down the ramp: the emphasised foreground is the tone
+  // at the far end of it from their background (`base02` on the light page,
+  // `base2` on the dark one), the quieter one a step nearer their background is
+  // the body text of a folded todo, and the next step is the outline of dates
+  // and dots. Measured, that leaves the text of a paragraph at 4.3 to 1 or
+  // better on either background, and the outline at 3.6, which is the bar for a
+  // mark that is not a paragraph. Choosing `base00` for the folded body instead
+  // - one step dimmer, which reads as if it ought to be the clearer - is 3.4 to
+  // 1 in the dark, the same unreadable quietness this app has been bitten by
+  // once already.
+  //
+  // One colour comes from outside the set: the black that writes text on an
+  // accent. The set's own inks are too near the accents to carry it - white on
+  // the blue of the selected tab's label and icon is 3.4 to 1 in dark and
+  // base03 on it 4.1 in light - and the accents were worked out to be read
+  // against the backgrounds rather than to be written on. Black is 5.7 to 1 on
+  // that blue, 6.6 on the green and 4.8 on the violet, and it is what the other
+  // five themes here derive for the same purpose.
+  static final ThemeData _solarizedLightTheme = ThemeData(
+    useMaterial3: true,
+    colorScheme: const ColorScheme.light(
+      primary: Color(0xFF268BD2), // blue
+      onPrimary: Color(0xFF000000),
+      secondary: Color(0xFF859900), // green
+      onSecondary: Color(0xFF000000),
+      tertiary: Color(0xFF6C71C4), // violet
+      onTertiary: Color(0xFF000000),
+      error: Color(0xFFDC322F), // red
+      onError: Color(0xFF000000),
+      surface: Color(0xFFFDF6E3), // base3
+      onSurface: Color(0xFF073642), // base02
+      surfaceContainerHighest: Color(0xFFEEE8D5), // base2
+      onSurfaceVariant: Color(0xFF586E75), // base01
+      outline: Color(0xFF657B83), // base00
+    ),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      backgroundColor: Color(0xFFEEE8D5), // base2
+      foregroundColor: Color(0xFF073642), // base02
+    ),
+  );
+
+  static final ThemeData _solarizedDarkTheme = ThemeData(
+    useMaterial3: true,
+    colorScheme: const ColorScheme.dark(
+      primary: Color(0xFF268BD2), // blue
+      onPrimary: Color(0xFF000000),
+      secondary: Color(0xFF859900), // green
+      onSecondary: Color(0xFF000000),
+      tertiary: Color(0xFF6C71C4), // violet
+      onTertiary: Color(0xFF000000),
+      error: Color(0xFFDC322F), // red
+      onError: Color(0xFF000000),
+      surface: Color(0xFF002B36), // base03
+      onSurface: Color(0xFFEEE8D5), // base2
+      surfaceContainerHighest: Color(0xFF073642), // base02
+      onSurfaceVariant: Color(0xFF93A1A1), // base1
+      outline: Color(0xFF839496), // base0
+    ),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      backgroundColor: Color(0xFF073642), // base02
+      foregroundColor: Color(0xFFEEE8D5), // base2
     ),
   );
 }

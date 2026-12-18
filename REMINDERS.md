@@ -416,38 +416,6 @@ names two of three things is a promise about the wrong scope.
   * and whether tapping a row anywhere is the jump to its line in the editor,
     with the actions behind the menu icon alone.
 
-## Solarized: a sixth palette
-
-Asked for on 2026-12-18, and small enough to be a checklist rather than a note.
-
-The palettes are five hand-rolled pairs of `ThemeData` in
-`lib/themes/app_themes.dart`: `enum AppTheme { gruvbox, nord, adwaita, monokai,
-everforest }`, each with a light and a dark theme built from its own hexes - ten
-themes, because a palette is asked twice, once for the day and once for the
-night. Solarized wants to be the sixth of the same list, not a theme of its own
-kind.
-
-  * `AppTheme.solarized` in the enum, and `_solarizedLightTheme` /
-    `_solarizedDarkTheme` beside the others. Solarized's numbers are fixed and
-    meant to be taken as a set - the backgrounds and foregrounds
-    (`base03`…`base3`) and the nine accents - so a palette assembled from
-    pleasant-looking colours is a different theme wearing the name. The dark
-    background is `base03`, the light one's `base3`, and the accents are the same
-    in both, which is the point of a set that was designed as a pair.
-  * A `themeDescriptionSolarized` in `app_en.arb` and in `app_fr.arb` - every
-    palette says one line about itself in both - and an arm in the exhaustive
-    `switch` of `theme_selector.dart`'s `_description`, which will not compile
-    until it is there. The selector lists `AppTheme.values`, so the screen itself
-    asks for nothing else.
-  * Nothing to do for the tab bar. `_navBar` in `main_screen.dart` names its pill
-    and its icons from `ColorScheme.primary` (`withValues(alpha: .18)`) rather
-    than leaving them to `secondaryContainer`, which is why a short palette drives
-    a Material 3 bar at all; a palette that answers a `ColorScheme` is right there
-    already.
-  * The Android home widget is not a palette: it keeps a dark-or-light bool of its
-    own (`AppConstants.widgetThemeKey`, `widget_dark_theme`). A sixth palette says
-    nothing about the widget, and the widget says nothing about it.
-
 ## The week's first day: the picker and the calendar disagree
 
 Asked for on 2026-12-18 as a bug - *in the picker the week starts on Monday* -

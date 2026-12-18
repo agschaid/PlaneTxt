@@ -198,6 +198,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Palette de couleurs confortable et agréable';
 
   @override
+  String get themeDescriptionSolarized =>
+      '« Des couleurs précises pour les machines et les gens » : la palette publiée, dans ses deux thèmes';
+
+  @override
   String get headersTodoTitle => 'Motif de l’en-tête des tâches';
 
   @override

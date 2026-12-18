@@ -250,6 +250,10 @@
   "@themeDescriptionEverforest": {
     "description": "Description of the Everforest color theme"
   },
+  "themeDescriptionSolarized": "\"Precision colors for machines and people\": the published palette, in both its themes",
+  "@themeDescriptionSolarized": {
+    "description": "Description of the Solarized color theme; the quoted line is that palette's own tagline, translated"
+  },
   "headersTodoTitle": "Todo Header Pattern",
   "@headersTodoTitle": {
     "description": "Settings tile and dialog title: regex of the header where todos are inserted"
