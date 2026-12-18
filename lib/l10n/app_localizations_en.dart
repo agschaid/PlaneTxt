@@ -1398,7 +1398,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backlogLineMenu => 'What to do with this line';
 
   @override
-  String backlogBodyCount(int count) {
+  String bodyMoreLines(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,

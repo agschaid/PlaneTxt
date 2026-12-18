@@ -7,6 +7,7 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
+import 'package:planetxt/widgets/body_markdown.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
@@ -293,7 +294,9 @@ int? _whereLineNowStands(BacklogProvider provider, BacklogLine line) {
 /// a pile that happens to hold the same line twice.
 ///
 /// Never the line's number, which is the one thing a pile cannot promise to
-/// keep: a line piped in at the top moves every other one down.
+/// keep: a line piped in at the top moves every other one down. And the body as
+/// the file holds it rather than the text a reader is handed, because the file is
+/// the thing that changes under a screen.
 String _bodyKeyOf(BacklogLine line) => '${line.text}\n${line.body.join('\n')}';
 
 /// The two lists, the empty pile, and what a pile that cannot be read says.
@@ -357,12 +360,13 @@ enum _Kind { idea, todo }
 /// rule makes of it. Tapping the row opens the same menu as its icon, so a row
 /// is not a thing that has to be aimed at.
 ///
-/// What is written under a todo stands under it here too, one line of it shown
-/// and the rest folded: the body of a thought is the part worth reading twice,
-/// and a list that showed all of it would be a list nobody scrolls. The lines
-/// are given as the file has them when they open, indentation included, because
-/// that indentation is the very thing that makes them a body - rendered into
-/// prose, they would be lines of somewhere else.
+/// What is written under a todo stands under it here too, rendered as the day
+/// renders it and folded to one line of itself: the body of a thought is the
+/// part worth reading twice, and a list that showed all of it would be a list
+/// nobody scrolls. [BodyMarkdown] is the doing of it, and the row above staying
+/// the file's own text is the other half of the bargain - a screen renders a
+/// line for a person to read, the editor holds it as written, and *find it in
+/// the file* is how you get from one to the other.
 class _LineTile extends StatefulWidget {
   final BacklogLine line;
   final _Kind kind;
@@ -532,99 +536,14 @@ class _LineTileState extends State<_LineTile> {
     ));
   }
 
-  /// What stands under the line: the first line of it, always, and the rest of
-  /// it when the row is open. [hasMore] says whether there is a rest at all - a
-  /// body of one line is said in full already, and a mark offering to open it
-  /// would promise a second line that is not there.
-  ///
-  /// The rest is shown as the file holds it. The indentation is what makes those
-  /// lines this todo's rather than the next thought's, and prose rendered out of
-  /// it would lose the one thing worth seeing.
-  Widget _body(ThemeData theme,
-      {required String preview,
-      required List<String> rest,
-      required int spoken,
-      required bool hasMore}) {
-    final l10n = context.l10n;
-    final style =
-        theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
-    final head = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (hasMore)
-          Padding(
-            padding: const EdgeInsets.only(top: 2, right: 6),
-            child: Icon(
-              widget.isOpen ? Icons.expand_less : Icons.expand_more,
-              size: 16,
-              color: theme.colorScheme.outline,
-            ),
-          ),
-        Expanded(
-          child: Padding(
-            // A body line is no target of its own, so with nothing to tap it
-            // steps in to where the chevron would have stood: the mark and its
-            // line read as one thing either way.
-            padding: EdgeInsets.only(left: hasMore ? 0 : 22, top: 1),
-            child: Text(
-              preview,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textDirection: paragraphDirectionOf(preview),
-              style: style,
-            ),
-          ),
-        ),
-      ],
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: hasMore
-              ? Semantics(
-                  // A thing that opens, said so: the mark is a chevron to an eye
-                  // and nothing at all to a screen reader, which is left with
-                  // the tooltip's count as its label.
-                  button: true,
-                  expanded: widget.isOpen,
-                  child: Tooltip(
-                    message: l10n.backlogBodyCount(spoken),
-                    child: InkWell(onTap: widget.onToggle, child: head),
-                  ),
-                )
-              : head,
-        ),
-        if (widget.isOpen && hasMore)
-          for (final line in rest)
-            if (line.trim().isEmpty)
-              const SizedBox(height: 6)
-            else
-              Padding(
-                padding: const EdgeInsets.only(left: 22, top: 2),
-                child: Text(
-                  line,
-                  textDirection: paragraphDirectionOf(line),
-                  style: style,
-                ),
-              ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final isIdea = widget.kind == _Kind.idea;
-    final body = widget.line.body;
-    // The body's first line that says something, and whether anything does
-    // after it. Spacing answers neither: a body that is nothing but the blank
-    // line under a todo has nothing to show and nothing to open.
-    final spoken = body.indexWhere((line) => line.trim().isNotEmpty);
-    final hasMore = spoken >= 0 &&
-        body.skip(spoken + 1).any((line) => line.trim().isNotEmpty);
+    // A ticked todo in the pile is dealt with and still in the file, and it reads
+    // struck through here exactly as it does in the day it was ticked in.
+    final done = MarkdownParser.isDoneTodoLine(widget.line.text);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -649,19 +568,34 @@ class _LineTileState extends State<_LineTile> {
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         textDirection: paragraphDirectionOf(widget.line.text),
-                        style: isIdea
-                            ? theme.textTheme.bodyLarge
-                            : theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant),
+                        style: (isIdea
+                                ? theme.textTheme.bodyLarge
+                                : theme.textTheme.bodyMedium?.copyWith(
+                                    color:
+                                        theme.colorScheme.onSurfaceVariant))
+                            ?.copyWith(
+                                decoration: done
+                                    ? TextDecoration.lineThrough
+                                    : null),
                       ),
-                      if (spoken >= 0)
-                        _body(theme,
-                            preview: body[spoken].trim(),
-                            rest: body.sublist(spoken + 1),
-                            spoken: body
-                                .where((line) => line.trim().isNotEmpty)
-                                .length,
-                            hasMore: hasMore),
+                      // What is written under the todo, rendered as the day
+                      // renders it - one line of it shown, the rest behind a tap
+                      // of the whole of it. The row above stays the file's own
+                      // text, because the mark on a line is the truth about that
+                      // line and `- [ ]` rendered is a bullet with nothing said
+                      // of what it holds; the file is a tap away for whoever
+                      // wants the text itself.
+                      if (widget.line.hasBody)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: BodyMarkdown(
+                            data: widget.line.bodyText,
+                            done: done,
+                            indent: 22,
+                            isExpanded: widget.isOpen,
+                            onToggle: widget.onToggle,
+                          ),
+                        ),
                     ],
                   ),
                 ),

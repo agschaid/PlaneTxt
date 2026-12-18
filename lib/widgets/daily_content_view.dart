@@ -3,6 +3,7 @@ import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/widgets/auto_direction.dart';
+import 'package:planetxt/widgets/body_markdown.dart';
 import 'package:planetxt/widgets/inline_markdown.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 
@@ -422,7 +423,10 @@ class _TextSection extends StatelessWidget {
 }
 
 /// What an item holds under its first line: the smaller, dimmer text the day
-/// view uses for it, with its Markdown rendered like the line above.
+/// view uses for it: the shared body widget, rendered whole. Nothing is folded
+/// here, because a day is six lines a person comes to read rather than forty a
+/// person works off, and the tail of a short description is the part worth
+/// reading. The pile folds the same widget.
 class _Description extends StatelessWidget {
   final String data;
 
@@ -432,13 +436,7 @@ class _Description extends StatelessWidget {
   const _Description({required this.data, this.done = false});
 
   @override
-  Widget build(BuildContext context) => InlineMarkdown(
-        data: data,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              decoration: done ? TextDecoration.lineThrough : null,
-            ),
-      );
+  Widget build(BuildContext context) => BodyMarkdown(data: data, done: done);
 }
 
 class _SectionContainer extends StatelessWidget {

@@ -363,7 +363,7 @@
   "backlogMarkTodo": "En faire une tâche",
   "backlogMarkedByAnother": "Un autre programme a marqué cette ligne : note, journal ou rendez-vous",
   "backlogLineMenu": "Ce qu’on peut faire de cette ligne",
-  "backlogBodyCount": "{count, plural, =1{1 ligne écrite dessous} other{{count} lignes écrites dessous}}",
+  "bodyMoreLines": "{count, plural, =1{1 ligne écrite dessous} other{{count} lignes écrites dessous}}",
   "backlogFindLine": "La retrouver dans le fichier",
   "backlogDelete": "L’enlever",
   "backlogDeleted": "Ligne enlevée du fichier : {text}",

@@ -10,6 +10,7 @@ import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
+import 'package:planetxt/widgets/inline_markdown.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -378,41 +379,43 @@ void main() {
       // invisible was the thing wrong with this list - but only its first line,
       // so a pile of forty todos is still a list one can run the eye down.
       expect(find.text('the number is in the drawer'), findsOneWidget);
-      expect(find.text('    she takes cash only'), findsNothing);
+      expect(find.textContaining('she takes cash only'), findsNothing);
       expect(find.byIcon(Icons.expand_more), findsOneWidget);
     });
 
-    testWidgets('the rest opens, as the file holds it', (tester) async {
+    testWidgets('the rest opens, and reads as the day reads it',
+        (tester) async {
       writePile(piled);
       await pumpBacklog(tester);
 
       await tester.tap(find.byIcon(Icons.expand_more));
       await tester.pumpAndSettle();
 
-      // Verbatim, indentation included: those spaces are what makes these lines
-      // this todo's rather than the next thought's, and prose rendered out of
-      // them would say something the file does not.
-      expect(find.text('    she takes cash only'), findsOneWidget);
+      // Rendered, with the indentation the block shares taken off it: read as
+      // the file holds them these lines would be a code block, and a body that
+      // came back in monospace would be a body saying the wrong thing. The text
+      // itself is a tap away, in the file.
+      expect(find.textContaining('she takes cash only'), findsOneWidget);
       expect(find.byIcon(Icons.expand_less), findsOneWidget);
       expect(find.byIcon(Icons.expand_more), findsNothing);
 
       await tester.tap(find.byIcon(Icons.expand_less));
       await tester.pumpAndSettle();
-      expect(find.text('    she takes cash only'), findsNothing);
+      expect(find.textContaining('she takes cash only'), findsNothing);
       expect(find.text('the number is in the drawer'), findsOneWidget);
     });
 
-    testWidgets('the fold has its own tap, and the row keeps its menu',
+    testWidgets('the whole of a body opens and shuts it, and the row is not',
         (tester) async {
-      // The row answers to its menu as ever; the line under it answers to
-      // itself. A row that did both on one tap would be a row one had to aim at.
+      // The row answers to its menu as ever and the body answers to itself: a row
+      // that did both on one tap would be a row one had to aim at.
       writePile(piled);
       await pumpBacklog(tester);
 
       await tester.tap(find.text('- [ ] Call the plumber'));
       await tester.pumpAndSettle();
       expect(find.text('Give it a day'), findsOneWidget);
-      expect(find.text('    she takes cash only'), findsNothing);
+      expect(find.textContaining('she takes cash only'), findsNothing);
 
       // Away from the menu by way of its barrier, so nothing is chosen.
       await tester.tapAt(const Offset(6, 6));
@@ -421,7 +424,67 @@ void main() {
       await tester.tap(find.text('the number is in the drawer'));
       await tester.pumpAndSettle();
       expect(find.text('Give it a day'), findsNothing);
-      expect(find.text('    she takes cash only'), findsOneWidget);
+      expect(find.textContaining('she takes cash only'), findsOneWidget);
+
+      // And opened lines fold as readily as the line that was shown first: a
+      // sixteen point chevron is not a thing to be asked to hit twice in a row.
+      await tester.tap(find.textContaining('she takes cash only'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('she takes cash only'), findsNothing);
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    });
+
+    testWidgets('a link in a body is followed, not tapped through',
+        (tester) async {
+      // The one part of a body that answers to itself. A body tapped for its
+      // link opening and folding at once would be a body one could not read.
+      writePile('- [ ] Read the manual\n'
+          '    [the docs](https://example.com)\n'
+          '    and the appendix\n');
+      await pumpBacklog(tester);
+
+      expect(find.text('the docs'), findsOneWidget);
+      await tester.tap(find.text('the docs'));
+      await tester.pumpAndSettle();
+
+      // The body is as it was: the same tap on the same line, with no link on
+      // it, is the test above that opens it. Nothing else about the row changed,
+      // so it was the link's own tap that was taken.
+      expect(find.byIcon(Icons.expand_less), findsNothing);
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
+      expect(find.text('and the appendix'), findsNothing);
+    });
+
+    testWidgets('a body is in full colour once it is open and quiet till then',
+        (tester) async {
+      writePile(piled);
+      await pumpBacklog(tester);
+      final theme = Theme.of(tester.element(find.byType(BacklogView)));
+      Color shown() =>
+          tester.widget<InlineMarkdown>(find.byType(InlineMarkdown)).style!.color!;
+
+      // Faded while something of it is hidden, and legible once a person has
+      // asked to read the whole of it.
+      expect(shown(), theme.colorScheme.onSurfaceVariant);
+      await tester.tap(find.byIcon(Icons.expand_more));
+      await tester.pumpAndSettle();
+      expect(shown(), theme.colorScheme.onSurface);
+    });
+
+    testWidgets('a ticked todo is struck through, here as in the day',
+        (tester) async {
+      writePile('- [x] Booked the train\n    confirmation in the mail\n');
+      await pumpBacklog(tester);
+
+      final row = tester.widget<Text>(find.text('- [x] Booked the train'));
+      expect(row.style?.decoration, TextDecoration.lineThrough);
+      // The body goes with the line it belongs to, strike and all.
+      expect(
+          tester
+              .widget<InlineMarkdown>(find.byType(InlineMarkdown))
+              .style!
+              .decoration,
+          TextDecoration.lineThrough);
     });
 
     testWidgets('a body of one line is said whole, with nothing to open',
@@ -454,7 +517,7 @@ void main() {
       await pumpBacklog(tester);
       await tester.tap(find.byIcon(Icons.expand_more));
       await tester.pumpAndSettle();
-      expect(find.text('    she takes cash only'), findsOneWidget);
+      expect(find.textContaining('she takes cash only'), findsOneWidget);
 
       // Another program pipes a line in at the top, which is the one thing a
       // pile does to a list: every line below it moves down a place. The row
@@ -464,7 +527,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('a line piped in from elsewhere'), findsOneWidget);
-      expect(find.text('    she takes cash only'), findsOneWidget);
+      expect(find.textContaining('she takes cash only'), findsOneWidget);
       expect(find.byIcon(Icons.expand_less), findsOneWidget);
     });
 

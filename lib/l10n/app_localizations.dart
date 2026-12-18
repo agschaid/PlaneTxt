@@ -2277,11 +2277,11 @@ abstract class AppLocalizations {
   /// **'What to do with this line'**
   String get backlogLineMenu;
 
-  /// Tooltip on the mark that opens what is written under a todo in the backlog
+  /// Tooltip on the mark that opens what is written under a todo, in the backlog or in a day
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 line written under it} other{{count} lines written under it}}'**
-  String backlogBodyCount(int count);
+  String bodyMoreLines(int count);
 
   /// Menu action on a backlog line: opens the file in the editor with that line in view
   ///
