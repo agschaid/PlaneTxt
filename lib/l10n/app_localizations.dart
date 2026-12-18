@@ -404,13 +404,13 @@ abstract class AppLocalizations {
   /// **'Always use dark theme'**
   String get themeModeDarkDescription;
 
-  /// Subtitle of the theme mode row while a named file answers it instead of the person: the mode the window wears, and what says so
+  /// Subtitle of the theme mode row while the file's rule answers it instead of the person: the mode the window wears, and what says so
   ///
   /// In en, this message translates to:
   /// **'{mode}, decided by a file'**
   String themeModeFromFile(String mode);
 
-  /// Settings tile title, desktop only: the file that says light or dark
+  /// Settings tile title, desktop only: the file whose first line says light or dark
   ///
   /// In en, this message translates to:
   /// **'Theme File'**
@@ -425,13 +425,13 @@ abstract class AppLocalizations {
   /// Title of the desktop settings dialog naming the theme file
   ///
   /// In en, this message translates to:
-  /// **'File That Says Light or Dark'**
+  /// **'File the Theme Comes From'**
   String get themeFileDialogTitle;
 
-  /// Explanation in the desktop theme file dialog: what the one word is, that anything else means light rather than being an opinion, and that the switch above is put aside meanwhile. The word dark is not translated: it is what a theme script writes, in any language.
+  /// Explanation in the desktop theme file dialog: what the file is for, what a match and no match bring, and that a missing file or pattern leaves the switch above answering
   ///
   /// In en, this message translates to:
-  /// **'This kind of computer cannot hear that the desktop went dark. Name a file here and its first line decides: the word dark, and nothing else, makes the theme dark, so any other word, an empty file, or no file at that name makes it light. The choice above is put aside while a file is named, and comes back when this field is cleared.'**
+  /// **'This kind of computer cannot hear that the desktop went dark. Name the file your own script writes: its first line is matched against the pattern below, a match brings the theme picked as the trigger and no match brings the other one. With no file at that name, or no pattern set, the file says nothing and the choice above keeps answering.'**
   String get themeFileExplanation;
 
   /// Under the path field, as it is typed: where the app will actually look, a ~ being the home folder
@@ -445,6 +445,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use no file'**
   String get themeFileClear;
+
+  /// Said under the theme rows when a file is named but no pattern is, since the switch above is still answering and a person would otherwise hunt for why the theme never changed
+  ///
+  /// In en, this message translates to:
+  /// **'The file decides nothing until a pattern is set'**
+  String get themeFileWaitsPattern;
+
+  /// Said under the theme rows when the named file is not there, with the place the app looked
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to read: no file at {path}'**
+  String themeFileWaitsFile(String path);
+
+  /// Settings tile title, desktop only: which theme a match brings
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Trigger'**
+  String get themeTriggerTitle;
+
+  /// Subtitle of the theme trigger row when a match makes the theme dark
+  ///
+  /// In en, this message translates to:
+  /// **'A match means dark'**
+  String get themeTriggerMeansDark;
+
+  /// Subtitle of the theme trigger row when a match makes the theme light
+  ///
+  /// In en, this message translates to:
+  /// **'A match means light'**
+  String get themeTriggerMeansLight;
+
+  /// Title of the desktop settings dialog choosing the theme trigger
+  ///
+  /// In en, this message translates to:
+  /// **'What a Match Means'**
+  String get themeTriggerDialogTitle;
+
+  /// Choice in the theme trigger dialog: a match makes the theme dark
+  ///
+  /// In en, this message translates to:
+  /// **'Dark trigger'**
+  String get themeTriggerDark;
+
+  /// Explanation under the dark trigger choice
+  ///
+  /// In en, this message translates to:
+  /// **'A first line that matches makes the theme dark, everything else makes it light'**
+  String get themeTriggerDarkDescription;
+
+  /// Choice in the theme trigger dialog: a match makes the theme light
+  ///
+  /// In en, this message translates to:
+  /// **'Light trigger'**
+  String get themeTriggerLight;
+
+  /// Explanation under the light trigger choice
+  ///
+  /// In en, this message translates to:
+  /// **'A first line that matches makes the theme light, everything else makes it dark'**
+  String get themeTriggerLightDescription;
+
+  /// Settings tile title, desktop only: the regular expression the file's first line is matched against
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Pattern'**
+  String get themeRegexTitle;
+
+  /// Subtitle of the theme pattern settings row when no pattern is written
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get themeRegexUnset;
+
+  /// Title of the desktop settings dialog writing the theme pattern
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern the First Line Must Match'**
+  String get themeRegexDialogTitle;
+
+  /// Explanation in the desktop theme pattern dialog. The words (?i) are regex and are not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'A regular expression tried against the file\'s first line, with the spaces and the newline a script leaves taken off it, and its case kept - write (?i) at the front when the case should not matter. Until a pattern that compiles is written here, the file decides nothing.'**
+  String get themeRegexExplanation;
+
+  /// Said in the theme pattern field while what is typed cannot be compiled
+  ///
+  /// In en, this message translates to:
+  /// **'Not a valid regular expression'**
+  String get themeRegexNotSound;
+
+  /// Said under the theme pattern field as it is typed, trying the pattern against the file as it stands
+  ///
+  /// In en, this message translates to:
+  /// **'Right now, this pattern makes the app dark'**
+  String get themeRegexWouldDark;
+
+  /// Said under the theme pattern field as it is typed, trying the pattern against the file as it stands
+  ///
+  /// In en, this message translates to:
+  /// **'Right now, this pattern makes the app light'**
+  String get themeRegexWouldLight;
+
+  /// Button in the theme pattern dialog: forget the pattern, which leaves the file deciding nothing
+  ///
+  /// In en, this message translates to:
+  /// **'Use no pattern'**
+  String get themeRegexClear;
 
   /// Settings tile title: color palette of the app
   ///

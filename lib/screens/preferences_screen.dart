@@ -11,6 +11,7 @@ import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
+import 'package:planetxt/screens/preferences/theme_file_section.dart';
 import 'package:planetxt/services/theme_file_service.dart';
 import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt/widgets/theme_selector.dart';
@@ -64,19 +65,19 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           _buildSection(context, title: l10n.prefsSectionAppearance, children: [
             Consumer<ThemeProvider>(
               builder: (context, themeProvider, child) {
-                // The mode the window actually wears, which is the file's
-                // answer while one is named - and the row is put out of action
-                // in the same breath, so a switch that is overruled is seen to
-                // be overruled rather than found to be lying later.
-                final byFile = themeProvider.themeDecidesFromFile;
-                final mode = _getThemeModeText(
-                    l10n, themeProvider.effectiveThemeMode);
+                // The mode the window actually wears, which is the file's answer
+                // while the file answers anything - and the row is put out of
+                // action in the same breath, so a switch that is overruled is
+                // seen to be overruled rather than found to be lying later. A
+                // rule with a hole in it is the opposite case: the switch is
+                // answering, so it stays live and says its own mode.
+                final byFile = themeProvider.themeFileHasTheme;
+                final mode =
+                    _getThemeModeText(l10n, themeProvider.effectiveThemeMode);
                 return ListTile(
                   leading: const Icon(Icons.brightness_6),
                   title: Text(l10n.themeModeTitle),
-                  subtitle: Text(byFile
-                      ? l10n.themeModeFromFile(mode)
-                      : mode),
+                  subtitle: Text(byFile ? l10n.themeModeFromFile(mode) : mode),
                   trailing: const Icon(Icons.arrow_forward_ios),
                   onTap: byFile
                       ? null
@@ -84,26 +85,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                 );
               },
             ),
-            // A desktop's embedder hears nothing of its own: neither GTK, nor a
-            // portal, nor a KConfig is asked, so a Linux box keeps the light
-            // theme while the desktop around it went dark an hour ago. Someone
-            // who changes that theme from their own script can say the same
-            // thing to the app in a word, and name the file the script writes.
-            // Android and iOS hear their own and are not asked.
-            if (ThemeFileService.available)
-              Consumer<ThemeProvider>(
-                builder: (context, themeProvider, child) {
-                  return ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: Text(l10n.themeFileTitle),
-                    subtitle: Text(themeProvider.themeModeFile.isEmpty
-                        ? l10n.themeFileUnset
-                        : themeProvider.themeModeFile),
-                    trailing: const Icon(Icons.arrow_forward_ios),
-                    onTap: () => _showThemeFileDialog(context, themeProvider),
-                  );
-                },
-              ),
+            // A desktop's embedder hears nothing of its own, so the rule of
+            // light or dark is written here in three rows - the file, the
+            // trigger, the pattern - and the switch above is put aside while
+            // that rule is answering. Android and iOS hear their own.
+            if (ThemeFileService.available) const ThemeFileTiles(),
             const ThemeSelector(),
             // The home screen widget only exists on Android.
             if (Platform.isAndroid)
@@ -405,84 +391,6 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _showThemeFileDialog(
-      BuildContext context, ThemeProvider themeProvider) {
-    final l10n = context.l10n;
-    final controller =
-        TextEditingController(text: themeProvider.themeModeFile);
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.themeFileDialogTitle),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.themeFileExplanation,
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  decoration: const InputDecoration(
-                    hintText: '~/.theme',
-                    border: OutlineInputBorder(),
-                  ),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-                // Where the app will really look, said while the path is being
-                // typed: a `~` that means the home folder and a `~` that means
-                // nothing look the same in the field, and a theme that never
-                // arrives is otherwise guessed at from the field alone.
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (context, value, child) {
-                    final looks = ThemeFileService.namedFile(value.text);
-                    return looks == null
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              l10n.themeFileReads(looks),
-                              style: const TextStyle(
-                                  fontFamily: 'monospace', fontSize: 12),
-                            ),
-                          );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.commonCancel),
-          ),
-          if (themeProvider.themeModeFile.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                themeProvider.setThemeModeFile('');
-              },
-              child: Text(l10n.themeFileClear),
-            ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              themeProvider.setThemeModeFile(controller.text);
-            },
-            child: Text(l10n.commonSave),
-          ),
-        ],
       ),
     );
   }

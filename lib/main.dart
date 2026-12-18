@@ -39,9 +39,11 @@ void main() async {
   // than as soon as the read happens to land: a person who works in the dark
   // should not be shown a light window that corrects itself a moment later.
   if (ThemeFileService.available) {
-    await ThemeFileService()
-        .prime(SharedPrefsService.instance
-            .getString(AppConstants.themeModeFileKey));
+    final settings = SharedPrefsService.instance;
+    await ThemeFileService().prime(
+      words: settings.getString(AppConstants.themeModeFileKey),
+      pattern: settings.getString(AppConstants.themeModeRegexKey),
+    );
   }
 
   // The days' file names, before anything reads or writes one.

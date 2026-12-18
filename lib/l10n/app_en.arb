@@ -224,7 +224,7 @@
   },
   "themeModeFromFile": "{mode}, decided by a file",
   "@themeModeFromFile": {
-    "description": "Subtitle of the theme mode row while a named file answers it instead of the person: the mode the window wears, and what says so",
+    "description": "Subtitle of the theme mode row while the file's rule answers it instead of the person: the mode the window wears, and what says so",
     "placeholders": {
       "mode": {
         "type": "String"
@@ -233,19 +233,19 @@
   },
   "themeFileTitle": "Theme File",
   "@themeFileTitle": {
-    "description": "Settings tile title, desktop only: the file that says light or dark"
+    "description": "Settings tile title, desktop only: the file whose first line says light or dark"
   },
   "themeFileUnset": "No file",
   "@themeFileUnset": {
     "description": "Subtitle of the theme file settings row when no file is named"
   },
-  "themeFileDialogTitle": "File That Says Light or Dark",
+  "themeFileDialogTitle": "File the Theme Comes From",
   "@themeFileDialogTitle": {
     "description": "Title of the desktop settings dialog naming the theme file"
   },
-  "themeFileExplanation": "This kind of computer cannot hear that the desktop went dark. Name a file here and its first line decides: the word dark, and nothing else, makes the theme dark, so any other word, an empty file, or no file at that name makes it light. The choice above is put aside while a file is named, and comes back when this field is cleared.",
+  "themeFileExplanation": "This kind of computer cannot hear that the desktop went dark. Name the file your own script writes: its first line is matched against the pattern below, a match brings the theme picked as the trigger and no match brings the other one. With no file at that name, or no pattern set, the file says nothing and the choice above keeps answering.",
   "@themeFileExplanation": {
-    "description": "Explanation in the desktop theme file dialog: what the one word is, that anything else means light rather than being an opinion, and that the switch above is put aside meanwhile. The word dark is not translated: it is what a theme script writes, in any language."
+    "description": "Explanation in the desktop theme file dialog: what the file is for, what a match and no match bring, and that a missing file or pattern leaves the switch above answering"
   },
   "themeFileReads": "Reads {path}",
   "@themeFileReads": {
@@ -259,6 +259,83 @@
   "themeFileClear": "Use no file",
   "@themeFileClear": {
     "description": "Button in the theme file dialog: forget the named file and hand the choice back to the switch"
+  },
+  "themeFileWaitsPattern": "The file decides nothing until a pattern is set",
+  "@themeFileWaitsPattern": {
+    "description": "Said under the theme rows when a file is named but no pattern is, since the switch above is still answering and a person would otherwise hunt for why the theme never changed"
+  },
+  "themeFileWaitsFile": "Nothing to read: no file at {path}",
+  "@themeFileWaitsFile": {
+    "description": "Said under the theme rows when the named file is not there, with the place the app looked",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "themeTriggerTitle": "Theme Trigger",
+  "@themeTriggerTitle": {
+    "description": "Settings tile title, desktop only: which theme a match brings"
+  },
+  "themeTriggerMeansDark": "A match means dark",
+  "@themeTriggerMeansDark": {
+    "description": "Subtitle of the theme trigger row when a match makes the theme dark"
+  },
+  "themeTriggerMeansLight": "A match means light",
+  "@themeTriggerMeansLight": {
+    "description": "Subtitle of the theme trigger row when a match makes the theme light"
+  },
+  "themeTriggerDialogTitle": "What a Match Means",
+  "@themeTriggerDialogTitle": {
+    "description": "Title of the desktop settings dialog choosing the theme trigger"
+  },
+  "themeTriggerDark": "Dark trigger",
+  "@themeTriggerDark": {
+    "description": "Choice in the theme trigger dialog: a match makes the theme dark"
+  },
+  "themeTriggerDarkDescription": "A first line that matches makes the theme dark, everything else makes it light",
+  "@themeTriggerDarkDescription": {
+    "description": "Explanation under the dark trigger choice"
+  },
+  "themeTriggerLight": "Light trigger",
+  "@themeTriggerLight": {
+    "description": "Choice in the theme trigger dialog: a match makes the theme light"
+  },
+  "themeTriggerLightDescription": "A first line that matches makes the theme light, everything else makes it dark",
+  "@themeTriggerLightDescription": {
+    "description": "Explanation under the light trigger choice"
+  },
+  "themeRegexTitle": "Theme Pattern",
+  "@themeRegexTitle": {
+    "description": "Settings tile title, desktop only: the regular expression the file's first line is matched against"
+  },
+  "themeRegexUnset": "Not set",
+  "@themeRegexUnset": {
+    "description": "Subtitle of the theme pattern settings row when no pattern is written"
+  },
+  "themeRegexDialogTitle": "Pattern the First Line Must Match",
+  "@themeRegexDialogTitle": {
+    "description": "Title of the desktop settings dialog writing the theme pattern"
+  },
+  "themeRegexExplanation": "A regular expression tried against the file's first line, with the spaces and the newline a script leaves taken off it, and its case kept - write (?i) at the front when the case should not matter. Until a pattern that compiles is written here, the file decides nothing.",
+  "@themeRegexExplanation": {
+    "description": "Explanation in the desktop theme pattern dialog. The words (?i) are regex and are not translated."
+  },
+  "themeRegexNotSound": "Not a valid regular expression",
+  "@themeRegexNotSound": {
+    "description": "Said in the theme pattern field while what is typed cannot be compiled"
+  },
+  "themeRegexWouldDark": "Right now, this pattern makes the app dark",
+  "@themeRegexWouldDark": {
+    "description": "Said under the theme pattern field as it is typed, trying the pattern against the file as it stands"
+  },
+  "themeRegexWouldLight": "Right now, this pattern makes the app light",
+  "@themeRegexWouldLight": {
+    "description": "Said under the theme pattern field as it is typed, trying the pattern against the file as it stands"
+  },
+  "themeRegexClear": "Use no pattern",
+  "@themeRegexClear": {
+    "description": "Button in the theme pattern dialog: forget the pattern, which leaves the file deciding nothing"
   },
   "themeColorTitle": "Color Theme",
   "@themeColorTitle": {

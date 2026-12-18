@@ -12,12 +12,23 @@ import 'package:planetxt/utils/logger.dart';
 /// do not: the Linux one asks neither GTK, nor a portal, nor a KConfig, so a
 /// desktop settles on light and stays there while the desktop goes dark. A
 /// person who changes their theme from their own script can tell the app the
-/// same way they tell everything else, and a script that writes one word costs
+/// same way they tell everything else, and a script that writes one line costs
 /// it nothing.
 ///
-/// Only the desktop hears a file, and only while the setting names one; where
-/// none is named this service does nothing at all and the platform's own answer
-/// stands.
+/// Three things say the theme, and all three are needed: the file to look at,
+/// the pattern its first line is matched against, and which theme a match
+/// brings. Until the first two are there nothing is heard and the switch on
+/// screen answers as it always did - half a rule is not a rule anyone guesses at.
+///
+/// ## What the file says
+///
+/// The answer has three states, because the third one is load-bearing. A file
+/// that is there answers matched or not matched, and those two are the whole of
+/// a theme: the match brings the trigger's theme and no match brings the other.
+/// A file that is not there says nothing at all - which matters most the way
+/// round nobody notices first. With the trigger on light, treating a missing
+/// file as an answer would make it say dark, and a theme out of nothing there is
+/// the thing this file was written to stop being possible.
 ///
 /// ## Why its own beat, and not the storage folder's monitor
 ///
@@ -30,8 +41,9 @@ import 'package:planetxt/utils/logger.dart';
 ///
 /// Asking is a `stat`, which is what makes a second cheap. The words inside are
 /// read only when that stamp moved, and the listener hears only when the
-/// *answer* moved: a script that writes `dark` over `dark` on every wallpaper
-/// change would otherwise rebuild every screen for a colour that did not move.
+/// *answer* moved: a script that writes the same word over itself on every
+/// wallpaper change would otherwise rebuild every screen for a colour that did
+/// not move.
 class ThemeFileService {
   static final ThemeFileService _instance = ThemeFileService._internal();
   factory ThemeFileService() => _instance;
@@ -42,49 +54,75 @@ class ThemeFileService {
   /// window follow feel like one event rather than two.
   static const Duration _beat = Duration(seconds: 1);
 
-  /// The word that means dark. Nothing else does, which is the whole of the
-  /// rule: an unreadable file, an empty one, or no file at that name is not an
-  /// order to go dark, and a dark theme out of garbage would be a theme nobody
-  /// asked for with no way to see why.
-  static const String darkWord = 'dark';
-
   /// Whether this client can hear a file at all: a desktop, where the embedder
   /// has no answer of its own. Android and iOS know what their desktop is doing
-  /// and are left alone - their switch already works, and a setting that can
+  /// and are left alone - their switch already works, and a setting that could
   /// only be wrong there is not offered there.
   static bool get available => !Platform.isAndroid && !Platform.isIOS;
 
   Timer? _timer;
   String? _path;
-  void Function(bool dark)? _onMoved;
+  String? _pattern;
+  RegExp? _rule;
+  void Function(bool? matched)? _onMoved;
 
-  /// The stamp and size the word was last read at, so a file nobody touched is
+  /// The stamp and size the answer was last read at, so a file nobody touched is
   /// not read again; null while no file stands at that name.
   DateTime? _stamp;
   int? _size;
 
-  /// Whether the file has been looked at since the path changed - which is how
-  /// an absent file is known to be absent rather than merely unread so far.
+  /// Whether the file has been looked at since the path or the pattern changed -
+  /// which is how an absent file is known to be absent rather than merely
+  /// unread so far.
   bool _unasked = true;
-  bool _dark = false;
+  bool? _matched;
+
+  /// The first line as it was last read, kept for the settings dialog to try
+  /// patterns against; null while no line has been read.
+  String? _line;
 
   /// The file being heard, or null for none.
   String? get path => _path;
 
-  /// What the file said when it was last read. A file that is not there says
-  /// light, which is what a desktop answers anyway.
-  bool get isDark => _dark;
+  /// What the file said when it was last read: whether its first line matched,
+  /// or null for nothing said - no file at that name, a file that could not be
+  /// read, or a rule that is not there to match with.
+  bool? get matched => _matched;
 
-  /// What the first line of [text] means: [darkWord], with the spaces a hand
-  /// leaves and the newline a shell's `>` leaves taken off it, and lower-cased
-  /// so that `Dark` from a script means what it says. Only the first line is
-  /// asked, so a script that appends a log of its own under the word is still
-  /// saying that word.
-  static bool darkIn(String text) {
-    final first = text.split('\n').first.trim().toLowerCase();
-    // A byte-order mark is not whitespace to Dart, though a person who saved
-    // the file from an editor means it as nothing at all.
-    return first.replaceAll('\uFEFF', '') == darkWord;
+  /// The expression a pattern's words make, or null where there are none or
+  /// they do not compile. Null is no answer rather than an answer of no, which
+  /// is what keeps a half-set rule from deciding a theme.
+  ///
+  /// A `(?i)` at the front is turned into the setting it means, because Dart's
+  /// engine has no inline flags and `(?i)dark` is the first thing everyone
+  /// writes when case should not matter. Anywhere else in the pattern it is not
+  /// a flag and stays a broken pattern, which is what the field says.
+  static RegExp? rule(String? words) {
+    final said = words?.trim() ?? '';
+    if (said.isEmpty) return null;
+    final caseFree = said.startsWith('(?i)');
+    try {
+      return RegExp(caseFree ? said.substring(4) : said,
+          caseSensitive: !caseFree);
+    } on FormatException {
+      // Said at debug and answered with silence: the settings dialog is where
+      // a broken pattern is caught, while it is being typed, and a machine that
+      // has one anyway should keep the person's own switch rather than fight it.
+      Log.d('🌗 ThemeFileService: Not a regular expression: $said');
+      return null;
+    }
+  }
+
+  /// Whether [text]'s first line holds [rule]: the spaces a hand leaves and the
+  /// newline a shell's `>` taken off it, and its case exactly as written.
+  ///
+  /// The case is left alone on purpose. Folding the line to lower case before
+  /// asking a person's own expression would make `^Dark$` a pattern that can
+  /// never match anything, and `(?i)` is what that expression already has for it.
+  static bool firstLineMatches(String text, RegExp? pattern) {
+    if (pattern == null) return false;
+    final first = text.split('\n').first.trim();
+    return pattern.hasMatch(first);
   }
 
   /// The file the words in the setting name: a leading `~` or `$HOME` stands
@@ -132,53 +170,95 @@ class ThemeFileService {
   /// before the first frame, so that a dark desktop does not open light and
   /// correct itself a moment later: what a person sees in a fresh window is
   /// exactly what this feature is for.
-  Future<void> prime(String? words) async {
-    final file = namedFile(words);
-    if (file == _path && !_unasked) return;
-    _setPath(file);
-    _dark = await _read();
+  Future<void> prime({String? words, String? pattern}) async {
+    if (!_mindWhat(file: namedFile(words), pattern: pattern)) return;
+    _matched = await _read();
     _unasked = false;
   }
 
   /// Keeps hearing the named file on a beat, telling [onMoved] every time the
-  /// answer moves from light to dark or back. Nothing is said about the answer
-  /// [prime] already gave, so a listener hears only changes.
+  /// answer moves - to matched, to not matched, or to nothing said at all.
+  /// Nothing is said about the answer [prime] already gave, so a listener hears
+  /// only changes.
   ///
   /// The first reading is awaited when none has happened, which is what lets a
   /// caller that never primed - a settings edit, a test - be true on return.
-  Future<void> keepHearing(
-      {required void Function(bool dark) onMoved, String? words}) async {
+  Future<void> keepHearing({
+    required void Function(bool? matched) onMoved,
+    String? words,
+    String? pattern,
+  }) async {
     _onMoved = onMoved;
-    final file = namedFile(words);
-    if (file != _path) _setPath(file);
+    _mindWhat(file: namedFile(words), pattern: pattern);
     _timer?.cancel();
     if (_path == null) {
-      _dark = false;
+      _matched = null;
       _unasked = false;
       return;
     }
+    // The beat is restarted whether or not anything moved: a caller coming back
+    // with the same words - the trigger changed, which the service is not told
+    // about - still needs a beat, since the one it had was just cancelled.
     if (_unasked) {
-      _dark = await _read();
+      _matched = await _read();
       _unasked = false;
     }
     _timer = Timer.periodic(_beat, (_) => _askAgain());
   }
 
-  /// Stops hearing the file, keeping the last answer: a window that stops
-  /// watching should not flicker into a theme of nobody's choosing.
+  /// Stops hearing the file and forgets what it said: where no rule is named
+  /// there is no answer from one, and the switch on screen is what answers then.
   void stop() {
-    _timer?.cancel();
-    _timer = null;
+    stopTheBeat();
     _onMoved = null;
-    _setPath(null);
-    _dark = false;
+    _mindWhat(file: null, pattern: null);
+    _matched = null;
   }
 
-  void _setPath(String? file) {
+  /// Cancels the beat and keeps everything else, including the answer. For a
+  /// test, whose fake clock is holding the timer: what is being looked at is the
+  /// rule and its answer, not the clock, and a test that leaves a beat running
+  /// is a test that fails for a timer it never asked about.
+  @visibleForTesting
+  void stopTheBeat() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Takes the file and the pattern to hear, saying whether either moved - and
+  /// clearing the stamp when it did, since the answer of a file is only ever as
+  /// good as the rule it was read under.
+  bool _mindWhat({String? file, String? pattern}) {
+    final moved = file != _path || pattern != _pattern;
     _path = file;
-    _stamp = null;
-    _size = null;
-    _unasked = true;
+    _pattern = pattern;
+    _rule = rule(pattern);
+    if (moved) {
+      _stamp = null;
+      _size = null;
+      _unasked = true;
+    }
+    return moved;
+  }
+
+  /// The file's first line as the beat last read it, trimmed, for the pattern
+  /// field to try itself against: what a person is choosing a pattern for is
+  /// whether the window goes dark, and that cannot be seen in the pattern alone.
+  ///
+  /// Borrowed from the beat rather than read again. The dialog that asks has a
+  /// reading a second old at worst, and a second-hand answer is the right thing
+  /// for a preview - no waiting to show the field, no I/O in front of a tap, and
+  /// no network mount the person mistyped holding the settings open. Null where
+  /// there is nothing to try: no file named, or none standing at the name.
+  String? get line => _line;
+
+  /// Why the file is not deciding the theme, for the settings row to say rather
+  /// than leave a person to work it out. Null while the file has the theme.
+  ThemeFileSilence? get silentAbout {
+    if (_matched != null) return null;
+    // The rule is named first: with nothing to match against, a file that is not
+    // there either is a person who has only got as far as the first field.
+    return _rule == null ? ThemeFileSilence.noPattern : ThemeFileSilence.noFile;
   }
 
   /// Asks once, now, rather than when the beat next comes round - for a test,
@@ -187,6 +267,7 @@ class ThemeFileService {
   Future<void> askNow() => _askAgain();
 
   Future<void> _askAgain() async {
+    if (_path == null) return;
     final stat = await _stat();
     final moved = stat == null
         ? _stamp != null
@@ -194,11 +275,12 @@ class ThemeFileService {
             !_stamp!.isAtSameMomentAs(stat.modified) ||
             _size != stat.size;
     if (!moved) return;
-    final dark = await _read(stat);
-    if (dark == _dark) return;
-    _dark = dark;
-    Log.i('🌗 ThemeFileService: The file now says ${dark ? 'dark' : 'light'}');
-    _onMoved?.call(dark);
+    final matched = await _read(stat);
+    if (matched == _matched) return;
+    _matched = matched;
+    Log.i('🌗 ThemeFileService: The file now says '
+        '${matched == null ? 'nothing' : (matched ? 'match' : 'no match')}');
+    _onMoved?.call(matched);
   }
 
   Future<FileStat?> _stat() async {
@@ -207,39 +289,60 @@ class ThemeFileService {
     try {
       final stat = await File(file).stat();
       // Asking about a name that is not there is an answer rather than a
-      // failure: a file that is gone is the ordinary state of a machine with no
-      // theme script, and it says light.
+      // failure - the answer being that this machine has no theme script.
       return stat.type == FileSystemEntityType.notFound ? null : stat;
     } catch (e) {
-      // A name that cannot be asked about - a permission it does not have, a
-      // folder where a file was meant - is no opinion either. Said at debug,
-      // once a beat, which is where a person looking for it will be.
+      // A name that cannot be asked about - a permission it does not have - is
+      // no opinion either. Said at debug, once a beat, which is where a person
+      // looking for it will be.
       Log.d('🌗 ThemeFileService: The file could not be asked about: $file',
           error: e);
       return null;
     }
   }
 
-  /// The word inside, from a stamp already taken where one is at hand.
-  Future<bool> _read([FileStat? known]) async {
+  /// The answer, from a stamp already taken where one is at hand. Null is the
+  /// file having nothing to say: not there, not readable, or no rule to read it
+  /// under - none of which is an answer a theme should be built on.
+  Future<bool?> _read([FileStat? known]) async {
     final stat = known ?? await _stat();
     final file = _path;
     if (stat == null || file == null) {
       _stamp = null;
       _size = null;
-      return false;
+      _line = null;
+      return null;
     }
     _stamp = stat.modified;
     _size = stat.size;
     try {
       // Bytes rather than text, decoded tolerantly: a file caught half-written
-      // is a word that does not match, which means light, rather than an
-      // exception in the middle of the beat.
+      // is a line that does not match, which is an answer of its own, rather
+      // than an exception in the middle of the beat.
       final bytes = await File(file).readAsBytes();
-      return darkIn(utf8.decode(bytes, allowMalformed: true));
+      final text = utf8.decode(bytes, allowMalformed: true);
+      _line = text.split('\n').first.trim();
+      // The line is kept whether or not there is a rule to ask it with, since
+      // the settings dialog tries patterns against it before one is saved. And
+      // a missing rule is not an answer of no: the file is there and says
+      // nothing, which is the difference a theme is built on.
+      return _rule == null ? null : firstLineMatches(text, _rule);
     } catch (e) {
       Log.d('🌗 ThemeFileService: The file could not be read: $file', error: e);
-      return false;
+      _line = null;
+      return null;
     }
   }
+}
+
+/// Why a named theme file is not deciding the theme, which the settings row
+/// says out loud: a rule that decides nothing because a field is empty is far
+/// too quiet to find, and a person who has filled one field of two will not
+/// guess which one the app is waiting for.
+enum ThemeFileSilence {
+  /// Nothing to match with: the pattern is empty, or it does not compile.
+  noPattern,
+
+  /// Nothing stands at the name the person gave, so there is no line to match.
+  noFile,
 }

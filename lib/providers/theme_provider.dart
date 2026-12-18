@@ -19,11 +19,15 @@ class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   AppTheme _appTheme = AppTheme.gruvbox;
 
-  // A desktop's light or dark, heard from a file the person named. Null while
-  // no file is named, which is the whole of the difference between "the file
-  // says light" and "nobody asked a file": the first is a theme, the second is
-  // the switch on screen answering as it always did.
+  // A desktop's light or dark, heard from a file the person named: the file,
+  // the pattern its first line is matched against, and which theme a match
+  // brings. `_fileDark` is what that rule answered last - null while it answers
+  // nothing, which is the whole of the difference between "the file says light"
+  // and "the file has not answered": the first is a theme, the second leaves the
+  // switch on screen to answer as it always did.
   String _themeModeFile = '';
+  String _themeModeRegex = '';
+  bool _triggerDark = true;
   bool? _fileDark;
 
   String? _customStoragePath;
@@ -71,23 +75,51 @@ class ThemeProvider extends ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
 
-  /// The theme the window wears: what the named file answers while one is
-  /// named, and the switch on screen otherwise.
+  /// The theme the window wears: what the file's rule answers while it answers
+  /// anything, and the switch on screen otherwise.
   ///
-  /// A named file outranks that switch, and the switch says so - the settings
-  /// row is greyed out while this answers, rather than being quietly beaten.
-  /// What was picked there is kept untouched, so clearing the path hands the
-  /// switch back exactly as it was left.
+  /// The rule outranks that switch, and the switch says so - the settings row is
+  /// greyed out while this answers, rather than being quietly beaten. What was
+  /// picked there is kept untouched, so clearing the path hands the switch back
+  /// exactly as it was left.
   ThemeMode get effectiveThemeMode => _fileDark == null
       ? _themeMode
       : (_fileDark! ? ThemeMode.dark : ThemeMode.light);
 
-  /// Whether a file has the theme, which is what greys the switch out.
-  bool get themeDecidesFromFile => _fileDark != null;
+  /// Whether the file has the theme right now, which is what greys the switch
+  /// out. A rule with a hole in it - no file at the name, no pattern to match
+  /// with - has not answered, and leaves the switch in hand.
+  bool get themeFileHasTheme => _fileDark != null;
 
   /// The file the theme is heard from, as named in the settings; empty where
   /// none is named and the platform's own answer stands.
   String get themeModeFile => _themeModeFile;
+
+  /// The pattern its first line is matched against, as typed; empty is a rule
+  /// with the pattern still missing, which decides nothing.
+  String get themeModeRegex => _themeModeRegex;
+
+  /// Whether a match means dark. Its opposite, a match means light, is the other
+  /// half of what the switch cannot hear on a desktop: a script that prints the
+  /// name of a light theme is as common as one that prints a dark one.
+  bool get themeModeTriggerIsDark => _triggerDark;
+
+  /// What the rule is waiting for, where it is a field away from deciding
+  /// anything: said on the settings row rather than left to be guessed, because
+  /// a theme that never arrives looks exactly like a broken app.
+  ThemeFileSilence? get themeFileSilence {
+    if (!ThemeFileService.available ||
+        _themeModeFile.isEmpty ||
+        themeFileHasTheme) {
+      return null;
+    }
+    return ThemeFileService().silentAbout;
+  }
+
+  /// Whether [pattern] is words an expression can be made of, which the settings
+  /// field asks of every keystroke so a broken one is caught while it is typed.
+  static bool patternIsSound(String pattern) =>
+      pattern.trim().isEmpty || ThemeFileService.rule(pattern) != null;
 
   AppTheme get appTheme => _appTheme;
   String? get customStoragePath => _customStoragePath;
@@ -228,13 +260,21 @@ class ThemeProvider extends ChangeNotifier {
     final prefs = SharedPrefsService.instance;
 
     _themeMode = ThemeMode.values[prefs.getInt(_themeKey) ?? 0];
-    // A desktop's named file, and the answer it gave before the first frame
-    // (see ThemeFileService.prime, which main awaits): the window should not
-    // open in the wrong theme and correct itself once this read lands.
-    _themeModeFile = ThemeFileService.available
+    // A desktop's file, pattern and trigger, and the answer the first two gave
+    // before the first frame (see ThemeFileService.prime, which main awaits):
+    // the window should not open in the wrong theme and correct itself once this
+    // read lands. The trigger is applied here rather than heard, since the
+    // service only ever says whether a line matched.
+    final desktop = ThemeFileService.available;
+    _themeModeFile = desktop
         ? (prefs.getString(AppConstants.themeModeFileKey) ?? '').trim()
         : '';
-    _fileDark = _themeModeFile.isEmpty ? null : ThemeFileService().isDark;
+    _themeModeRegex = desktop
+        ? (prefs.getString(AppConstants.themeModeRegexKey) ?? '').trim()
+        : '';
+    _triggerDark =
+        !desktop || (prefs.getBool(AppConstants.themeModeTriggerKey) ?? true);
+    _fileDark = _heard(ThemeFileService().matched);
     _appTheme =
         AppTheme.values[prefs.getInt(_appThemeKey) ?? AppTheme.gruvbox.index];
     _customStoragePath = prefs.getString(_storagePathKey);
@@ -422,34 +462,76 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// What the file's answer means as a theme: a match brings the trigger's theme
+  /// and no match brings the other one. Nothing said is no theme at all, which is
+  /// how a missing file stays out of deciding a dark window for someone whose
+  /// trigger is light - the case where "anything else" would be the wrong rule.
+  bool? _heard(bool? matched) => matched == null ? null : matched == _triggerDark;
+
+  /// Keeps a desktop's own setting, or forgets it when the field was left empty:
+  /// an empty string kept in the settings is a thing to clean up later, an absent
+  /// one is a machine that never had it.
+  Future<void> _remember(String key, String value) async {
+    final prefs = SharedPrefsService.instance;
+    if (value.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, value);
+    }
+  }
+
   /// Hear the theme from the file [path], or from no file at all when it is
-  /// empty. The choice made on screen is kept through it, untouched: a named
-  /// file only answers in its place while it is named, and clearing the path
-  /// gives the switch back as it was left.
+  /// empty. The choice made on screen is kept through it, untouched: a named file
+  /// only answers in its place while it answers, and clearing the path gives the
+  /// switch back as it was left.
   ///
   /// [path] is what a person typed, and it is kept as typed: a field that
   /// rewrites `~/theme` into an absolute path the moment it is saved shows a
   /// person words they did not write and cannot recognise as their own.
   Future<void> setThemeModeFile(String path) async {
-    final named = path.trim();
-    Log.d('🌗 ThemeProvider: Hearing the theme from: $named');
-    _themeModeFile = named;
-    final prefs = SharedPrefsService.instance;
-    if (named.isEmpty) {
-      await prefs.remove(AppConstants.themeModeFileKey);
-    } else {
-      await prefs.setString(AppConstants.themeModeFileKey, named);
-    }
-    // Said before the read, so the switch is greyed out in the same frame the
-    // path is saved rather than a moment later. What light or dark the file
-    // will answer is not known yet, but that a file now answers is.
-    _fileDark = named.isEmpty ? null : ThemeFileService().isDark;
+    Log.d('🌗 ThemeProvider: Hearing the theme from: $path');
+    _themeModeFile = path.trim();
+    await _remember(AppConstants.themeModeFileKey, _themeModeFile);
+    await _retell();
+  }
+
+  /// Match the file's first line against [regex] rather than a word of the app's
+  /// choosing. Kept as typed, an unsound one included: the field is where a
+  /// broken expression is caught, while there is still something to fix, and the
+  /// rule simply answers nothing until it compiles - which the settings row says
+  /// rather than letting a theme go missing quietly.
+  Future<void> setThemeModeRegex(String regex) async {
+    Log.d('🌗 ThemeProvider: Matching the theme against: $regex');
+    _themeModeRegex = regex.trim();
+    await _remember(AppConstants.themeModeRegexKey, _themeModeRegex);
+    await _retell();
+  }
+
+  /// Decide whether a match means dark or means light. The service's answer is
+  /// untouched by this - only what it means has moved - so no beat is restarted
+  /// and no file is read again: the theme may still change on the frame's tail,
+  /// which is the whole point of asking for the toggle.
+  Future<void> setThemeModeTrigger({required bool dark}) async {
+    Log.d('🌗 ThemeProvider: A match now means ${dark ? 'dark' : 'light'}');
+    _triggerDark = dark;
+    await SharedPrefsService.instance
+        .setBool(AppConstants.themeModeTriggerKey, dark);
+    _fileDark = _heard(ThemeFileService().matched);
+    notifyListeners();
+  }
+
+  /// Tells the window what it is waiting for, then what the answer is: said
+  /// before the read as well, so a row edited a moment ago shows the hole in its
+  /// rule in the same frame rather than a moment later.
+  Future<void> _retell() async {
     notifyListeners();
     await _mindThemeFile();
     notifyListeners();
   }
 
-  /// Starts or stops the beat that hears the named file, and takes its answer.
+  /// Starts or stops the beat that hears the named file, and takes its answer
+  /// through the trigger. The pattern goes with the path: the answer of a file is
+  /// only ever as good as the rule it was read under.
   Future<void> _mindThemeFile() async {
     if (!ThemeFileService.available || _themeModeFile.isEmpty) {
       ThemeFileService().stop();
@@ -458,12 +540,13 @@ class ThemeProvider extends ChangeNotifier {
     }
     await ThemeFileService().keepHearing(
       words: _themeModeFile,
-      onMoved: (dark) {
-        _fileDark = dark;
+      pattern: _themeModeRegex,
+      onMoved: (matched) {
+        _fileDark = _heard(matched);
         notifyListeners();
       },
     );
-    _fileDark = ThemeFileService().isDark;
+    _fileDark = _heard(ThemeFileService().matched);
   }
 
   @override

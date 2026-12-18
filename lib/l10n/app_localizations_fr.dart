@@ -186,11 +186,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeFileUnset => 'Aucun fichier';
 
   @override
-  String get themeFileDialogTitle => 'Fichier disant clair ou sombre';
+  String get themeFileDialogTitle => 'Fichier d’où vient le thème';
 
   @override
   String get themeFileExplanation =>
-      'Ce type d’ordinateur ne peut pas savoir que le bureau est passé au sombre. Donnez ici un fichier dont la première ligne décide : le mot dark, et rien d’autre, rend le thème sombre ; tout autre mot, un fichier vide, ou aucun fichier à ce nom, le rend clair. Le choix ci-dessus est écarté tant qu’un fichier est nommé, et revient quand ce champ est vidé.';
+      'Ce type d’ordinateur ne peut pas savoir que le bureau est passé au sombre. Donnez le fichier que votre propre script écrit : sa première ligne est comparée au motif ci-dessous, une correspondance amène le thème choisi comme déclencheur et aucune correspondance amène l’autre. Sans fichier à ce nom, ou sans motif défini, le fichier ne dit rien et le choix du dessus continue de répondre.';
 
   @override
   String themeFileReads(String path) {
@@ -199,6 +199,69 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get themeFileClear => 'Ne pas utiliser de fichier';
+
+  @override
+  String get themeFileWaitsPattern =>
+      'Le fichier ne décide de rien tant qu’un motif n’est pas défini';
+
+  @override
+  String themeFileWaitsFile(String path) {
+    return 'Rien à lire : aucun fichier vers « $path »';
+  }
+
+  @override
+  String get themeTriggerTitle => 'Déclencheur du thème';
+
+  @override
+  String get themeTriggerMeansDark => 'Une correspondance veut dire sombre';
+
+  @override
+  String get themeTriggerMeansLight => 'Une correspondance veut dire clair';
+
+  @override
+  String get themeTriggerDialogTitle => 'Ce que veut dire une correspondance';
+
+  @override
+  String get themeTriggerDark => 'Déclencheur sombre';
+
+  @override
+  String get themeTriggerDarkDescription =>
+      'Une première ligne qui correspond rend le thème sombre, tout le reste le rend clair';
+
+  @override
+  String get themeTriggerLight => 'Déclencheur clair';
+
+  @override
+  String get themeTriggerLightDescription =>
+      'Une première ligne qui correspond rend le thème clair, tout le reste le rend sombre';
+
+  @override
+  String get themeRegexTitle => 'Motif du thème';
+
+  @override
+  String get themeRegexUnset => 'Non défini';
+
+  @override
+  String get themeRegexDialogTitle => 'Motif que la première ligne doit suivre';
+
+  @override
+  String get themeRegexExplanation =>
+      'Une expression régulière essayée sur la première ligne du fichier, les espaces et le retour à la ligne qu’un script y laisse retirés, et la casse gardée — écrivez (?i) au début quand la casse ne doit pas compter. Tant qu’un motif correct n’est pas écrit ici, le fichier ne décide de rien.';
+
+  @override
+  String get themeRegexNotSound =>
+      'Ce n’est pas une expression régulière valide';
+
+  @override
+  String get themeRegexWouldDark =>
+      'En ce moment, ce motif rend l’application sombre';
+
+  @override
+  String get themeRegexWouldLight =>
+      'En ce moment, ce motif rend l’application claire';
+
+  @override
+  String get themeRegexClear => 'Ne pas utiliser de motif';
 
   @override
   String get themeColorTitle => 'Thème de couleurs';
