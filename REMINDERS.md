@@ -416,63 +416,6 @@ names two of three things is a promise about the wrong scope.
   * and whether tapping a row anywhere is the jump to its line in the editor,
     with the actions behind the menu icon alone.
 
-## The week's first day: the picker and the calendar disagree
-
-Asked for on 2026-12-18 as a bug - *in the picker the week starts on Monday* -
-and the bug is the disagreement rather than either answer: two widgets ask two
-different questions, and a third place answers in code.
-
-  * `TableCalendar` in `calendar_view.dart` is given `startingDayOfWeek:
-    StartingDayOfWeek.monday`, hard, since `1ab40e8` - a commit about storage
-    paths, which is to say the calendar answers Monday by accident rather than by
-    a decision anybody made about a calendar.
-  * `showDatePicker` - the day's own picker, and the postpone picker the backlog's
-    tab reuses - takes its first column from the *locale*:
-    `localizations.firstDayOfWeekIndex` in `flutter/lib/src/material/date_picker.dart`,
-    which is CLDR's answer for the language being shown. For a French or German
-    locale that is Monday; for English it is Sunday, and an English app on a
-    Monday calendar is the disagreement that was reported. This Flutter's
-    `showDatePicker` has no `firstDayOfWeek` argument to pass.
-  * A third answer, in code: `week_review.dart` finds a week's Monday by hand
-    (`day.weekday - 1`), and the week review and the carry-over windows are built
-    on it. A setting that reaches the two widgets and not this one moves the
-    disagreement instead of ending it.
-
-Ask: one setting, `monday` or `sunday`, that the calendar, the picker and the
-week's window all start on. Two things to decide first:
-
-  * which file the word lives in. `conf.json` carries what describes the *files*,
-    so it travels between devices; the first day of a week describes no file, it
-    says how one person wants a screen laid out - which is where the theme mode
-    already lives, in the device's own settings with a field in Settings. The
-    argument for the conf is the person with three devices who wants one Monday on
-    all three; the argument against is a synced conf moving their calendar.
-  * what the default answers when nothing is set. `monday` keeps the calendar and
-     the week review exactly as they read today and moves only the picker of a
-     locale that says Sunday; `sunday` moves two of the three; `locale`, answering
-     what CLDR says, is the third and the one that makes all three agree without
-     asking anybody, which is what a default is for. Whoever is chosen, some widget
-     changes its answer for existing folders, and the CHANGELOG owes that a
-     sentence.
-
-How each is reached:
-
-  * the calendar: `startingDayOfWeek:` on the `TableCalendar`;
-  * the picker: it reads `MaterialLocalizations.firstDayOfWeekIndex`, so it takes a
-    `localizationsOverrides:` delegate on `MaterialApp` wrapping the platform
-    delegate and answering that one getter. Every `showDatePicker` in the app is
-    covered by the one delegate, which is the reason to do it there rather than at
-    each call;
-  * `week_review.dart`: the hand-rolled Monday becomes a function of the setting,
-    so a week that starts on Sunday starts on Sunday for the review and the
-    carry-over. Worth reading whatever computes the review's range before this one
-    is called done.
-
-Tests: the calendar's row of weekday initials, the picker's first column, and the
-week's window for a day near each end of a week - that last is where a wrong first
-day actually bites, because it is invisible until something is counted across the
-boundary.
-
 ## A logged thing that is an event: quick add into the logs chapter
 
 Asked for on 2026-12-18. The quick add writes a log as `- ! text` - a thing that

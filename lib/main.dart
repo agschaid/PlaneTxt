@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/providers/week_provider.dart';
 import 'package:planetxt/screens/main_screen.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/theme_file_service.dart';
@@ -78,9 +80,14 @@ class PlaneTxtApp extends StatelessWidget {
         // shows, and a dot that only starts counting when it is looked at has
         // been lying.
         ChangeNotifierProvider(create: (_) => BacklogProvider()),
+        // Where a week starts, which the month grid, the week review and the
+        // date pickers all ask about - and which the date pickers are told
+        // through the delegate below rather than by being asked.
+        ChangeNotifierProvider(create: (_) => WeekProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {
+          final weekProvider = context.watch<WeekProvider>();
           return MaterialApp(
             title: 'PlaneTxt',
             theme: themeProvider.lightTheme,
@@ -91,7 +98,18 @@ class PlaneTxtApp extends StatelessWidget {
             // The device's language when translated, English otherwise.
             // Dates shown are formatted with AppLocalizations.dateLocale,
             // never Intl.defaultLocale: file names must keep Latin digits.
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            //
+            // The week's first day rides along in front of the rest, because a
+            // date picker asks its localizations that question and nothing else
+            // (see WeekStartLocalizationsDelegate). First of the list is the one
+            // that answers, and the list is rebuilt whenever the choice moves,
+            // which is how a choice is at once the answer everywhere.
+            localizationsDelegates: [
+              WeekStartLocalizationsDelegate(
+                firstDayOfWeek: weekProvider.weekStart.weekday,
+              ),
+              ...AppLocalizations.localizationsDelegates,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: const MainScreen(),
             debugShowCheckedModeBanner: false,

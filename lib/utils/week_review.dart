@@ -3,9 +3,12 @@ import 'package:planetxt_core/planetxt_core.dart';
 /// A todo of the week, with the day (`yyyyMMdd`) it is written in.
 typedef DatedTask = ({String date, TaskItem task});
 
-/// What a week (Monday to Sunday) holds.
+/// What a week holds, from its first day to its sixth.
 class WeekReview {
-  final DateTime monday;
+  /// The day the week starts on. Which day that is - Monday for one person,
+  /// Sunday for another - is the entire content of the setting behind it (see
+  /// WeekProvider), so nothing here is allowed to assume an answer.
+  final DateTime firstDay;
 
   /// Checked todos, day by day.
   final List<DatedTask> done;
@@ -20,7 +23,7 @@ class WeekReview {
   final List<CalendarEvent> events;
 
   const WeekReview({
-    required this.monday,
+    required this.firstDay,
     required this.done,
     required this.open,
     required this.carried,
@@ -30,22 +33,30 @@ class WeekReview {
   /// The seven days of the week, as `yyyyMMdd`.
   List<String> get dates => [
         for (var i = 0; i < 7; i++)
-          formatDate(DateTime(monday.year, monday.month, monday.day + i)),
+          formatDate(DateTime(firstDay.year, firstDay.month, firstDay.day + i)),
       ];
 
   static String formatDate(DateTime d) => '${d.year}'
       '${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
 
   /// The review of the week holding [day], from each day's parsed tasks and
-  /// events.
+  /// events. The week is the one that starts on [firstDayOfWeek], a
+  /// `DateTime.weekday` number.
   static WeekReview of(
     DateTime day, {
+    required int firstDayOfWeek,
     required List<TaskItem> Function(String date) tasksOf,
     required List<CalendarEvent> Function(String date) eventsOf,
   }) {
-    final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
-    final review =
-        WeekReview(monday: monday, done: [], open: [], carried: [], events: []);
+    // How many days back from [day] the week began. Dart's remainder of a
+    // positive divisor is never negative, so a Sunday asked of a Monday-first
+    // week wraps round to six days back rather than to minus one. The date is
+    // rebuilt from its parts rather than stepped back by a duration: a day with
+    // a daylight saving change in it is 23 or 25 hours long.
+    final back = (day.weekday - firstDayOfWeek) % DateTime.daysPerWeek;
+    final firstDay = DateTime(day.year, day.month, day.day - back);
+    final review = WeekReview(
+        firstDay: firstDay, done: [], open: [], carried: [], events: []);
 
     final lastOpen = <String, DatedTask>{};
     final daysByText = <String, Set<String>>{};

@@ -13,8 +13,10 @@ void main() {
     '20261012': '- [x] next week',
   };
 
-  WeekReview review(DateTime day) => WeekReview.of(
+  WeekReview review(DateTime day, {int firstDayOfWeek = DateTime.monday}) =>
+      WeekReview.of(
         day,
+        firstDayOfWeek: firstDayOfWeek,
         tasksOf: (date) => MarkdownParser.parseTasks(files[date] ?? ''),
         eventsOf: (date) =>
             MarkdownParser.parseEvents(date, files[date] ?? ''),
@@ -22,9 +24,50 @@ void main() {
 
   test('covers Monday to Sunday of the given day', () {
     final week = review(DateTime(2026, 10, 8));
-    expect(week.monday, DateTime(2026, 10, 5));
+    expect(week.firstDay, DateTime(2026, 10, 5));
     expect(week.dates.first, '20261005');
     expect(week.dates.last, '20261011');
+  });
+
+  // The seven days a week review counts are the setting's whole business: a
+  // person whose week begins on Sunday has the weekend split across two
+  // reviews until this is answered.
+  test('counts a week from Sunday when the week starts on Sunday', () {
+    final week = review(DateTime(2026, 10, 8), firstDayOfWeek: DateTime.sunday);
+    expect(week.firstDay, DateTime(2026, 10, 4));
+    expect(week.dates.first, '20261004');
+    expect(week.dates.last, '20261010');
+    // The todo on the Sunday that Monday-first counted as outside is in this
+    // week, and the one of the following Monday is not.
+    expect(week.open.map((t) => t.task.text), contains('outside the week'));
+    expect(week.dates, isNot(contains('20261012')));
+  });
+
+  test('counts a week from Saturday when the week starts on Saturday', () {
+    final week =
+        review(DateTime(2026, 10, 8), firstDayOfWeek: DateTime.saturday);
+    expect(week.firstDay, DateTime(2026, 10, 3));
+    expect(week.dates.first, '20261003');
+    expect(week.dates.last, '20261009');
+  });
+
+  test('the day asked for is a day of its own week, whichever day it is', () {
+    // Six days of the week each said to the same Sunday-first week, and the
+    // Monday asked of a Monday-first one: the week holding a day holds it whole,
+    // and the day the week starts on is inside it rather than the day before.
+    for (final start in [
+      DateTime.monday,
+      DateTime.saturday,
+      DateTime.sunday,
+    ]) {
+      for (final day in List.generate(7, (i) => DateTime(2026, 10, 5).add(Duration(days: i)))) {
+        final week = review(day, firstDayOfWeek: start);
+        expect(week.firstDay.weekday, start);
+        expect(week.dates, contains(WeekReview.formatDate(day)),
+            reason: '$day is in the week starting $start');
+        expect(week.dates.length, 7);
+      }
+    }
   });
 
   test('splits done and still open todos, each open one once', () {
@@ -56,6 +99,7 @@ void main() {
     };
     final week = WeekReview.of(
       DateTime(2026, 10, 8),
+      firstDayOfWeek: DateTime.monday,
       tasksOf: (date) => MarkdownParser.parseTasks(withHidden[date] ?? ''),
       eventsOf: (date) =>
           MarkdownParser.parseEvents(date, withHidden[date] ?? ''),

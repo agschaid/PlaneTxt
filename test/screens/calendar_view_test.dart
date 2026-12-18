@@ -2,14 +2,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planetxt/l10n/first_day_of_week.dart';
+import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/calendar_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:table_calendar/table_calendar.dart';
 
 void main() {
   late Directory tempDir;
@@ -266,4 +270,56 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
   });
+
+  /// The calendar inside the localizations the app builds, which is where the
+  /// week's first day is answered: the plain `MaterialApp` the tests above use
+  /// carries no calendar data of a language at all, and so is no place to ask
+  /// which column a month begins in.
+  Widget calendarIn({int? firstDayOfWeek}) =>
+      ChangeNotifierProvider<DailyFileProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          localizationsDelegates: [
+            WeekStartLocalizationsDelegate(firstDayOfWeek: firstDayOfWeek),
+            ...AppLocalizations.localizationsDelegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: CalendarView()),
+        ),
+      );
+
+  /// The month grid's row of day names, left to right.
+  ///
+  /// The grid is looked for by a predicate rather than `find.byType`, because the
+  /// one in the tree is a `TableCalendar` of days and `byType` compares the type
+  /// with its argument exactly, generics included.
+  List<String> weekRow(WidgetTester tester) => [
+        for (final text in tester.widgetList<Text>(find.descendant(
+            of: find.byWidgetPredicate(
+                (widget) => widget is TableCalendar<DailyFile>),
+            matching: find.byType(Text))))
+          if (_dayNames.contains(text.data)) text.data!,
+      ];
+
+  testWidgets('the month grid begins where the app says the week starts',
+      (tester) async {
+    await tester.pumpWidget(calendarIn(firstDayOfWeek: DateTime.monday));
+    await tester.pumpAndSettle();
+    expect(weekRow(tester),
+        ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+
+    await tester.pumpWidget(calendarIn());
+    await tester.pumpAndSettle();
+    expect(weekRow(tester).first, 'Sun',
+        reason: 'nothing chosen, English answering: the same answer the date '
+            'pickers give, which is the point');
+
+    await tester.pumpWidget(calendarIn(firstDayOfWeek: DateTime.saturday));
+    await tester.pumpAndSettle();
+    expect(weekRow(tester),
+        ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+  });
 }
+
+/// The month grid spells its row of days out, three letters apiece, in English.
+const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

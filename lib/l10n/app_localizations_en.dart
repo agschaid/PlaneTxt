@@ -1145,6 +1145,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refillCopyAndHideHere => 'Copy and hide here';
 
   @override
+  String get weekStartTitle => 'Week Starts On';
+
+  @override
+  String weekStartByLanguage(String day) {
+    return '$day, where the language says';
+  }
+
+  @override
+  String get weekStartDialogTitle => 'Week Starts On';
+
+  @override
+  String get weekStartExplanation =>
+      'The month grid, the week review and the date pickers all begin a week on this day.';
+
+  @override
+  String get weekStartLanguageChoice => 'Where the language says';
+
+  @override
+  String get weekStartLanguageDescription =>
+      'French begins the week on Monday and American English on Sunday. The calendar follows the language of the app.';
+
+  @override
   String get weekReviewTitle => 'Week review';
 
   @override

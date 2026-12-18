@@ -1917,6 +1917,42 @@ abstract class AppLocalizations {
   /// **'Copy and hide here'**
   String get refillCopyAndHideHere;
 
+  /// Settings tile title: the day a week begins on, which the month grid, the week review and the date pickers all follow
+  ///
+  /// In en, this message translates to:
+  /// **'Week Starts On'**
+  String get weekStartTitle;
+
+  /// Subtitle of the week start settings row while the day comes from the app's language rather than from the person
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, where the language says'**
+  String weekStartByLanguage(String day);
+
+  /// Title of the settings dialog choosing the day a week begins on
+  ///
+  /// In en, this message translates to:
+  /// **'Week Starts On'**
+  String get weekStartDialogTitle;
+
+  /// Explanation at the top of the week start dialog: the things that follow the choice
+  ///
+  /// In en, this message translates to:
+  /// **'The month grid, the week review and the date pickers all begin a week on this day.'**
+  String get weekStartExplanation;
+
+  /// Choice in the week start dialog, the default: let the app's language decide where the week begins
+  ///
+  /// In en, this message translates to:
+  /// **'Where the language says'**
+  String get weekStartLanguageChoice;
+
+  /// Explanation under the choice to let the app's language say where the week begins
+  ///
+  /// In en, this message translates to:
+  /// **'French begins the week on Monday and American English on Sunday. The calendar follows the language of the app.'**
+  String get weekStartLanguageDescription;
+
   /// Title of the week review screen
   ///
   /// In en, this message translates to:

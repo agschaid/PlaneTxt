@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/utils/week_review.dart';
@@ -29,14 +30,16 @@ class _WeekReviewScreenState extends State<WeekReviewScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<DailyFileProvider>();
     final review = WeekReview.of(_day,
-        tasksOf: provider.getTasks, eventsOf: provider.getCalendarEvents);
-    final sunday = DateTime(
-        review.monday.year, review.monday.month, review.monday.day + 6);
+        firstDayOfWeek: context.firstDayOfWeek,
+        tasksOf: provider.getTasks,
+        eventsOf: provider.getCalendarEvents);
+    final lastDay = DateTime(
+        review.firstDay.year, review.firstDay.month, review.firstDay.day + 6);
     final l10n = context.l10n;
     final locale = l10n.dateLocale;
     final range = l10n.weekReviewRange(
-        DateFormat('d MMM', locale).format(review.monday),
-        DateFormat('d MMM yyyy', locale).format(sunday));
+        DateFormat('d MMM', locale).format(review.firstDay),
+        DateFormat('d MMM yyyy', locale).format(lastDay));
 
     return Scaffold(
       appBar: AppBar(

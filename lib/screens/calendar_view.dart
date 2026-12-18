@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
@@ -95,7 +96,7 @@ class _CalendarViewState extends State<CalendarView> {
                 onPageChanged: (focusedDay) => _focusedDay = focusedDay,
                 eventLoader: (day) => [],
                 calendarFormat: CalendarFormat.month,
-                startingDayOfWeek: StartingDayOfWeek.monday,
+                startingDayOfWeek: _weekFirstColumn(context.firstDayOfWeek),
                 calendarStyle: const CalendarStyle(
                   outsideDaysVisible: false,
                   markersMaxCount: 0,
@@ -772,3 +773,17 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
 }
+
+/// The month grid's first column, for a week starting on [firstDayOfWeek].
+///
+/// `table_calendar` begins a month on three days only - Monday, Saturday or
+/// Sunday - which is the whole argument about how a calendar is read: the world
+/// has more than three weeks in it, but a grid of sevens turns on where the
+/// weekend falls. The app's languages answer Monday or Sunday; the Monday arm is
+/// what is left over rather than a day a person is quietly given.
+StartingDayOfWeek _weekFirstColumn(int firstDayOfWeek) =>
+    switch (firstDayOfWeek) {
+      DateTime.saturday => StartingDayOfWeek.saturday,
+      DateTime.sunday => StartingDayOfWeek.sunday,
+      _ => StartingDayOfWeek.monday,
+    };

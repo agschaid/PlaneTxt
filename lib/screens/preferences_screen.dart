@@ -12,6 +12,7 @@ import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
 import 'package:planetxt/screens/preferences/theme_file_section.dart';
+import 'package:planetxt/screens/preferences/week_start_section.dart';
 import 'package:planetxt/services/theme_file_service.dart';
 import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt/widgets/theme_selector.dart';
@@ -91,6 +92,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             // that rule is answering. Android and iOS hear their own.
             if (ThemeFileService.available) const ThemeFileTile(),
             const ThemeSelector(),
+            // Which column a month starts in, and which seven days the week
+            // review counts: a habit of the person, so a setting of the device
+            // rather than a word about the folder's contents.
+            const WeekStartTile(),
             // The home screen widget only exists on Android.
             if (Platform.isAndroid)
               Consumer<ThemeProvider>(

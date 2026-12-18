@@ -68,6 +68,11 @@ class AppConstants {
   static const String themeModeRegexKey = 'theme_mode_regex';
   static const String themeModeTriggerKey = 'theme_mode_trigger_dark';
   static const String appThemeKey = 'app_theme';
+  // Where a week starts, which the month grid, the date pickers and the week
+  // review all ask (see WeekProvider). The name of a WeekStart; no name at all
+  // lets the app's language answer, which makes it a habit of this device
+  // rather than a word about the folder's contents.
+  static const String weekStartKey = 'week_start_day';
   static const String storagePathKey = 'storage_path';
   // Folder holding the days' files, relative to the storage root
   // (unset: the default `dailies` folder).

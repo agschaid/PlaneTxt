@@ -1628,6 +1628,36 @@
   "@refillCopyAndHideHere": {
     "description": "Button that copies the ticked todos to the selected day and puts them aside in the day they came from"
   },
+  "weekStartTitle": "Week Starts On",
+  "@weekStartTitle": {
+    "description": "Settings tile title: the day a week begins on, which the month grid, the week review and the date pickers all follow"
+  },
+  "weekStartByLanguage": "{day}, where the language says",
+  "@weekStartByLanguage": {
+    "description": "Subtitle of the week start settings row while the day comes from the app's language rather than from the person",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Monday"
+      }
+    }
+  },
+  "weekStartDialogTitle": "Week Starts On",
+  "@weekStartDialogTitle": {
+    "description": "Title of the settings dialog choosing the day a week begins on"
+  },
+  "weekStartExplanation": "The month grid, the week review and the date pickers all begin a week on this day.",
+  "@weekStartExplanation": {
+    "description": "Explanation at the top of the week start dialog: the things that follow the choice"
+  },
+  "weekStartLanguageChoice": "Where the language says",
+  "@weekStartLanguageChoice": {
+    "description": "Choice in the week start dialog, the default: let the app's language decide where the week begins"
+  },
+  "weekStartLanguageDescription": "French begins the week on Monday and American English on Sunday. The calendar follows the language of the app.",
+  "@weekStartLanguageDescription": {
+    "description": "Explanation under the choice to let the app's language say where the week begins"
+  },
   "weekReviewTitle": "Week review",
   "@weekReviewTitle": {
     "description": "Title of the week review screen"
