@@ -365,3 +365,146 @@ names two of three things is a promise about the wrong scope.
     organised by hand reads organised rather than flattened;
   * and whether tapping a row anywhere is the jump to its line in the editor,
     with the actions behind the menu icon alone.
+
+## Solarized: a sixth palette
+
+Asked for on 2026-12-18, and small enough to be a checklist rather than a note.
+
+The palettes are five hand-rolled pairs of `ThemeData` in
+`lib/themes/app_themes.dart`: `enum AppTheme { gruvbox, nord, adwaita, monokai,
+everforest }`, each with a light and a dark theme built from its own hexes - ten
+themes, because a palette is asked twice, once for the day and once for the
+night. Solarized wants to be the sixth of the same list, not a theme of its own
+kind.
+
+  * `AppTheme.solarized` in the enum, and `_solarizedLightTheme` /
+    `_solarizedDarkTheme` beside the others. Solarized's numbers are fixed and
+    meant to be taken as a set - the backgrounds and foregrounds
+    (`base03`…`base3`) and the nine accents - so a palette assembled from
+    pleasant-looking colours is a different theme wearing the name. The dark
+    background is `base03`, the light one's `base3`, and the accents are the same
+    in both, which is the point of a set that was designed as a pair.
+  * A `themeDescriptionSolarized` in `app_en.arb` and in `app_fr.arb` - every
+    palette says one line about itself in both - and an arm in the exhaustive
+    `switch` of `theme_selector.dart`'s `_description`, which will not compile
+    until it is there. The selector lists `AppTheme.values`, so the screen itself
+    asks for nothing else.
+  * Nothing to do for the tab bar. `_navBar` in `main_screen.dart` names its pill
+    and its icons from `ColorScheme.primary` (`withValues(alpha: .18)`) rather
+    than leaving them to `secondaryContainer`, which is why a short palette drives
+    a Material 3 bar at all; a palette that answers a `ColorScheme` is right there
+    already.
+  * The Android home widget is not a palette: it keeps a dark-or-light bool of its
+    own (`AppConstants.widgetThemeKey`, `widget_dark_theme`). A sixth palette says
+    nothing about the widget, and the widget says nothing about it.
+
+## The week's first day: the picker and the calendar disagree
+
+Asked for on 2026-12-18 as a bug - *in the picker the week starts on Monday* -
+and the bug is the disagreement rather than either answer: two widgets ask two
+different questions, and a third place answers in code.
+
+  * `TableCalendar` in `calendar_view.dart` is never given `startingDayOfWeek`,
+    and table_calendar defaults it to `StartingDayOfWeek.sunday`. The month grid
+    and its row of weekday initials begin on Sunday.
+  * `showDatePicker` - the day's own picker, and the postpone picker the backlog's
+    tab reuses - takes its first column from the *locale*:
+    `localizations.firstDayOfWeekIndex` in `flutter/lib/src/material/date_picker.dart`,
+    which is CLDR's answer for the language being shown. For a French or German
+    locale that is Monday. This Flutter's `showDatePicker` has no
+    `firstDayOfWeek` argument to pass.
+  * A third answer, in code: `week_review.dart` finds a week's Monday by hand
+    (`day.weekday - 1`), and the week review and the carry-over windows are built
+    on it. A setting that reaches the two widgets and not this one moves the
+    disagreement instead of ending it.
+
+Ask: one setting, `monday` or `sunday`, that the calendar, the picker and the
+week's window all start on. Two things to decide first:
+
+  * which file the word lives in. `conf.json` carries what describes the *files*,
+    so it travels between devices; the first day of a week describes no file, it
+    says how one person wants a screen laid out - which is where the theme mode
+    already lives, in the device's own settings with a field in Settings. The
+    argument for the conf is the person with three devices who wants one Monday on
+    all three; the argument against is a synced conf moving their calendar.
+  * what the default answers when nothing is set. `sunday` keeps the calendar as
+    it reads today; `monday` keeps the picker and the week review as they read
+    today; `locale`, answering what CLDR says, is the third and the one that makes
+    all three agree without asking anybody, which is what a default is for.
+    Whoever is chosen, one widget changes its answer for existing folders, and the
+    CHANGELOG owes that a sentence.
+
+How each is reached:
+
+  * the calendar: `startingDayOfWeek:` on the `TableCalendar`;
+  * the picker: it reads `MaterialLocalizations.firstDayOfWeekIndex`, so it takes a
+    `localizationsOverrides:` delegate on `MaterialApp` wrapping the platform
+    delegate and answering that one getter. Every `showDatePicker` in the app is
+    covered by the one delegate, which is the reason to do it there rather than at
+    each call;
+  * `week_review.dart`: the hand-rolled Monday becomes a function of the setting,
+    so a week that starts on Sunday starts on Sunday for the review and the
+    carry-over. Worth reading whatever computes the review's range before this one
+    is called done.
+
+Tests: the calendar's row of weekday initials, the picker's first column, and the
+week's window for a day near each end of a week - that last is where a wrong first
+day actually bites, because it is invisible until something is counted across the
+boundary.
+
+## Light and dark on Linux, from outside the app
+
+Asked for on 2026-12-18: on Linux, how does the app hear that the desktop went
+dark? The preference said with the ask is a file watched from outside, and the
+code is already shaped for exactly that.
+
+What is missing: `ThemeProvider` keeps a `ThemeMode` in the device's settings and
+hands it to `MaterialApp`, and `ThemeMode.system` asks the platform for its
+brightness. The Linux embedder has no answer - it reads neither GTK, nor a
+KConfig, nor the desktop portal - so `system` settles on light on a Linux box and
+stays there while the desktop goes dark. Android and iOS answer, which is why the
+hole is only here.
+
+Three ways to fill it, in the order of how much they trust the desktop:
+
+  * the XDG desktop portal: `org.freedesktop.portal.Settings`'s `Read` of
+    `org.freedesktop.appearance` / `color-scheme`, with `SettingChanged` to keep
+    hearing. Correct across GNOME, KDE and the window managers that run a portal,
+    and it costs a D-Bus client - a plugin, or a `gdbus call` on a beat;
+  * ask the toolkit that happens to be there: `gsettings get
+    org.gnome.desktop.interface color-scheme`, `kreadconfig6 …`,
+    `gtk-application-prefer-dark-theme`. Per-DE, silent when that DE is absent,
+    and a small lie under a window manager with no settings daemon at all;
+  * **the file**, which is what was asked for and what someone who changes their
+    theme from their own tooling already has: the thing that changes the theme is
+    a script, so let the script write one word where the app will look.
+
+The shape of the file route, since it is the one to build:
+
+  * where the path comes from: a `theme.modeFile` in `conf.json` stretches the
+    conf's rule a little - a path is a fact about one device, not about the files
+    - and the alternative is one fixed path beside the app's own settings and no
+    conf key at all. Say which was picked when it gets built.
+  * what it holds: one word, `dark`, `light` or `system`, trimmed of the
+    whitespace and the newline a shell's `>` leaves; anything else - empty, a
+    comment, a half-written file - is no opinion rather than an order to go dark.
+  * when it is read: at a start and on the monitor's beat, in the shape the pile
+    already uses. `FileMonitorService.checkBacklogFile` stats one file *by name*,
+    compares the mtime with the one it last saw, and calls an awaited callback
+    only when it moved - run by every native event and by the 30 s poll alike.
+    Statting a second named file the same way is what makes a path outside the
+    storage folder cost nothing; a folder watcher would not have that freedom, so
+    copy this shape rather than the watcher.
+  * what it changes, and what outranks it: the word in the file is what the
+    *platform* would have answered, not a command. Consult it while the person's
+    own choice is `ThemeMode.system`; leave a `light` or `dark` picked on screen
+    alone. Otherwise the file beats the switch the person is looking at, and the
+    switch stops appearing to work, which is reported as a bug within a day.
+  * compare the *word*, not the stamp: a theme script that rewrites `dark` over
+    `dark` - on every wallpaper change, say - would otherwise notify and rebuild
+    every screen for a colour that did not move.
+  * the Android home widget keeps a dark-or-light bool of its own
+    (`AppConstants.widgetThemeKey`), apart from both the palette and the mode. Say
+    whether a mode heard from outside reaches the widget or only the app's window;
+    the second is the smaller change and defensible, since the widget is a
+    printed copy of the day rather than a window of the desktop.
