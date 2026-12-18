@@ -78,7 +78,8 @@ class ThemeProvider extends ChangeNotifier {
   /// the days' files then answers. Nothing is remembered on the device for
   /// this one, unlike the days' folder: a pile of lines that some other
   /// program pipes into is one file of one folder, not one file per device
-  /// that happens to be looking at it.
+  /// that happens to be looking at it. Settings writes it to the folder, and
+  /// [setBacklogFile] says whether the folder was reached.
   String? get backlogFile => _folder?.backlogFile;
 
   /// The template a missing day is written from: the folder's
@@ -314,11 +315,18 @@ class ThemeProvider extends ChangeNotifier {
   /// Tells the folder what it now means: [edit] over what it said - or,
   /// where it never spoke, over what this device remembers, so the first
   /// edit gives the folder its voice complete. A folder that cannot be
-  /// written keeps the words on this device only, logged.
-  Future<void> _folderTell(
+  /// written keeps the words on this device only, logged - which is the
+  /// whole story for a setting with a copy in the device's own settings, and
+  /// none at all for one without, so the answer says whether the folder was
+  /// reached and lets the setting say what its own failure costs.
+  Future<bool> _folderTell(
       FolderConfig Function(FolderConfig folder) edit) async {
     final store = StorageService().store;
-    if (store == null) return; // no folder to tell; the prefs hold it
+    if (store == null) {
+      // Nothing to write to, and no folder to keep a word for later.
+      Log.w('⚠️ ThemeProvider: No storage folder to tell');
+      return false;
+    }
     // The first word creates the config folder, and it takes the plain
     // name: a setting behind a dotted one might never leave this phone.
     final dir = _folderDir ?? FolderConfig.dirName;
@@ -336,11 +344,13 @@ class ThemeProvider extends ChangeNotifier {
         await FolderConfigService.writeTemplate(store, dir, _dailyTemplate);
         _folderTemplate = _dailyTemplate;
       }
+      return true;
     } catch (e) {
       Log.w(
           '⚠️ ThemeProvider: the folder could not be told; the setting '
           'stands on this device only',
           error: e);
+      return false;
     }
   }
 
@@ -445,6 +455,28 @@ class ThemeProvider extends ChangeNotifier {
     await _folderTell((folder) => folder.copyWith(dailiesFolder: normalized));
     notifyListeners();
     return normalized;
+  }
+
+  /// Move the pile of lines with no day to [path], a file relative to the
+  /// storage root (see [StorageService.normalizeBacklogFile]); null or empty
+  /// puts it back beside the days' files. Throws [FormatException] for a path
+  /// that is no file inside the storage root, changing nothing.
+  ///
+  /// Answers whether the folder was told, which is the whole of the setting's
+  /// honesty. There is no copy of this word in the device's own settings -
+  /// deliberately, see [backlogFile] - so a folder that could not be written
+  /// has not been told at all: the pile is where it was, and the screen that
+  /// asked says so rather than letting a word that went nowhere look like a
+  /// pile that moved.
+  Future<bool> setBacklogFile(String? path) async {
+    final normalized = StorageService.normalizeBacklogFile(path ?? '');
+    Log.d('💾 ThemeProvider: Setting the backlog file to: $normalized');
+    await _folderTell((folder) => folder.copyWith(backlogFile: normalized));
+    notifyListeners();
+    // Whether the folder says it, rather than whether this call wrote it: a
+    // folder that already said this word tells the truth whether or not it
+    // could be written again just now.
+    return _folder != null && _folder!.backlogFile == normalized;
   }
 
   Future<void> _syncWidgetStorageConfig() async {

@@ -27,6 +27,7 @@ class StorageSection extends StatelessWidget {
           children: [
             _storageTile(context, themeProvider, hasCustom),
             _dailiesTile(context, themeProvider, hasCustom),
+            _backlogTile(context, themeProvider, hasCustom),
           ],
         );
       },
@@ -184,6 +185,223 @@ class StorageSection extends StatelessWidget {
     messenger.showSnackBar(SnackBar(
       content:
           Text(l10n.storageDailiesResetDone(StorageService.dailiesDirName)),
+    ));
+  }
+
+  // --- the file of what has no day yet ------------------------------------
+
+  /// The pile's file. A path inside the storage root like the days' folder is,
+  /// so it is settable once a storage folder is chosen - and there is a second
+  /// reason to have chosen one: this is the file other programs write to, and
+  /// an app's private folder of a phone keeps them out.
+  ///
+  /// A file the monitor does not pass is marked rather than refused, and the
+  /// mark says what it costs. Choosing the place is often deliberate - a
+  /// `notes/` folder a sync carries, an `Inbox.md` a script is pointed at -
+  /// and a setting that argued back each time would be a setting that got
+  /// worked around.
+  Widget _backlogTile(
+      BuildContext context, ThemeProvider themeProvider, bool hasCustom) {
+    final l10n = context.l10n;
+    final service = StorageService();
+    final named = themeProvider.backlogFile;
+    return ListTile(
+      enabled: hasCustom,
+      leading: const Icon(Icons.inbox_outlined),
+      title: Text(l10n.storageBacklogTitle),
+      subtitle: Text(named ??
+          l10n.storageBacklogSubtitleDefault(service.backlogRelPath)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (named != null) const Icon(Icons.check, color: Colors.green),
+          if (!service.backlogIsUnderWatch)
+            Tooltip(
+              message: l10n.storageBacklogUnwatched(service.backlogRelPath),
+              child: const Icon(Icons.visibility_off_outlined),
+            ),
+          if (named != null)
+            IconButton(
+              onPressed: () => _resetBacklogFile(context, themeProvider),
+              icon: const Icon(Icons.refresh),
+              tooltip: l10n.storageResetTooltip,
+            ),
+          const Icon(Icons.arrow_forward_ios),
+        ],
+      ),
+      onTap: () => _showBacklogDialog(context, themeProvider),
+    );
+  }
+
+  /// Type the file the lines with no day wait in. The word goes to the
+  /// folder's own config, as every word that describes the files does.
+  void _showBacklogDialog(
+      BuildContext context, ThemeProvider themeProvider) {
+    final l10n = context.l10n;
+    final current = themeProvider.backlogFile ?? '';
+    final controller = TextEditingController(text: current);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.storageBacklogTitle),
+        content: SizedBox(
+          width: double.maxFinite,
+          // Read rather than crammed: a phone gives this dialog a few
+          // lines, and the reason a place costs something is worth the
+          // scroll it might need.
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.storageBacklogHint,
+                    style: Theme.of(dialogContext).textTheme.bodySmall),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.storageBacklogFieldLabel,
+                    hintText: l10n.storageBacklogExample,
+                    helperText: l10n
+                        .storageBacklogHelper(StorageService().backlogRelPath),
+                    border: const OutlineInputBorder(),
+                  ),
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: 12),
+                ),
+                // Said while the place is being typed rather than after the
+                // save that chose it: a count that seems to lag its file is
+                // believed to be broken, and this is the reason it can.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, child) =>
+                      _typedFileIsOutEarshot(value.text)
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.visibility_off_outlined,
+                                      size: 18),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.storageBacklogUnwatched(
+                                          _typedOrCurrent(value.text)),
+                                      style: Theme.of(dialogContext)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.commonCancel),
+          ),
+          if (current.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                _resetBacklogFile(context, themeProvider);
+              },
+              child: Text(l10n.storageBacklogDefaultButton),
+            ),
+          TextButton(
+            onPressed: () => _saveBacklogFile(
+                context, dialogContext, themeProvider, controller.text),
+            child: Text(l10n.commonSave),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The file the field holds, as the pile's path, for the warning's words.
+  /// Empty answers with the default, which is what an empty field means.
+  static String _typedOrCurrent(String raw) {
+    final typed = StorageService.normalizeBacklogFile(raw);
+    return typed ?? StorageService().backlogRelPath;
+  }
+
+  /// Whether what is being typed would put the pile where the monitor's beat
+  /// does not pass. A word the path rule refuses is not asked about: the save
+  /// says what is wrong with it in plainer words.
+  static bool _typedFileIsOutEarshot(String raw) {
+    try {
+      return !StorageService.isUnderWatch(_typedOrCurrent(raw),
+          dailiesRel: StorageService().dailiesRelDir);
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Future<void> _saveBacklogFile(BuildContext context,
+      BuildContext dialogContext, ThemeProvider themeProvider,
+      String raw) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    String? file;
+    try {
+      file = StorageService.normalizeBacklogFile(raw);
+    } on FormatException {
+      // The word says nothing of itself: leave the dialog open for a fix.
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.storageBacklogInvalid(raw.trim())),
+        backgroundColor: errorColor,
+      ));
+      return;
+    }
+    Navigator.of(dialogContext).pop();
+    if (file == themeProvider.backlogFile) return;
+    if (!await themeProvider.setBacklogFile(file)) {
+      // This word lives in the folder and nowhere else, so a folder that
+      // could not be written kept the pile where it was. Say that rather
+      // than let a setting that went nowhere look like a pile that moved.
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.storageBacklogUnwritten),
+        backgroundColor: errorColor,
+      ));
+      return;
+    }
+    if (!context.mounted) return;
+    await reinitializeBacklog(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(l10n.storageBacklogChanged(
+          file ?? StorageService().backlogRelPath)),
+    ));
+  }
+
+  /// Put the pile back beside the days.
+  Future<void> _resetBacklogFile(
+      BuildContext context, ThemeProvider themeProvider) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    if (!await themeProvider.setBacklogFile(null)) {
+      // Unsaying a word is as much a write as saying one, and the folder is
+      // the only place the word was ever kept.
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.storageBacklogUnwritten),
+        backgroundColor: errorColor,
+      ));
+      return;
+    }
+    if (!context.mounted) return;
+    await reinitializeBacklog(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(
+          l10n.storageBacklogResetDone(StorageService().backlogRelPath)),
     ));
   }
 
@@ -349,6 +567,23 @@ class StorageSection extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The pile has another home: the storage service is asked again for its
+  /// place, the monitor forgets the stamp of the file it was watching - so the
+  /// new one is read rather than compared with the old - and the tab's count
+  /// comes from the file the folder now names. The days and the notes did not
+  /// move, which is the whole difference from [reinitializeStorage]: a small
+  /// file of thoughts changing address is no reason to read the app's history
+  /// again.
+  static Future<void> reinitializeBacklog(BuildContext context) async {
+    // Looked up before the first await, as there: [context] may unmount
+    // while the storage is being asked again.
+    final directoryProvider = context.read<DirectoryProvider>();
+    final backlogProvider = context.read<BacklogProvider>();
+    await directoryProvider.initializeDirectories(context);
+    await FileMonitorService().reinitialize();
+    unawaited(backlogProvider.refresh());
   }
 
   /// Switch every provider to the storage location now configured.

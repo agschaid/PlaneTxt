@@ -678,6 +678,90 @@
   "@storageDailiesDefaultButton": {
     "description": "Button of the dailies folder dialog going back to the default folder"
   },
+  "storageBacklogTitle": "Backlog File",
+  "@storageBacklogTitle": {
+    "description": "Title of the tile setting which file holds the lines with no day yet"
+  },
+  "storageBacklogSubtitleDefault": "With the days: {path}",
+  "@storageBacklogSubtitleDefault": {
+    "description": "Subtitle of the backlog file tile while the default file is used",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "dailies/backlog.md"
+      }
+    }
+  },
+  "storageBacklogHint": "The file the lines with no day wait in, relative to the storage folder. Other programs write to it too.",
+  "@storageBacklogHint": {
+    "description": "Explanation in the backlog file dialog"
+  },
+  "storageBacklogFieldLabel": "Relative file",
+  "@storageBacklogFieldLabel": {
+    "description": "Label of the text field naming the backlog file"
+  },
+  "storageBacklogExample": "Inbox.md",
+  "@storageBacklogExample": {
+    "description": "Example file shown in the backlog file field (a path, not to be translated)"
+  },
+  "storageBacklogHelper": "Leave empty to keep it with the days, in {path}",
+  "@storageBacklogHelper": {
+    "description": "Helper text of the backlog file field",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "dailies/backlog.md"
+      }
+    }
+  },
+  "storageBacklogUnwatched": "{path} is outside the days' folder, which is what the app watches: a line another program writes there is seen when the app next looks, not at once.",
+  "@storageBacklogUnwatched": {
+    "description": "Warning that a backlog file outside the days' folder is heard of later than one inside it",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "notes/backlog.md"
+      }
+    }
+  },
+  "storageBacklogInvalid": "\u201c{path}\u201d is not a file inside the storage folder",
+  "@storageBacklogInvalid": {
+    "description": "Snack bar when the typed backlog file is absolute or escapes the storage folder",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "../outside.md"
+      }
+    }
+  },
+  "storageBacklogUnwritten": "The folder's config could not be written, so the backlog stays where it was",
+  "@storageBacklogUnwritten": {
+    "description": "Snack bar when the folder could not be told the new backlog file, which is the only place that word is kept"
+  },
+  "storageBacklogChanged": "The backlog now waits in: {path}",
+  "@storageBacklogChanged": {
+    "description": "Snack bar after the backlog file changed",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "notes/backlog.md"
+      }
+    }
+  },
+  "storageBacklogResetDone": "The backlog is back with the days, in {path}",
+  "@storageBacklogResetDone": {
+    "description": "Snack bar after the backlog file went back to its default",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "dailies/backlog.md"
+      }
+    }
+  },
+  "storageBacklogDefaultButton": "Use the days' folder",
+  "@storageBacklogDefaultButton": {
+    "description": "Button of the backlog file dialog going back to the default file"
+  },
   "notesSearchHint": "Search notes...",
   "@notesSearchHint": {
     "description": "Hint of the search field above the notes list"

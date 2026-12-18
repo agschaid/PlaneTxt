@@ -855,6 +855,78 @@ abstract class AppLocalizations {
   /// **'Use default'**
   String get storageDailiesDefaultButton;
 
+  /// Title of the tile setting which file holds the lines with no day yet
+  ///
+  /// In en, this message translates to:
+  /// **'Backlog File'**
+  String get storageBacklogTitle;
+
+  /// Subtitle of the backlog file tile while the default file is used
+  ///
+  /// In en, this message translates to:
+  /// **'With the days: {path}'**
+  String storageBacklogSubtitleDefault(String path);
+
+  /// Explanation in the backlog file dialog
+  ///
+  /// In en, this message translates to:
+  /// **'The file the lines with no day wait in, relative to the storage folder. Other programs write to it too.'**
+  String get storageBacklogHint;
+
+  /// Label of the text field naming the backlog file
+  ///
+  /// In en, this message translates to:
+  /// **'Relative file'**
+  String get storageBacklogFieldLabel;
+
+  /// Example file shown in the backlog file field (a path, not to be translated)
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox.md'**
+  String get storageBacklogExample;
+
+  /// Helper text of the backlog file field
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to keep it with the days, in {path}'**
+  String storageBacklogHelper(String path);
+
+  /// Warning that a backlog file outside the days' folder is heard of later than one inside it
+  ///
+  /// In en, this message translates to:
+  /// **'{path} is outside the days\' folder, which is what the app watches: a line another program writes there is seen when the app next looks, not at once.'**
+  String storageBacklogUnwatched(String path);
+
+  /// Snack bar when the typed backlog file is absolute or escapes the storage folder
+  ///
+  /// In en, this message translates to:
+  /// **'“{path}” is not a file inside the storage folder'**
+  String storageBacklogInvalid(String path);
+
+  /// Snack bar when the folder could not be told the new backlog file, which is the only place that word is kept
+  ///
+  /// In en, this message translates to:
+  /// **'The folder\'s config could not be written, so the backlog stays where it was'**
+  String get storageBacklogUnwritten;
+
+  /// Snack bar after the backlog file changed
+  ///
+  /// In en, this message translates to:
+  /// **'The backlog now waits in: {path}'**
+  String storageBacklogChanged(String path);
+
+  /// Snack bar after the backlog file went back to its default
+  ///
+  /// In en, this message translates to:
+  /// **'The backlog is back with the days, in {path}'**
+  String storageBacklogResetDone(String path);
+
+  /// Button of the backlog file dialog going back to the default file
+  ///
+  /// In en, this message translates to:
+  /// **'Use the days\' folder'**
+  String get storageBacklogDefaultButton;
+
   /// Hint of the search field above the notes list
   ///
   /// In en, this message translates to:

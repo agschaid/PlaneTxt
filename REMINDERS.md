@@ -240,15 +240,16 @@ One hole, taken with open eyes:
   * The app's own quick add modal still has no "no day" destination: the tab
     has its own `+`, which is the door for a thought typed while already in the
     pile, but a quick note opened from the day wants to be sent there too.
-  * The cli wants `backlog append` and `backlog list`, and a count cheap enough
-    for a shell prompt of its own. A plaintext shape only one app can read is
-    the one thing this format exists to avoid.
-  * `backlog.file` is read from `conf.json` and normalised like every other
-    folder-config path, but Settings has no field for it yet, so today the key
-    is for the cli, a sync tool, or a hand at the file. Where the field goes, it
-    owes the reader one warning the note above already wrote: a path outside the
-    dailies folder is a path the monitor does not watch, and the dot then learns
-    of a piped line only on a resume.
+  * A shell should be able to add a line and count the pile without the app,
+    since a plaintext shape only one app can read is the one thing this format
+    exists to avoid.
+  * A word that describes a file belongs to the folder rather than to the phone,
+    and `backlog.file` more than most: the pile is one file that several programs
+    write to, not one file per device that happens to be looking at it. So the
+    setting is kept *only* in `conf.json`, with no `SharedPreferences` twin the
+    way the days' folder has one. That is the cheaper design and the honest one —
+    a folder that could not be written has not been told at all, rather than
+    holding the pile in one place for an hour and moving it on the next start.
 
 **Built**, in five slices, each green on its own:
 
@@ -271,8 +272,23 @@ One hole, taken with open eyes:
     `Badge(isLabelVisible: …, label: null)`, and the four points the file is read
     from: startup, resume, the storage folder being switched, and the monitor.
 
-Still open from the notes above, in the order they want doing: the cli's
-`backlog` commands; and Settings' field for the path.
+**Built since**, in two more slices: the cli's `backlog append` / `backlog list`
+with `--count` (documented under README's *Command line*), which took the rule
+out of the app's hands and showed that a pile written by another program must
+always end in a line break — `>>` writes after the last byte, so an unterminated
+last line swallows the next one; and Settings' field for `backlog.file`, in the
+storage section beside the days' folder.
+
+The field marks rather than refuses a file the monitor does not pass, and says so
+while it is being typed. `FileMonitorService` watches the *days' folder* — with a
+native watch there, and a slow 30 s poll only where watching is unavailable — and
+asks for the pile by name on the beat that watch drives. So a file lying directly
+in the days' folder is heard of when it moves, and one anywhere else only when a
+beat runs for some other reason: a start, a resume, the storage folder changing,
+or a day in that folder being touched. A count that seems to lag the file it
+counts is reported as a bug within a day, and the setting that moved the pile out
+of earshot is usually the answer, which is why the warning is said before the save
+and left as a `visibility_off` mark on the tile afterwards.
 
 ### The revision: two kinds of line, and no third
 

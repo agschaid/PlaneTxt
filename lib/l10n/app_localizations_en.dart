@@ -466,6 +466,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageDailiesDefaultButton => 'Use default';
 
   @override
+  String get storageBacklogTitle => 'Backlog File';
+
+  @override
+  String storageBacklogSubtitleDefault(String path) {
+    return 'With the days: $path';
+  }
+
+  @override
+  String get storageBacklogHint =>
+      'The file the lines with no day wait in, relative to the storage folder. Other programs write to it too.';
+
+  @override
+  String get storageBacklogFieldLabel => 'Relative file';
+
+  @override
+  String get storageBacklogExample => 'Inbox.md';
+
+  @override
+  String storageBacklogHelper(String path) {
+    return 'Leave empty to keep it with the days, in $path';
+  }
+
+  @override
+  String storageBacklogUnwatched(String path) {
+    return '$path is outside the days\' folder, which is what the app watches: a line another program writes there is seen when the app next looks, not at once.';
+  }
+
+  @override
+  String storageBacklogInvalid(String path) {
+    return '“$path” is not a file inside the storage folder';
+  }
+
+  @override
+  String get storageBacklogUnwritten =>
+      'The folder\'s config could not be written, so the backlog stays where it was';
+
+  @override
+  String storageBacklogChanged(String path) {
+    return 'The backlog now waits in: $path';
+  }
+
+  @override
+  String storageBacklogResetDone(String path) {
+    return 'The backlog is back with the days, in $path';
+  }
+
+  @override
+  String get storageBacklogDefaultButton => 'Use the days\' folder';
+
+  @override
   String get notesSearchHint => 'Search notes...';
 
   @override

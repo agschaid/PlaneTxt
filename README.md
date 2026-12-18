@@ -51,7 +51,8 @@ Org/
 │       └── daily.md         # the template a fresh day is written from
 ├── dailies/
 │   ├── 20260910.md          # name configurable in Settings
-│   └── 20260911.md
+│   ├── 20260911.md
+│   └── backlog.md           # what has no day yet, a line per thought
 ├── archives/
 └── notes/
     ├── Work/
@@ -64,13 +65,21 @@ The `dailies` folder can live elsewhere in the storage folder (Settings →
 Custom Dailies Folder, e.g. `notes/Dailies`). Days kept inside `notes/` show
 up as notes too: the notes list and the search pick them up.
 
+The backlog file stands with the days by default and goes wherever Settings →
+Backlog File puts it, the conf's `backlog.file` word - `notes/Inbox.md`, say -
+which matters mainly to whatever pipes lines in from outside. One cost comes
+with moving it: the app watches the *days'* folder, so a pile standing further
+out is heard of when the app next looks - on a start, a resume, or a day being
+touched - rather than within half a minute.
+
 The settings that describe the files travel with the files, in that config
 folder - `planetxt/`, or `.planetxt/` for a reader that finds it first: a
 dot-named folder is hidden from Android's storage and from many sync tools,
 so the app writes the plain name. `conf.json` says where the days live
 (`dailies.folder`), how their files are named (`dailies.fileNameTemplate`),
 which headers name the chapters (`dailies.headers.todos`, `.events`, `.logs`,
-`.notes`) and whether unmarked lines are notes only in the notes chapter
+`.notes`), where the lines with no day wait (`backlog.file`) and whether
+unmarked lines are notes only in the notes chapter
 (`dailies.notesOnlyInNotesChapter`):
 
 ```json
@@ -80,6 +89,7 @@ which headers name the chapters (`dailies.headers.todos`, `.events`, `.logs`,
     "folder": "notes/Dailies",
     "headers": {"todos": "^#\\s+Done"}
   },
+  "backlog": {"file": "notes/Inbox.md"},
   "notes": {"includeReadOnly": ["mindmaps/", "*.txt", "!drafts/"]}
 }
 ```
@@ -176,7 +186,7 @@ planetxt-cli config check              # whether the folder's words add up
 
 `append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `replace` makes the part hold exactly what stdin hands in - `--clear` empties it without reading - and `--force` writes a missing day from the app's own template first. A day missing the chapter the lines ask for grows it first, so what arrives lands under its own heading; only a chapter the folder's template and pattern agree on is grown that way.
 
-The pile the app's Backlog tab shows is a plain Markdown file, and these two commands are its other door: `backlog append` puts the lines of stdin at the end of it, writing the file and its folders when the folder never had one, and interprets nothing on the way - a `- [ ]` or a `- &` in what arrives is another program's saying, and the pile's rule reads it the same either way. `backlog list` says what waits: `--ideas` or `--todos` for one kind, `--show-done-todos` for the ticked ones too, and `--count` for the number alone. `--ideas --count` is the number the tab's red dot carries, counted by the same core the app counts with; the app hears of a line written from outside within half a minute, a prompt whenever it draws itself, and neither is told sooner than that.
+The pile the app's Backlog tab shows is a plain Markdown file, and these two commands are its other door: `backlog append` puts the lines of stdin at the end of it, writing the file and its folders when the folder never had one, and interprets nothing on the way - a `- [ ]` or a `- &` in what arrives is another program's saying, and the pile's rule reads it the same either way. `backlog list` says what waits: `--ideas` or `--todos` for one kind, `--show-done-todos` for the ticked ones too, and `--count` for the number alone. `--ideas --count` is the number the tab's red dot carries, counted by the same core the app counts with. The app reads the file again when its watch of the days' folder reports something moving, and otherwise on a half-minute poll; a pile Settings moved out of that folder is heard of on a start, a resume or the next time a day is touched, which is the one thing the setting costs. A prompt finds out whenever it draws itself, and neither is told sooner than that.
 
 The codes it ends on say what happened: 0 the day is written, 1 the day has no file (`--force` writes one), 2 the folder could not be read or the words were worded wrong, and 3 that the folder's own words contradict one another - the chapter named was left with nowhere it belongs, so nothing was written; `config check` says which chapter and why. Reads keep quiet about it and print what they find.
 

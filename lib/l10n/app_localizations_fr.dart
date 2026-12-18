@@ -469,6 +469,56 @@ class AppLocalizationsFr extends AppLocalizations {
   String get storageDailiesDefaultButton => 'Utiliser le dossier par défaut';
 
   @override
+  String get storageBacklogTitle => 'Fichier « En attente »';
+
+  @override
+  String storageBacklogSubtitleDefault(String path) {
+    return 'Avec les jours : $path';
+  }
+
+  @override
+  String get storageBacklogHint =>
+      'Le fichier où attendent les lignes sans jour, relatif au dossier de stockage. D’autres programmes y écrivent aussi.';
+
+  @override
+  String get storageBacklogFieldLabel => 'Fichier relatif';
+
+  @override
+  String get storageBacklogExample => 'Inbox.md';
+
+  @override
+  String storageBacklogHelper(String path) {
+    return 'Laisser vide pour la garder avec les jours, dans $path';
+  }
+
+  @override
+  String storageBacklogUnwatched(String path) {
+    return '$path est hors du dossier des jours, celui que l’application surveille : une ligne qu’un autre programme y écrit n’est vue que lorsque l’application regarde de nouveau, pas tout de suite.';
+  }
+
+  @override
+  String storageBacklogInvalid(String path) {
+    return '« $path » n’est pas un fichier du dossier de stockage';
+  }
+
+  @override
+  String get storageBacklogUnwritten =>
+      'La config du dossier n’a pas pu être écrite, les lignes sans jour restent donc où elles étaient';
+
+  @override
+  String storageBacklogChanged(String path) {
+    return 'Les lignes sans jour attendent désormais dans : $path';
+  }
+
+  @override
+  String storageBacklogResetDone(String path) {
+    return 'Les lignes sans jour sont retournées auprès des jours, dans $path';
+  }
+
+  @override
+  String get storageBacklogDefaultButton => 'Utiliser le dossier des jours';
+
+  @override
   String get notesSearchHint => 'Rechercher dans les notes…';
 
   @override

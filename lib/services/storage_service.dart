@@ -74,6 +74,35 @@ class StorageService {
   static String? normalizeDailiesSubPath(String raw) =>
       StoragePath.normalize(raw);
 
+  /// [raw] typed as the backlog's file, turned into a root-relative posix
+  /// path: null when [raw] is empty - the default, beside the days - and a
+  /// [FormatException] when it is absolute or leaves the storage root. The
+  /// same rule as the days' folder, so a pile that other programs write to
+  /// cannot be pointed further out of the folder than the days themselves.
+  static String? normalizeBacklogFile(String raw) =>
+      StoragePath.normalize(raw);
+
+  /// Whether the monitor's beat is expected to notice [relPath] on its own.
+  /// The days' folder is what gets watched, and a native watch answers for
+  /// the directory it was opened on - so a file lying directly in it is
+  /// asked about when it moves, and one anywhere else is asked about only
+  /// when a beat runs for some other reason: a start, a resume, or a turn of
+  /// the slow poll on the platforms that fall back to polling.
+  ///
+  /// This is an expectation rather than a promise, and it is said where the
+  /// pile's place is being chosen for that reason: a count that seems to
+  /// lag the file it counts is reported as a bug within a day, and the
+  /// setting that moved the file out of earshot is the answer.
+  static bool isUnderWatch(String relPath, {required String dailiesRel}) {
+    if (!relPath.startsWith('$dailiesRel/')) return false;
+    return !relPath.substring(dailiesRel.length + 1).contains('/');
+  }
+
+  /// Whether the pile as it stands is where the monitor looks. The Settings
+  /// tile marks a file that is not, and says what that costs.
+  bool get backlogIsUnderWatch =>
+      isUnderWatch(_backlogRel, dailiesRel: _dailiesRel);
+
   /// The dailies folder for a configured [subPath], falling back to the
   /// default when it is empty or unusable (a setting written by an older
   /// or broken version must not stop the app from starting).

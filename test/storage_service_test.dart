@@ -196,5 +196,46 @@ void main() {
           backlogFile: '../escape');
       expect(StorageService().backlogRelPath, 'dailies/backlog.md');
     });
+
+    test('the monitor hears a pile lying in the days\' folder itself', () {
+      // What the beat watches is the days' folder, and a native watch answers
+      // for the directory it was opened on: a file lying directly in it is
+      // asked about when it moves, and one anywhere else only when a beat
+      // runs for some other reason. The setting says which is which.
+      expect(StorageService.isUnderWatch('dailies/backlog.md',
+          dailiesRel: 'dailies'), isTrue);
+      expect(StorageService.isUnderWatch('notes/Dailies/backlog.md',
+          dailiesRel: 'notes/Dailies'), isTrue);
+      expect(StorageService.isUnderWatch('Inbox.md', dailiesRel: 'dailies'),
+          isFalse);
+      expect(StorageService.isUnderWatch('notes/backlog.md',
+          dailiesRel: 'dailies'), isFalse);
+      expect(StorageService.isUnderWatch('dailies/inbox/old.md',
+          dailiesRel: 'dailies'), isFalse,
+          reason: 'a subfolder is past the directory the watch was opened on');
+    });
+
+    test('the pile as it stands knows whether it is heard', () {
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp);
+      expect(StorageService().backlogIsUnderWatch, isTrue,
+          reason: 'the default sits with the days, where the beat passes');
+
+      StorageService().useStoreForTesting(
+          IoFileStore(Directory.systemTemp), Directory.systemTemp,
+          backlogFile: 'Inbox.md');
+      expect(StorageService().backlogIsUnderWatch, isFalse);
+    });
+
+    test('the backlog path a setting types follows one rule with the rest',
+        () {
+      expect(StorageService.normalizeBacklogFile(''), isNull);
+      expect(StorageService.normalizeBacklogFile(r' notes\Inbox.md '),
+          'notes/Inbox.md');
+      expect(() => StorageService.normalizeBacklogFile('/etc/Inbox.md'),
+          throwsA(isA<FormatException>()));
+      expect(() => StorageService.normalizeBacklogFile('../Inbox.md'),
+          throwsA(isA<FormatException>()));
+    });
   });
 }
