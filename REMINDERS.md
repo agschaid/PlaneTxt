@@ -688,3 +688,56 @@ wait (`cacheProgressDone` / `cacheProgressTotal`, and the "building cache" banne
 the first run shows), so the button has nothing new to build around. Say what it
 is for in one line under it, since a person presses it only when something looks
 missing: it reads every file again rather than trusting what was remembered.
+
+## A shell script for a server that has no Dart
+
+Asked for on 2026-12-18: the same two verbs the cli has - append, and replace -
+in a script that runs on a server, with minimal dependencies, writing into the
+sections of a day and into the pile.
+
+The reason it is not the cli is the Dart SDK. A server that holds the folder -
+synced by git or rsync, or the folder that a cron job writes - has `sh`, `awk` and
+a `grep`, and no reason to install a Dart toolchain to add one line to a file.
+`planetxt-cli append --todos` is the behaviour to reach; the script is what makes
+it reachable where the cli cannot be installed.
+
+The parts worth knowing before writing it, all of them things the core does today
+and a script re-solves badly:
+
+  * **the chapter patterns are regular expressions from `conf.json`**, not fixed
+    headings, and they arrive in the app's dialect: `^#{1,2}\s+.*(Journal|Logs?)`.
+    `\s` is a GNU extension, not POSIX ERE, so it is answered by GNU `grep -E` and
+    not by busybox's - which decides what "minimal dependencies" actually names.
+    Translate `\s` to `[[:space:]]` on the way to `grep`, or say which `grep` the
+    script needs.
+  * **`conf.json` is JSON**, and the script wants three or four values out of it:
+    the days' folder, the name template, the four patterns, and `backlog.file`.
+    Pick one and say it: scrape it with `sed` on the assumption of one key per
+    line, or require `jq`, which is a dependency but an honest one. A home-grown
+    JSON reader in shell is the third and the one to avoid.
+  * **the day's file name and the trailing line break**, both learned the hard way
+    with the pile: the days are `YYYYMMDD.md` in the days' folder, and a file that
+    does not end in a newline swallows whatever a `>>` puts after its last byte.
+    Every write ends the file properly, including the one that created it.
+  * **write it in one move**: the app watches the days' folder and reads a file
+    that moved, so a half-written file is a state someone can be shown. Write
+    beside it and `mv` over the name, which is atomic in one directory; this is
+    the same reason the app writes the day and re-reads it rather than keeping two
+    answers.
+  * **append and replace are not two halves of one thing.** Append adds lines to
+    what is there; replace makes the chapter hold exactly what came in and nothing
+    else, which is a deletion and wants the same care - `--clear` for the empty
+    case, and a chapter that is not in the file at all is grown rather than
+    failed, as the cli grows it.
+  * **where the root comes from** on a machine with no desktop app: the
+    `PLANETXT_ROOT` environment, which the cli already reads, is the channel a
+    cron line or a server has. Keep the same name and the same precedence.
+  * **the marks are the format**: `- [ ]`, `- @HH:MM `, `- ! `, `- &`, and a body
+    indented under its item. A script that invents a shape the parser does not
+    read is a line that shows nowhere. Copy the cli's flags for the parts
+    (`--todos`, `--events`, `--logs`, `--notes`) so the two are the same habit.
+
+The test worth having is agreement: the same stdin through the script and through
+`planetxt-cli`, on the same copy of a folder, byte for byte. Two readers of one
+format that disagree is the failure this whole file has been about, and here there
+would be no shared core left to settle it.
