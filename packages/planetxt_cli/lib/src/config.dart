@@ -64,6 +64,10 @@ class CliConfig {
   /// template keeps it.
   final String dailyTemplate;
 
+  /// The pile's file, as the folder's `backlog.file` names it, relative to
+  /// the root; null means the default beside the day files.
+  final String? backlogFile;
+
   const CliConfig({
     this.root,
     this.dailiesFolder = FolderDefaults.dailiesFolder,
@@ -74,10 +78,28 @@ class CliConfig {
     this.notesHeaderRegex = FolderDefaults.notesHeaderRegex,
     this.notesOnlyInNotesChapter = FolderDefaults.notesOnlyInNotesChapter,
     this.dailyTemplate = FolderDefaults.dailyTemplate,
+    this.backlogFile,
   });
 
   /// The defaults a machine that names nothing stands on.
   static const defaults = CliConfig();
+
+  /// The pile's file, relative to the root: the folder's word when it has
+  /// one, the dailies folder's own `backlog.md` otherwise.
+  ///
+  /// A word naming a place outside the root is the folder lying about its own
+  /// files. The app falls back to the default and logs such a word; the cli
+  /// stops and says so, because a command that silently writes the default
+  /// file while the folder meant another has split the pile in two, and no one
+  /// is standing in front of it to see which half it filled.
+  String get backlogPath {
+    try {
+      return Backlog.pathFor(dailiesFolder: dailiesFolder, said: backlogFile);
+    } on FormatException catch (e) {
+      throw CliFailure('the backlog file "$backlogFile" names no file inside '
+          'the root: ${e.message}');
+    }
+  }
 
   /// The shape a day is meant to have as these words say it: the template
   /// a missing day is written from, and the pattern naming each of its
@@ -129,6 +151,7 @@ class CliConfig {
         notesHeaderRegex: notesHeaderRegex,
         notesOnlyInNotesChapter: notesOnlyInNotesChapter,
         dailyTemplate: dailyTemplate,
+        backlogFile: backlogFile,
       );
 
   /// This config with the storage folder's own words over it: what its
@@ -183,6 +206,7 @@ class CliConfig {
       notesOnlyInNotesChapter:
           folder.notesOnlyInNotesChapter ?? notesOnlyInNotesChapter,
       dailyTemplate: template ?? folder.dailyTemplate ?? dailyTemplate,
+      backlogFile: folder.backlogFile ?? backlogFile,
     );
   }
 
@@ -231,6 +255,13 @@ class CliConfig {
       if (only != null && only is! bool) {
         throw CliFailure(
             'the "notesOnlyInNotesChapter" in $where is no true or false');
+      }
+    }
+    final backlog = _section(json, 'backlog', where);
+    if (backlog != null) {
+      final file = backlog['file'];
+      if (file != null && file is! String) {
+        throw CliFailure('the "file" in $where is no text');
       }
     }
     final notes = _section(json, 'notes', where);

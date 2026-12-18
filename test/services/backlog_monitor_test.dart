@@ -183,6 +183,28 @@ void main() {
       provider.dispose();
     });
 
+    test('a pile the app edits still ends where a shell can add to it',
+        () async {
+      // What the app writes, other programs append to: `>>` and `tee -a`
+      // write after the last byte, so a file left without a final break
+      // takes their line into its own last one. Both edits below start from
+      // a file that has no break, which is what a shell's `echo -n` or an
+      // editor that does not add one leaves behind.
+      var provider = BacklogProvider();
+      file.writeAsStringSync('keep\nthe last one');
+      await provider.refresh();
+      expect(await provider.markTodo(provider.ideas.last),
+          BacklogEdit.written);
+      expect(file.readAsStringSync(), 'keep\n- [ ] the last one\n');
+      provider.dispose();
+
+      provider = BacklogProvider();
+      await provider.refresh();
+      expect(await provider.remove(provider.todos.last), BacklogEdit.written);
+      expect(file.readAsStringSync(), 'keep\n');
+      provider.dispose();
+    });
+
     test('a deleted line goes, and comes back where it stood', () async {
       final provider = BacklogProvider();
       file.writeAsStringSync('keep\ntoss\nkeep too\n');
@@ -256,7 +278,9 @@ void main() {
 
       await provider.append('a thought worth keeping');
       expect(file.readAsStringSync(),
-          'what was already there\na thought worth keeping');
+          'what was already there\na thought worth keeping\n',
+          reason: 'the file keeps its final break: a shell appending with '
+              '>> must not glue its line onto the app\'s');
       expect(provider.ideaCount, 2, reason: 'the dot cannot lag the keyboard');
       provider.dispose();
     });
@@ -269,7 +293,7 @@ void main() {
       expect(provider.isEmpty, isTrue);
 
       await provider.append('the first thing with no day');
-      expect(file.readAsStringSync(), 'the first thing with no day');
+      expect(file.readAsStringSync(), 'the first thing with no day\n');
       expect(provider.ideaCount, 1);
       provider.dispose();
     });

@@ -173,12 +173,22 @@ class BacklogProvider extends ChangeNotifier {
   /// here, and the count the dot reads moves in the same breath as the save: a
   /// dot that lags the keyboard stops being trusted.
   ///
-  /// Only the newline the file may not end with is added; every line already
-  /// there keeps its place, blanks included, since a blank line in someone's
-  /// notes is theirs and not this append's to tidy away.
+  /// Only the breaks the file needs are added; every line already there keeps
+  /// its place, blanks included, since a blank line in someone's notes is theirs
+  /// and not this append's to tidy away. The result ends with a break of its
+  /// own, which is not tidiness: this is a file other programs append to with
+  /// `>>` and `tee -a`, and those write after the last byte. A last line left
+  /// without a break would take their line into itself, and one thought
+  /// swallowed into another is the one thing a shape every program can read
+  /// exists to avoid. The command line ends its writes the same way for the
+  /// same reason.
   Future<void> append(String text) {
-    if (_content.isEmpty) return save(text);
-    return save(_content.endsWith('\n') ? '$_content$text' : '$_content\n$text');
+    final body = _content.isEmpty
+        ? ''
+        : _content.endsWith('\n')
+            ? _content
+            : '$_content\n';
+    return save('$body$text\n');
   }
 
   /// Make [line] a todo, which is what the tab does with an idea its owner has
@@ -222,7 +232,7 @@ class BacklogProvider extends ChangeNotifier {
   Future<BacklogEdit> restore(BacklogLine line, List<String> block) async {
     if (block.isEmpty) return BacklogEdit.unchanged;
     if (_content.isEmpty) {
-      await save(block.join('\n'));
+      await save(_asFile(block));
       return BacklogEdit.written;
     }
     final lines = MarkdownParser.splitLines(_content);
@@ -230,11 +240,11 @@ class BacklogProvider extends ChangeNotifier {
     if (at < lines.length && lines[at] == block.first) {
       return BacklogEdit.unchanged; // it never left, or it was put back once
     }
-    final updated = [
+    final updated = _asFile([
       ...lines.take(at),
       ...block,
       ...lines.skip(at),
-    ].join('\n');
+    ]);
     try {
       await save(updated);
       return BacklogEdit.written;
@@ -266,10 +276,10 @@ class BacklogProvider extends ChangeNotifier {
       await refresh();
       return BacklogEdit.refused;
     }
-    final updated = [
+    final updated = _asFile([
       ...lines.take(at),
       ...lines.skip(at + block.length),
-    ].join('\n');
+    ]);
     try {
       await save(updated);
       return BacklogEdit.written;
@@ -299,11 +309,11 @@ class BacklogProvider extends ChangeNotifier {
       return BacklogEdit.refused;
     }
     if (replacement == line.text) return BacklogEdit.unchanged;
-    final updated = [
+    final updated = _asFile([
       ...lines.take(line.line),
       replacement,
       ...lines.skip(line.line + 1),
-    ].join('\n');
+    ]);
     try {
       await save(updated);
       return BacklogEdit.written;
@@ -313,6 +323,31 @@ class BacklogProvider extends ChangeNotifier {
       await refresh(); // what is there now is what the screen should show
       return BacklogEdit.refused;
     }
+  }
+
+  /// [lines] as the file holds them: one line each, and a break after the last
+  /// one when there is a last one.
+  ///
+  /// The break is not tidiness. This is a file other programs append to - a
+  /// shell's `>>`, `tee -a`, a script piping a line in - and those write after
+  /// the last byte rather than after the last line. A last line left without a
+  /// break of its own would take their line into itself, and one thought
+  /// swallowed into another is the one thing a shape every program can read
+  /// exists to avoid. Every write of the pile goes through here for that
+  /// reason, except [append], which keeps the text it was given as it stands
+  /// and adds the same break.
+  ///
+  /// [lines] usually comes from [MarkdownParser.splitLines] of the file, which
+  /// counts the text after a final break as a line of its own - an empty one.
+  /// Such a list has its break already in it, said as the empty last element,
+  /// and adding another would give the pile a blank row to grow on every edit.
+  String _asFile(List<String> lines) {
+    if (lines.isEmpty) return '';
+    final text = lines.join('\n');
+    // A pile with no words in it is written as nothing at all: the empty last
+    // element a split leaves behind is the file's break, not a row to keep.
+    if (text.trim().isEmpty) return '';
+    return text.endsWith('\n') ? text : '$text\n';
   }
 
   void _setContent(String content) {

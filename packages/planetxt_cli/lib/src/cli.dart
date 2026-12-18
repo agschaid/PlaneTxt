@@ -5,6 +5,7 @@ import 'package:planetxt_core/planetxt_core.dart';
 
 import 'agenda_command.dart';
 import 'append_command.dart';
+import 'backlog_command.dart';
 import 'config_command.dart';
 import 'replace_command.dart';
 import 'version_command.dart';
@@ -27,6 +28,7 @@ class PlanetTxtCli extends CommandRunner<int> {
     addCommand(AgendaCommand());
     addCommand(AppendCommand(readInput: readInput, warn: warn));
     addCommand(ReplaceCommand(readInput: readInput, warn: warn));
+    addCommand(BacklogCommand(readInput: readInput));
     addCommand(ConfigCommand());
   }
 

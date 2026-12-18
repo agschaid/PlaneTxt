@@ -169,10 +169,14 @@ planetxt-cli agenda                    # today, as the day view shows it
 planetxt-cli agenda --date -1 --todos  # yesterday's tasks only
 echo Buy milk | planetxt-cli append --todos    # a todo, from anywhere
 printf 'a note\nb note\n' | planetxt-cli replace --notes   # these, and only
+echo 'Call Alice' | planetxt-cli backlog append    # a line with no day
+planetxt-cli backlog list --count        # how many wait, for a shell prompt
 planetxt-cli config check              # whether the folder's words add up
 ```
 
 `append` takes one part flag and one line per item on stdin; indented lines describe the item above them. `replace` makes the part hold exactly what stdin hands in - `--clear` empties it without reading - and `--force` writes a missing day from the app's own template first. A day missing the chapter the lines ask for grows it first, so what arrives lands under its own heading; only a chapter the folder's template and pattern agree on is grown that way.
+
+The pile the app's Backlog tab shows is a plain Markdown file, and these two commands are its other door: `backlog append` puts the lines of stdin at the end of it, writing the file and its folders when the folder never had one, and interprets nothing on the way - a `- [ ]` or a `- &` in what arrives is another program's saying, and the pile's rule reads it the same either way. `backlog list` says what waits: `--ideas` or `--todos` for one kind, `--show-done-todos` for the ticked ones too, and `--count` for the number alone. `--ideas --count` is the number the tab's red dot carries, counted by the same core the app counts with; the app hears of a line written from outside within half a minute, a prompt whenever it draws itself, and neither is told sooner than that.
 
 The codes it ends on say what happened: 0 the day is written, 1 the day has no file (`--force` writes one), 2 the folder could not be read or the words were worded wrong, and 3 that the folder's own words contradict one another - the chapter named was left with nowhere it belongs, so nothing was written; `config check` says which chapter and why. Reads keep quiet about it and print what they find.
 

@@ -195,7 +195,9 @@ void main() {
     await tapAndWait(tester, find.text('Save'));
 
     expect(
-        file.readAsStringSync(), 'what was there\na thought with no day');
+        file.readAsStringSync(), 'what was there\na thought with no day\n',
+        reason: 'a shell appending to the pile with >> must not glue its '
+            'line onto the app\'s');
     expect(find.text('2 ideas to process'), findsOneWidget);
     expect(find.text('a thought with no day'), findsOneWidget);
   });
