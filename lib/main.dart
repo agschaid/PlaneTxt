@@ -8,6 +8,7 @@ import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/main_screen.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
+import 'package:planetxt/services/theme_file_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt_core/planetxt_core.dart';
@@ -33,6 +34,15 @@ void main() async {
 
   // Initialize shared preferences (must be first)
   await SharedPrefsService.initialize();
+
+  // The theme a desktop's file decides, heard before the first frame rather
+  // than as soon as the read happens to land: a person who works in the dark
+  // should not be shown a light window that corrects itself a moment later.
+  if (ThemeFileService.available) {
+    await ThemeFileService()
+        .prime(SharedPrefsService.instance
+            .getString(AppConstants.themeModeFileKey));
+  }
 
   // The days' file names, before anything reads or writes one.
   DailyFileNaming.useTemplate(SharedPrefsService.instance
@@ -73,7 +83,9 @@ class PlaneTxtApp extends StatelessWidget {
             title: 'PlaneTxt',
             theme: themeProvider.lightTheme,
             darkTheme: themeProvider.darkTheme,
-            themeMode: themeProvider.themeMode,
+            // Not `themeMode`: a named file answers in the switch's place, and
+            // the switch is greyed out while it does.
+            themeMode: themeProvider.effectiveThemeMode,
             // The device's language when translated, English otherwise.
             // Dates shown are formatted with AppLocalizations.dateLocale,
             // never Intl.defaultLocale: file names must keep Latin digits.

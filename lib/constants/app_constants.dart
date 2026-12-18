@@ -59,6 +59,11 @@ class AppConstants {
 
   // SharedPreferences keys
   static const String themeModeKey = 'theme_mode';
+  // A desktop's file of light or dark, named by the person and read on a beat
+  // (see ThemeFileService). A fact about this machine, so a device's own
+  // setting and not the folder's words: the same folder on two desktops means
+  // two machines with two theme scripts, if they have them at all.
+  static const String themeModeFileKey = 'theme_mode_file';
   static const String appThemeKey = 'app_theme';
   static const String storagePathKey = 'storage_path';
   // Folder holding the days' files, relative to the storage root

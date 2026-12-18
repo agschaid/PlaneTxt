@@ -404,6 +404,48 @@ abstract class AppLocalizations {
   /// **'Always use dark theme'**
   String get themeModeDarkDescription;
 
+  /// Subtitle of the theme mode row while a named file answers it instead of the person: the mode the window wears, and what says so
+  ///
+  /// In en, this message translates to:
+  /// **'{mode}, decided by a file'**
+  String themeModeFromFile(String mode);
+
+  /// Settings tile title, desktop only: the file that says light or dark
+  ///
+  /// In en, this message translates to:
+  /// **'Theme File'**
+  String get themeFileTitle;
+
+  /// Subtitle of the theme file settings row when no file is named
+  ///
+  /// In en, this message translates to:
+  /// **'No file'**
+  String get themeFileUnset;
+
+  /// Title of the desktop settings dialog naming the theme file
+  ///
+  /// In en, this message translates to:
+  /// **'File That Says Light or Dark'**
+  String get themeFileDialogTitle;
+
+  /// Explanation in the desktop theme file dialog: what the one word is, that anything else means light rather than being an opinion, and that the switch above is put aside meanwhile. The word dark is not translated: it is what a theme script writes, in any language.
+  ///
+  /// In en, this message translates to:
+  /// **'This kind of computer cannot hear that the desktop went dark. Name a file here and its first line decides: the word dark, and nothing else, makes the theme dark, so any other word, an empty file, or no file at that name makes it light. The choice above is put aside while a file is named, and comes back when this field is cleared.'**
+  String get themeFileExplanation;
+
+  /// Under the path field, as it is typed: where the app will actually look, a ~ being the home folder
+  ///
+  /// In en, this message translates to:
+  /// **'Reads {path}'**
+  String themeFileReads(String path);
+
+  /// Button in the theme file dialog: forget the named file and hand the choice back to the switch
+  ///
+  /// In en, this message translates to:
+  /// **'Use no file'**
+  String get themeFileClear;
+
   /// Settings tile title: color palette of the app
   ///
   /// In en, this message translates to:

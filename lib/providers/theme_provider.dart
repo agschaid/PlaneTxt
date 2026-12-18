@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/services/folder_config_service.dart';
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt/services/theme_file_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/themes/app_themes.dart';
 import 'package:planetxt/utils/logger.dart';
@@ -17,6 +18,14 @@ import 'package:planetxt/utils/logger.dart';
 class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   AppTheme _appTheme = AppTheme.gruvbox;
+
+  // A desktop's light or dark, heard from a file the person named. Null while
+  // no file is named, which is the whole of the difference between "the file
+  // says light" and "nobody asked a file": the first is a theme, the second is
+  // the switch on screen answering as it always did.
+  String _themeModeFile = '';
+  bool? _fileDark;
+
   String? _customStoragePath;
   String? _storageTreeUri;
   String? _storageTreeName;
@@ -61,6 +70,25 @@ class ThemeProvider extends ChangeNotifier {
   static const String _logHeaderRegexKey = 'log_header_regex';
 
   ThemeMode get themeMode => _themeMode;
+
+  /// The theme the window wears: what the named file answers while one is
+  /// named, and the switch on screen otherwise.
+  ///
+  /// A named file outranks that switch, and the switch says so - the settings
+  /// row is greyed out while this answers, rather than being quietly beaten.
+  /// What was picked there is kept untouched, so clearing the path hands the
+  /// switch back exactly as it was left.
+  ThemeMode get effectiveThemeMode => _fileDark == null
+      ? _themeMode
+      : (_fileDark! ? ThemeMode.dark : ThemeMode.light);
+
+  /// Whether a file has the theme, which is what greys the switch out.
+  bool get themeDecidesFromFile => _fileDark != null;
+
+  /// The file the theme is heard from, as named in the settings; empty where
+  /// none is named and the platform's own answer stands.
+  String get themeModeFile => _themeModeFile;
+
   AppTheme get appTheme => _appTheme;
   String? get customStoragePath => _customStoragePath;
   String? get storageTreeUri => _storageTreeUri;
@@ -200,6 +228,13 @@ class ThemeProvider extends ChangeNotifier {
     final prefs = SharedPrefsService.instance;
 
     _themeMode = ThemeMode.values[prefs.getInt(_themeKey) ?? 0];
+    // A desktop's named file, and the answer it gave before the first frame
+    // (see ThemeFileService.prime, which main awaits): the window should not
+    // open in the wrong theme and correct itself once this read lands.
+    _themeModeFile = ThemeFileService.available
+        ? (prefs.getString(AppConstants.themeModeFileKey) ?? '').trim()
+        : '';
+    _fileDark = _themeModeFile.isEmpty ? null : ThemeFileService().isDark;
     _appTheme =
         AppTheme.values[prefs.getInt(_appThemeKey) ?? AppTheme.gruvbox.index];
     _customStoragePath = prefs.getString(_storagePathKey);
@@ -235,6 +270,8 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> _runInitSideEffects(SharedPreferences prefs) async {
+    await _mindThemeFile();
+
     // Migrate legacy (double-prefixed) keys to their canonical names.
     if (prefs.getBool(AppConstants.widgetThemeKey) == null &&
         prefs.getBool(_legacyWidgetThemeKey) != null) {
@@ -383,6 +420,58 @@ class ThemeProvider extends ChangeNotifier {
     final prefs = SharedPrefsService.instance;
     await prefs.setInt(_themeKey, mode.index);
     notifyListeners();
+  }
+
+  /// Hear the theme from the file [path], or from no file at all when it is
+  /// empty. The choice made on screen is kept through it, untouched: a named
+  /// file only answers in its place while it is named, and clearing the path
+  /// gives the switch back as it was left.
+  ///
+  /// [path] is what a person typed, and it is kept as typed: a field that
+  /// rewrites `~/theme` into an absolute path the moment it is saved shows a
+  /// person words they did not write and cannot recognise as their own.
+  Future<void> setThemeModeFile(String path) async {
+    final named = path.trim();
+    Log.d('🌗 ThemeProvider: Hearing the theme from: $named');
+    _themeModeFile = named;
+    final prefs = SharedPrefsService.instance;
+    if (named.isEmpty) {
+      await prefs.remove(AppConstants.themeModeFileKey);
+    } else {
+      await prefs.setString(AppConstants.themeModeFileKey, named);
+    }
+    // Said before the read, so the switch is greyed out in the same frame the
+    // path is saved rather than a moment later. What light or dark the file
+    // will answer is not known yet, but that a file now answers is.
+    _fileDark = named.isEmpty ? null : ThemeFileService().isDark;
+    notifyListeners();
+    await _mindThemeFile();
+    notifyListeners();
+  }
+
+  /// Starts or stops the beat that hears the named file, and takes its answer.
+  Future<void> _mindThemeFile() async {
+    if (!ThemeFileService.available || _themeModeFile.isEmpty) {
+      ThemeFileService().stop();
+      _fileDark = null;
+      return;
+    }
+    await ThemeFileService().keepHearing(
+      words: _themeModeFile,
+      onMoved: (dark) {
+        _fileDark = dark;
+        notifyListeners();
+      },
+    );
+    _fileDark = ThemeFileService().isDark;
+  }
+
+  @override
+  void dispose() {
+    // The beat belongs to this provider's answer, and outliving it would be a
+    // timer waking every second for a window that is gone.
+    ThemeFileService().stop();
+    super.dispose();
   }
 
   Future<void> setAppTheme(AppTheme theme) async {

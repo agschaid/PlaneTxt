@@ -175,6 +175,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeModeDarkDescription => 'Toujours utiliser le thème sombre';
 
   @override
+  String themeModeFromFile(String mode) {
+    return '$mode, décidé par un fichier';
+  }
+
+  @override
+  String get themeFileTitle => 'Fichier du thème';
+
+  @override
+  String get themeFileUnset => 'Aucun fichier';
+
+  @override
+  String get themeFileDialogTitle => 'Fichier disant clair ou sombre';
+
+  @override
+  String get themeFileExplanation =>
+      'Ce type d’ordinateur ne peut pas savoir que le bureau est passé au sombre. Donnez ici un fichier dont la première ligne décide : le mot dark, et rien d’autre, rend le thème sombre ; tout autre mot, un fichier vide, ou aucun fichier à ce nom, le rend clair. Le choix ci-dessus est écarté tant qu’un fichier est nommé, et revient quand ce champ est vidé.';
+
+  @override
+  String themeFileReads(String path) {
+    return 'Lecture : $path';
+  }
+
+  @override
+  String get themeFileClear => 'Ne pas utiliser de fichier';
+
+  @override
   String get themeColorTitle => 'Thème de couleurs';
 
   @override

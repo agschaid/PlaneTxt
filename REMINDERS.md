@@ -473,63 +473,6 @@ week's window for a day near each end of a week - that last is where a wrong fir
 day actually bites, because it is invisible until something is counted across the
 boundary.
 
-## Light and dark on Linux, from outside the app
-
-Asked for on 2026-12-18: on Linux, how does the app hear that the desktop went
-dark? The preference said with the ask is a file watched from outside, and the
-code is already shaped for exactly that.
-
-What is missing: `ThemeProvider` keeps a `ThemeMode` in the device's settings and
-hands it to `MaterialApp`, and `ThemeMode.system` asks the platform for its
-brightness. The Linux embedder has no answer - it reads neither GTK, nor a
-KConfig, nor the desktop portal - so `system` settles on light on a Linux box and
-stays there while the desktop goes dark. Android and iOS answer, which is why the
-hole is only here.
-
-Three ways to fill it, in the order of how much they trust the desktop:
-
-  * the XDG desktop portal: `org.freedesktop.portal.Settings`'s `Read` of
-    `org.freedesktop.appearance` / `color-scheme`, with `SettingChanged` to keep
-    hearing. Correct across GNOME, KDE and the window managers that run a portal,
-    and it costs a D-Bus client - a plugin, or a `gdbus call` on a beat;
-  * ask the toolkit that happens to be there: `gsettings get
-    org.gnome.desktop.interface color-scheme`, `kreadconfig6 …`,
-    `gtk-application-prefer-dark-theme`. Per-DE, silent when that DE is absent,
-    and a small lie under a window manager with no settings daemon at all;
-  * **the file**, which is what was asked for and what someone who changes their
-    theme from their own tooling already has: the thing that changes the theme is
-    a script, so let the script write one word where the app will look.
-
-The shape of the file route, since it is the one to build:
-
-  * where the path comes from: a `theme.modeFile` in `conf.json` stretches the
-    conf's rule a little - a path is a fact about one device, not about the files
-    - and the alternative is one fixed path beside the app's own settings and no
-    conf key at all. Say which was picked when it gets built.
-  * what it holds: one word, `dark`, `light` or `system`, trimmed of the
-    whitespace and the newline a shell's `>` leaves; anything else - empty, a
-    comment, a half-written file - is no opinion rather than an order to go dark.
-  * when it is read: at a start and on the monitor's beat, in the shape the pile
-    already uses. `FileMonitorService.checkBacklogFile` stats one file *by name*,
-    compares the mtime with the one it last saw, and calls an awaited callback
-    only when it moved - run by every native event and by the 30 s poll alike.
-    Statting a second named file the same way is what makes a path outside the
-    storage folder cost nothing; a folder watcher would not have that freedom, so
-    copy this shape rather than the watcher.
-  * what it changes, and what outranks it: the word in the file is what the
-    *platform* would have answered, not a command. Consult it while the person's
-    own choice is `ThemeMode.system`; leave a `light` or `dark` picked on screen
-    alone. Otherwise the file beats the switch the person is looking at, and the
-    switch stops appearing to work, which is reported as a bug within a day.
-  * compare the *word*, not the stamp: a theme script that rewrites `dark` over
-    `dark` - on every wallpaper change, say - would otherwise notify and rebuild
-    every screen for a colour that did not move.
-  * the Android home widget keeps a dark-or-light bool of its own
-    (`AppConstants.widgetThemeKey`), apart from both the palette and the mode. Say
-    whether a mode heard from outside reaches the widget or only the app's window;
-    the second is the smaller change and defensible, since the widget is a
-    printed copy of the day rather than a window of the desktop.
-
 ## A logged thing that is an event: quick add into the logs chapter
 
 Asked for on 2026-12-18. The quick add writes a log as `- ! text` - a thing that

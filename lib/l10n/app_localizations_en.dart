@@ -175,6 +175,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeModeDarkDescription => 'Always use dark theme';
 
   @override
+  String themeModeFromFile(String mode) {
+    return '$mode, decided by a file';
+  }
+
+  @override
+  String get themeFileTitle => 'Theme File';
+
+  @override
+  String get themeFileUnset => 'No file';
+
+  @override
+  String get themeFileDialogTitle => 'File That Says Light or Dark';
+
+  @override
+  String get themeFileExplanation =>
+      'This kind of computer cannot hear that the desktop went dark. Name a file here and its first line decides: the word dark, and nothing else, makes the theme dark, so any other word, an empty file, or no file at that name makes it light. The choice above is put aside while a file is named, and comes back when this field is cleared.';
+
+  @override
+  String themeFileReads(String path) {
+    return 'Reads $path';
+  }
+
+  @override
+  String get themeFileClear => 'Use no file';
+
+  @override
   String get themeColorTitle => 'Color Theme';
 
   @override

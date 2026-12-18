@@ -222,6 +222,44 @@
   "@themeModeDarkDescription": {
     "description": "Subtitle of the Dark choice in the theme mode dialog"
   },
+  "themeModeFromFile": "{mode}, decided by a file",
+  "@themeModeFromFile": {
+    "description": "Subtitle of the theme mode row while a named file answers it instead of the person: the mode the window wears, and what says so",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "themeFileTitle": "Theme File",
+  "@themeFileTitle": {
+    "description": "Settings tile title, desktop only: the file that says light or dark"
+  },
+  "themeFileUnset": "No file",
+  "@themeFileUnset": {
+    "description": "Subtitle of the theme file settings row when no file is named"
+  },
+  "themeFileDialogTitle": "File That Says Light or Dark",
+  "@themeFileDialogTitle": {
+    "description": "Title of the desktop settings dialog naming the theme file"
+  },
+  "themeFileExplanation": "This kind of computer cannot hear that the desktop went dark. Name a file here and its first line decides: the word dark, and nothing else, makes the theme dark, so any other word, an empty file, or no file at that name makes it light. The choice above is put aside while a file is named, and comes back when this field is cleared.",
+  "@themeFileExplanation": {
+    "description": "Explanation in the desktop theme file dialog: what the one word is, that anything else means light rather than being an opinion, and that the switch above is put aside meanwhile. The word dark is not translated: it is what a theme script writes, in any language."
+  },
+  "themeFileReads": "Reads {path}",
+  "@themeFileReads": {
+    "description": "Under the path field, as it is typed: where the app will actually look, a ~ being the home folder",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "themeFileClear": "Use no file",
+  "@themeFileClear": {
+    "description": "Button in the theme file dialog: forget the named file and hand the choice back to the switch"
+  },
   "themeColorTitle": "Color Theme",
   "@themeColorTitle": {
     "description": "Settings tile title: color palette of the app"
