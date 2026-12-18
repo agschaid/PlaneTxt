@@ -93,6 +93,15 @@ class _BacklogViewState extends State<BacklogView> {
             right: 16,
             bottom: 16,
             child: FloatingActionButton(
+              // The name is not decoration: the framework gives every button
+              // left without one the same private tag, and every tab of this
+              // screen is mounted together with the others - which is what
+              // keeps a note being typed from being thrown away when the
+              // person looks at the calendar. So this button shares a screen
+              // with the notes' equal one, and two buttons of one tag throw the
+              // moment a page begins to move. Named here, on the button, where
+              // a tab added tomorrow cannot make it untrue.
+              heroTag: 'backlog-add',
               onPressed: () => _capture(provider),
               tooltip: l10n.backlogAddButton,
               child: const Icon(Icons.add),

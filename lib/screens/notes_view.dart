@@ -130,6 +130,10 @@ class _NotesViewState extends State<NotesView> {
               right: 16,
               bottom: 16,
               child: FloatingActionButton(
+                // Named rather than left the default, because the pile floats an
+                // equal button and the two are mounted in the same screen: see
+                // there for what two buttons of one tag do to a page transition.
+                heroTag: 'notes-add',
                 onPressed: _addNote,
                 tooltip: l10n.notesAddButton, // the icon's only name
                 child: const Icon(Icons.add),
