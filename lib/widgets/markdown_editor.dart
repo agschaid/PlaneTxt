@@ -764,6 +764,14 @@ class _MarkdownInputFormatter extends TextInputFormatter {
     return null;
   }
 
+  /// How far a body stands past the item it belongs to.
+  ///
+  /// Four is not a style: four spaces is what `MarkdownParser` reads as the
+  /// description of the item above it, and what `dedent` hands the renderer as
+  /// prose rather than as a monospaced code block. The indentation written here
+  /// is what a body is made of, not something to look at.
+  static const _bodyIndent = '    ';
+
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
@@ -772,21 +780,58 @@ class _MarkdownInputFormatter extends TextInputFormatter {
     final selection = oldValue.selection;
     if (!selection.isValid) return newValue;
     final text = oldValue.text;
-    // Only Enter typed at the cursor; a pasted block is left as it is.
-    if (newValue.text != text.replaceRange(selection.start, selection.end, '\n')) {
-      return newValue;
+    // Only Enter or a space typed at the cursor; a pasted block is left as it
+    // is, indentation, markers and all.
+    if (newValue.text == text.replaceRange(selection.start, selection.end, '\n')) {
+      return _entered(oldValue, newValue);
+    }
+    if (newValue.text ==
+        text.replaceRange(selection.start, selection.end, ' ')) {
+      return _spaced(oldValue, newValue);
+    }
+    return newValue;
+  }
+
+  /// Enter at the cursor of [text], which the caller has already checked leaves
+  /// [newValue] with a line break where the selection stood.
+  TextEditingValue _entered(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = oldValue.text;
+    final selection = oldValue.selection;
+    final lineStart = _lineStart(text, selection.start);
+    final line = text.substring(lineStart, selection.start);
+    final lineEnd = _lineEnd(text, selection.end);
+    // Whatever stands after the cursor on this line: a line whose end is really
+    // somewhere further right is a line being split, not one being finished, and
+    // the rules below are about finishing one.
+    final tail = text.substring(selection.end, lineEnd);
+    final item = _listItem(line);
+
+    if (item == null) {
+      // Not a list item, so a plain line - and a plain line that is indented is
+      // a line of a body, which wants to stay a body. The line carries its own
+      // indentation rather than a fixed four because a body under an indented
+      // item is indented further than that, and four typed once is worth more
+      // than four typed at the margin by accident.
+      //
+      // An empty indented line carries it too, which is where a body and a list
+      // part company on purpose: a blank line inside a body is the paragraph
+      // break the person left there, while an empty list item below is nothing at
+      // all. So Enter never leaves a body - the delete key does, and a space held
+      // down costs one keystroke either way.
+      final indent = line.substring(0, line.length - line.trimLeft().length);
+      if (indent.isEmpty) return newValue;
+      final carried = '\n$indent';
+      return TextEditingValue(
+        text: text.replaceRange(selection.start, selection.end, carried),
+        selection:
+            TextSelection.collapsed(offset: selection.start + carried.length),
+      );
     }
 
-    final lineStart = selection.start == 0
-        ? 0
-        : text.lastIndexOf('\n', selection.start - 1) + 1;
-    final nextBreak = text.indexOf('\n', selection.end);
-    final lineEnd = nextBreak < 0 ? text.length : nextBreak;
-    final item = _listItem(text.substring(lineStart, selection.start));
-    if (item == null) return newValue;
-
-    if (item.content.trim().isEmpty &&
-        text.substring(selection.end, lineEnd).trim().isEmpty) {
+    if (item.content.trim().isEmpty && tail.trim().isEmpty) {
       // Enter on an empty item: drop its marker, the list ends here.
       return TextEditingValue(
         text: text.replaceRange(lineStart, selection.end, ''),
@@ -800,6 +845,65 @@ class _MarkdownInputFormatter extends TextInputFormatter {
       selection:
           TextSelection.collapsed(offset: selection.start + inserted.length),
     );
+  }
+
+  /// A space typed at the cursor of [text].
+  ///
+  /// The keystroke that means a description rather than a second item: Enter
+  /// under a todo leaves its marker on the line, and a person who does not want
+  /// another todo types a space. That space is the whole instruction, so it is
+  /// spent on it - the marker and the space together become the body's
+  /// indentation, not a marker with a fifth space after it.
+  ///
+  /// Nothing is remembered to answer this: the line says it. A line that is a
+  /// marker with its trailing space and nothing else on it, a cursor at its end
+  /// and a space being typed, is the same situation whatever came before - the
+  /// marker Enter left, one typed out by hand a moment ago, or a marker that came
+  /// from the file. Any of those false and the formatter keeps its hands off,
+  /// which includes a marker still without its trailing space: that space is
+  /// being typed now, and a person writing a todo by hand must be allowed to.
+  TextEditingValue _spaced(TextEditingValue oldValue, TextEditingValue newValue) {
+    final text = oldValue.text;
+    final selection = oldValue.selection;
+    // A space arriving with a composition open - before it or on it, which is
+    // how Android's keyboard sends one while a word is still being put together
+    // - means a word, not the start of a block. Since the only change is this
+    // one character, a composition here can only be about the space itself or
+    // about a word the cursor has not left yet; neither is an instruction, and a
+    // substitution would eat a keystroke nobody could undo afterwards.
+    if (newValue.composing.isValid || oldValue.composing.isValid) {
+      return newValue;
+    }
+    final lineStart = _lineStart(text, selection.start);
+    final line = text.substring(lineStart, selection.start);
+    final item = _listItem(line);
+    if (item == null || item.content.trim().isNotEmpty) return newValue;
+    // A marker with its trailing space, which is what a carried one is: `- [ ]`
+    // without it is a person writing a marker with this very space, and taking it
+    // away from them is a todo that cannot be typed. The space that arrives after
+    // `- [ ] ` is the second one, and a second one means something else.
+    if (!line.endsWith(' ')) return newValue;
+    // The cursor has to stand at the line's end: a bare marker with its text
+    // still after the cursor is an item being edited, and its marker is wanted.
+    final tail = text.substring(selection.end, _lineEnd(text, selection.end));
+    if (tail.trim().isNotEmpty) return newValue;
+
+    final indent = line.substring(0, line.length - line.trimLeft().length);
+    // The marker goes and the body's indentation comes in; the space that asked
+    // for it is spent on the asking and does not come back as a fifth one.
+    final written = '$indent$_bodyIndent';
+    return TextEditingValue(
+      text: text.replaceRange(lineStart, selection.end, written),
+      selection: TextSelection.collapsed(offset: lineStart + written.length),
+    );
+  }
+
+  static int _lineStart(String text, int at) =>
+      at == 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
+
+  static int _lineEnd(String text, int at) {
+    final nextBreak = text.indexOf('\n', at);
+    return nextBreak < 0 ? text.length : nextBreak;
   }
 }
 

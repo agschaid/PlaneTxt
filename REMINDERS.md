@@ -465,37 +465,6 @@ If *faded* still reads wrong on a real palette, look at `themes/` before touchin
 this: `onSurfaceVariant` is the right role for a secondary line, and a palette that
 puts it too close to the surface is a palette problem, not a body problem.
 
-## The editor's Enter, and the block that starts with a space
-
-Asked for on 2026-12-18, two halves of one wish: writing a description under a
-todo should be something the keyboard does without hunting for spaces.
-
-`_MarkdownInputFormatter.formatEditUpdate` (`lib/widgets/markdown_editor.dart`)
-is the whole place: Enter typed at the caret carries the item's marker on
-(`item.next`, so `- @09:00 ` and `- [ ] ` continue themselves), and Enter on an
-empty item drops the marker, which the code says as *the list ends here*.
-
-  * **keep the indentation on a newline**: Enter at the end of a line that is
-    already indented - the second line of a description - starts its line at the
-    margin today, so a paragraph takes the space bar four times over. Carry the
-    line's own leading whitespace rather than a fixed four, and end the block the
-    same way the marker does: Enter on an empty indented line drops back to the
-    margin. The rule the file already has for a list is the rule a block wants.
-  * **a space after a carried marker starts the block**: the person who pressed
-    Enter under a todo and means a description rather than a second todo types a
-    space; that keystroke should turn `- [ ] ` into four spaces. Four is not a
-    style: four spaces is what `MarkdownParser` reads as a description, and what
-    `dedent` hands the renderer dedented rather than as a code block, so the
-    indentation typed here is the thing a body is made of and not decoration.
-  * the trick is knowing *the next keystroke* without remembering one. Ask the
-    line, not the past: the line so far is exactly the marker that Enter would
-    have inserted, the caret stands at its end, and the character being typed is
-    a space. Any of those false and the formatter keeps its hands off.
-  * Android's IME composes: a space arriving inside a composing region is a
-    person typing a word, not a person starting a block. Test with
-    `_MarkdownInputFormatter` directly rather than only through
-    `tester.enterText`, which does not compose.
-
 ## A right click on desktop is the long press
 
 The menu on a todo row is `onLongPress` (`daily_content_view.dart:317`), and

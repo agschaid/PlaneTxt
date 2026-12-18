@@ -299,6 +299,51 @@ void main() {
       await tester.pump();
     }
 
+    /// Type the space bar at the cursor of [text], as the keyboard sends it.
+    ///
+    /// [composing] is the region an input method says it is still putting
+    /// together, which is how Android marks a word it has not committed; the
+    /// plain `tester.enterText` cannot say this, and the space bar's second
+    /// meaning is exactly where the difference shows.
+    Future<void> pressSpace(WidgetTester tester, String text,
+        {int? cursor, TextRange? composing}) async {
+      final at = cursor ?? text.length;
+      await setValue(tester, text, cursor: at);
+      tester.testTextInput.updateEditingValue(TextEditingValue(
+        text: text.replaceRange(at, at, ' '),
+        selection: TextSelection.collapsed(offset: at + 1),
+        composing: composing ?? TextRange.empty,
+      ));
+      await tester.pump();
+    }
+
+    /// Type [word] at the cursor of [text] as one keystroke, which is what an
+    /// input method's completion is. The formatter's rules are about single
+    /// characters and let a word like this through untouched.
+    Future<void> pressWord(
+        WidgetTester tester, String text, String word) async {
+      await setValue(tester, text);
+      tester.testTextInput.updateEditingValue(TextEditingValue(
+        text: '$text$word',
+        selection: TextSelection.collapsed(offset: text.length + word.length),
+      ));
+      await tester.pump();
+    }
+
+    /// Delete [count] characters back from the cursor of [text], as the delete
+    /// key sends it: a deletion, which none of the formatter's rules speak about.
+    Future<void> pressDeleted(WidgetTester tester, String text, int count) async {
+      await setValue(tester, text);
+      tester.testTextInput.updateEditingValue(TextEditingValue(
+        text: text.substring(0, text.length - count),
+        selection: TextSelection.collapsed(offset: text.length - count),
+      ));
+      await tester.pump();
+    }
+
+    TextSelection caret(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.selection;
+
     testWidgets('Bold wraps the selection', (tester) async {
       await tester.pumpWidget(editor());
       await setValue(tester, 'a word', selectionStart: 2, cursor: 6);
@@ -378,6 +423,143 @@ void main() {
       await pressEnter(tester, '- @ Meeting\n- @ ');
 
       expect(editorText(tester), '- @ Meeting\n');
+    });
+
+    // The other half of the same wish: a description under a todo should be
+    // something a keyboard writes, not something built out of spaces while a
+    // thumb hunts for the space bar. Four spaces is what the parser reads as a
+    // body and what the renderer dedents into prose, so the rule below is about
+    // what a body is, not about tidiness.
+    testWidgets('Enter keeps the indentation of the line it was typed on',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '    the second line of a body');
+
+      expect(editorText(tester), '    the second line of a body\n    ');
+      expect(
+          caret(tester), TextSelection.collapsed(offset: editorText(tester).length),
+          reason: 'the caret stands on the new line, after its indentation');
+    });
+
+    testWidgets('a body deeper than four keeps the depth it was written at',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // A body under an indented item is indented past that item, and a rule
+      // that always wrote four would pull it back above the item it belongs to.
+      await pressEnter(tester, '      six spaces deep');
+
+      expect(editorText(tester), '      six spaces deep\n      ');
+    });
+
+    testWidgets('Enter on an empty indented line keeps the body',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // A blank line inside a body is the paragraph break the person left there,
+      // not the end of it - which is where a body and a list part company, since
+      // an empty item below is nothing at all.
+      await pressEnter(tester, '    a body\n    ');
+
+      expect(editorText(tester), '    a body\n    \n    ');
+      expect(caret(tester),
+          TextSelection.collapsed(offset: editorText(tester).length));
+    });
+
+    testWidgets('the delete key is what ends a body, and Enter obeys it',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '    a body');
+      expect(editorText(tester), '    a body\n    ');
+
+      // The spaces go, and the block with them: the indentation is the whole of
+      // the body's being a body, so deleting it is the only way out.
+      await pressDeleted(tester, editorText(tester), 4);
+      expect(editorText(tester), '    a body\n');
+
+      await pressEnter(tester, editorText(tester));
+      expect(editorText(tester), '    a body\n\n',
+          reason: 'at the margin Enter is a plain line break again');
+    });
+
+    testWidgets('Enter splits an indented line with its indentation on both',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // The rule the list already has, said about a body: both halves of a split
+      // keep standing where the line they came from stood.
+      await pressEnter(tester, '    one body', cursor: 10);
+
+      expect(editorText(tester), '    one bo\n    dy');
+    });
+
+    testWidgets('a space after a carried marker begins the body of the item',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // Enter carried the marker; the person does not want a second todo.
+      await pressEnter(tester, '- [ ] buy milk');
+      await pressSpace(tester, editorText(tester));
+
+      expect(editorText(tester), '- [ ] buy milk\n    ');
+      expect(caret(tester),
+          TextSelection.collapsed(offset: editorText(tester).length));
+    });
+
+    testWidgets('the space works under an event and under a number as well',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      await pressSpace(tester, '- @14:05 Dentist\n- @ ');
+      expect(editorText(tester), '- @14:05 Dentist\n    ');
+
+      await tester.pumpWidget(editor());
+      await pressSpace(tester, '1. one\n2. ');
+      expect(editorText(tester), '1. one\n    ');
+    });
+
+    testWidgets('the space that finishes a marker is only that space',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // `- [ ]` with no space after it is a person writing a marker with this
+      // very keystroke. Taking the space away would make a todo impossible to
+      // type by hand, which is a worse bug than the one the rule above cures.
+      await pressSpace(tester, '- [ ] buy milk\n- [ ]');
+
+      expect(editorText(tester), '- [ ] buy milk\n- [ ] ');
+    });
+
+    testWidgets('a space a marker still has to the right is only that space',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // The cursor stands after the marker of an item whose text goes on: this is
+      // an item being edited, and its marker is wanted.
+      await pressSpace(tester, '- [ ] buy', cursor: 6);
+
+      expect(editorText(tester), '- [ ]  buy');
+      expect(caret(tester), const TextSelection.collapsed(offset: 7));
+    });
+
+    testWidgets('a space inside a composition is a word, not a body',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // How Android's keyboard sends a space it is still composing. The
+      // substitution would eat a keystroke nobody could undo afterwards.
+      await pressSpace(tester, '- [ ] buy milk\n- [ ] ',
+          composing: const TextRange(start: 14, end: 21));
+
+      expect(editorText(tester), '- [ ] buy milk\n- [ ]  ');
+    });
+
+    testWidgets('Enter, space, a word: a body written without leaving the row',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      await pressEnter(tester, '- [ ] buy milk');
+      await pressSpace(tester, editorText(tester));
+      await pressWord(tester, editorText(tester), 'called the bank');
+      await pressEnter(tester, editorText(tester));
+
+      expect(editorText(tester), '- [ ] buy milk\n    called the bank\n    ');
+      // And it is a body where it stands: the four spaces are not decoration,
+      // they are what the parser reads as this todo's description.
+      final task = MarkdownParser.parseTasks(editorText(tester)).single;
+      expect(task.text, 'buy milk');
+      expect(task.description.trim(), 'called the bank');
     });
 
     testWidgets('a text mostly in Persian is edited right to left (#7)',
