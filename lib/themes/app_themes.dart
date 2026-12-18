@@ -335,17 +335,30 @@ class AppThemes {
   // balance from that. Substituting a colour that merely looks agreeable here
   // would be a different palette wearing this name.
   //
-  // What is chosen is which tone answers which Material role, and both themes
-  // answer it the same way down the ramp: the emphasised foreground is the tone
-  // at the far end of it from their background (`base02` on the light page,
-  // `base2` on the dark one), the quieter one a step nearer their background is
-  // the body text of a folded todo, and the next step is the outline of dates
-  // and dots. Measured, that leaves the text of a paragraph at 4.3 to 1 or
-  // better on either background, and the outline at 3.6, which is the bar for a
-  // mark that is not a paragraph. Choosing `base00` for the folded body instead
-  // - one step dimmer, which reads as if it ought to be the clearer - is 3.4 to
-  // 1 in the dark, the same unreadable quietness this app has been bitten by
-  // once already.
+  // What is chosen is which tone answers which role, and the set answers it: the
+  // ramp is read from its middle, where it keeps the ink, not from its two ends,
+  // which are its two backgrounds. The emphasised ink - a todo's line, a day of
+  // the calendar, the title of a screen - is `base1` on the dark page and
+  // `base02` on the light one; the body of a folded todo is the step nearer
+  // their background (`base0`, `base01`); dates and dots take the comment tone
+  // (`base00`). Measured, that leaves 4.1 to 1 or better for whatever is read as
+  // a paragraph, on either ground, and 3.4 at its quietest for a mark that is
+  // not one.
+  //
+  // `base2` and `base3` stay backgrounds. A title drawn in `base2` is 12.2 to 1
+  // of cream on near-black - the brightest stroke this palette can make, and it
+  // glows: it is the first thing a person notices, and it is a page turned
+  // upside down rather than ink. That costs something, and it is worth saying
+  // what: the difference between a body folded and a body open was one rung
+  // before and is a narrower one now, so the two are closer than they were.
+  //
+  // The light theme cannot make the same move, and not for want of trying: its
+  // usable rungs are `base02` at 12 to 1, `base01` at 4.99 and `base00` at 4.1,
+  // and there is nothing below that a paragraph could be written in. Dropping
+  // the emphasis a rung would put titles and folded bodies on the same tone and
+  // the bodies at 3.6 to 1 on a raised card - the same unreadable quietness this
+  // app has been bitten by once. The dark ramp has four rungs to the light's
+  // three, which is the whole of the asymmetry.
   //
   // One colour comes from outside the set: the black that writes text on an
   // accent. The set's own inks are too near the accents to carry it - white on
@@ -391,16 +404,16 @@ class AppThemes {
       error: Color(0xFFDC322F), // red
       onError: Color(0xFF000000),
       surface: Color(0xFF002B36), // base03
-      onSurface: Color(0xFFEEE8D5), // base2
+      onSurface: Color(0xFF93A1A1), // base1
       surfaceContainerHighest: Color(0xFF073642), // base02
-      onSurfaceVariant: Color(0xFF93A1A1), // base1
-      outline: Color(0xFF839496), // base0
+      onSurfaceVariant: Color(0xFF839496), // base0
+      outline: Color(0xFF657B83), // base00
     ),
     appBarTheme: const AppBarTheme(
       centerTitle: true,
       elevation: 0,
       backgroundColor: Color(0xFF073642), // base02
-      foregroundColor: Color(0xFFEEE8D5), // base2
+      foregroundColor: Color(0xFF93A1A1), // base1
     ),
   );
 }

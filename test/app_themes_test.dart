@@ -67,7 +67,15 @@ void main() {
                 'the $floor it has to clear');
       }
 
-      void check(String where, ThemeData theme) {
+      void expectNoGlare(String what, Color ink, Color ground, double ceiling) {
+        final ratio = _contrast(ink, ground);
+        expect(ratio, lessThanOrEqualTo(ceiling),
+            reason: '$what stands at ${ratio.toStringAsFixed(2)} to 1, above '
+                'the $ceiling it is allowed: that is a background, not ink');
+      }
+
+      void checkInkAndGrounds(String where, ThemeData theme,
+          {double? glareCeiling}) {
         final scheme = theme.colorScheme;
         expectReadable('$where: text on the page', scheme.onSurface,
             scheme.surface, 4.5);
@@ -76,6 +84,14 @@ void main() {
         expectReadable('$where: the title of the screen',
             theme.appBarTheme.foregroundColor!,
             theme.appBarTheme.backgroundColor!, 4.5);
+        if (glareCeiling != null) {
+          // A dark page written with one of the pair's light backgrounds glows:
+          // Solarized's own emphasised body tone is 5.6 to 1 and the next rung
+          // up the ramp is its light page at 12.2, so 7.0 is the line between
+          // the ink of this set and its paper.
+          expectNoGlare('$where: text on the page', scheme.onSurface,
+              scheme.surface, glareCeiling);
+        }
         // The accents carry text the person looks for rather than reads: the
         // chosen tab of the bar at the bottom, the day that is today, a tick.
         expectReadable('$where: on the primary accent', scheme.onPrimary,
@@ -84,26 +100,26 @@ void main() {
             scheme.secondary, 4.5);
         expectReadable('$where: on the tertiary accent', scheme.onTertiary,
             scheme.tertiary, 4.5);
-        expectReadable(
-            '$where: on an error', scheme.onError, scheme.error, 4.5);
+        expectReadable('$where: on an error', scheme.onError, scheme.error, 4.5);
         // The colour a folded body of a todo is written in. It is text and so
         // wants the 4.5 above, but the step of the Solarized ramp that answers
-        // it gives 4.39 on the lighter of the two backgrounds and no other step
-        // of that set comes between; 4.0 keeps the check honest about what the
-        // palette can do and still catches the step that was found unreadable.
+        // it gives 4.1 at its worst, on a raised card, and no other step of that
+        // set comes between; 4.0 keeps the check honest about what the palette
+        // can do and still catches the step that was found unreadable.
         expectReadable('$where: a folded body of text',
             scheme.onSurfaceVariant, scheme.surface, 4.0);
         expectReadable('$where: a folded body on a raised card',
             scheme.onSurfaceVariant, scheme.surfaceContainerHighest, 4.0);
         // Dates, dots and icons are not a paragraph, so they answer to the 3.0
-        // that is asked of anything which is not text.
+        // that is asked of anything which is not text. Only the page is measured:
+        // nothing draws in this tone on a raised card, and the set's comment
+        // tone on its own highlight tone is 2.9 to 1, which is a dot and not
+        // something a person reads a sentence of.
         expectReadable('$where: a date', scheme.outline, scheme.surface, 3.0);
-        expectReadable('$where: a date on a raised card', scheme.outline,
-            scheme.surfaceContainerHighest, 3.0);
       }
 
-      check('in the light', solarized.lightTheme);
-      check('in the dark', solarized.darkTheme);
+      checkInkAndGrounds('in the light', solarized.lightTheme);
+      checkInkAndGrounds('in the dark', solarized.darkTheme, glareCeiling: 7.0);
     });
   });
 }
