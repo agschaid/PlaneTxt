@@ -587,3 +587,95 @@ What to look at before writing it:
     quick add that invents a fourth shape of line is a shape the ICS importer,
     the cli and the widget all have to be told about. Prefer a mark the parser
     knows.
+
+## A folded body is faded: already built, and where to tune it
+
+Wanted on 2026-12-18, and landed the same morning in `lib/widgets/body_markdown.dart`:
+a body with something hidden under it is `onSurfaceVariant`, and the first line
+changes colour with the rest of it rather than staying bold-while-the-tail-fades;
+once opened the whole of it is `onSurface`. The chevron is `onSurface` too, because
+a mark in a faded colour is a mark that says it is not there. Both thresholds and
+both colours are arguments in that one file (`foldFrom`, the two roles), so the
+difference between a day and the pile is a number rather than a second design.
+
+If *faded* still reads wrong on a real palette, look at `themes/` before touching
+this: `onSurfaceVariant` is the right role for a secondary line, and a palette that
+puts it too close to the surface is a palette problem, not a body problem.
+
+## The editor's Enter, and the block that starts with a space
+
+Asked for on 2026-12-18, two halves of one wish: writing a description under a
+todo should be something the keyboard does without hunting for spaces.
+
+`_MarkdownInputFormatter.formatEditUpdate` (`lib/widgets/markdown_editor.dart`)
+is the whole place: Enter typed at the caret carries the item's marker on
+(`item.next`, so `- @09:00 ` and `- [ ] ` continue themselves), and Enter on an
+empty item drops the marker, which the code says as *the list ends here*.
+
+  * **keep the indentation on a newline**: Enter at the end of a line that is
+    already indented - the second line of a description - starts its line at the
+    margin today, so a paragraph takes the space bar four times over. Carry the
+    line's own leading whitespace rather than a fixed four, and end the block the
+    same way the marker does: Enter on an empty indented line drops back to the
+    margin. The rule the file already has for a list is the rule a block wants.
+  * **a space after a carried marker starts the block**: the person who pressed
+    Enter under a todo and means a description rather than a second todo types a
+    space; that keystroke should turn `- [ ] ` into four spaces. Four is not a
+    style: four spaces is what `MarkdownParser` reads as a description, and what
+    `dedent` hands the renderer dedented rather than as a code block, so the
+    indentation typed here is the thing a body is made of and not decoration.
+  * the trick is knowing *the next keystroke* without remembering one. Ask the
+    line, not the past: the line so far is exactly the marker that Enter would
+    have inserted, the caret stands at its end, and the character being typed is
+    a space. Any of those false and the formatter keeps its hands off.
+  * Android's IME composes: a space arriving inside a composing region is a
+    person typing a word, not a person starting a block. Test with
+    `_MarkdownInputFormatter` directly rather than only through
+    `tester.enterText`, which does not compose.
+
+## A right click on desktop is the long press
+
+The menu on a todo row is `onLongPress` (`daily_content_view.dart:317`), and
+nothing in `lib/` listens to `onSecondaryTap` or `onSecondaryTapDown` at all: a
+mouse has no long press, so on desktop the menu behind the long press is behind
+nothing. Same callback, `onSecondaryTap`, on the widget that already has the long
+press - a `GestureDetector` or an `InkWell` takes it directly. Two things to
+notice while in there: a right click should not ink the row the way a left click
+does, and `preferences_screen.dart:260` hides the debug tools behind a long press
+too, so decide whether that becomes a right click as well or stays unreachable on
+a desktop by accident.
+
+## Two buttons in the backlog's header that do not say what they do
+
+  * `Icons.edit_note` for "Edit the file", where the day and the note list use
+    plain `Icons.edit` for the same act of opening an editor
+    (`calendar_view.dart:218` and `:355`, `note_list_item.dart:116`). One glyph
+    for one act; pick `Icons.edit` unless the note-shaped pencil is saying
+    something about *which* file opens.
+  * **what "Retry" does**: `provider.refresh`, which reads the pile's file again.
+    On the screen for a file that could not be read it is the only way out and
+    reads correctly. In the header it sits there when nothing has gone wrong,
+    with the word "Retry" on it, which invites the question - and it is not a
+    retry, it is a re-read: the answer to "a shell wrote to the file and the
+    monitor has not noticed yet", which is a real thing that happens all day to a
+    pile kept outside the days' folder. Give it a word of its own (*read the file
+    again*) in a key of its own rather than borrowing `commonRetry`, whose
+    meaning is "the thing that failed, once more".
+
+## A button to rebuild the notes' cache
+
+`NoteFileProvider.loadNoteFiles` already takes `forceReload: true`, and the app
+already asks for it in exactly one place - a storage folder being switched, in
+`storage_section.dart:605`, where the caches hold the folder that was just left
+behind. Nothing on screen asks for it at any other time, so a cache that has
+started to lie (a note renamed or deleted by another program, a `.md` file that
+stopped showing when `notes.includeReadOnly` moved, a list that missed a folder a
+sync tool filled while the app slept) is answered by restarting the app, which is
+not said anywhere and is not a thing a person will guess.
+
+A Settings button in `content_section.dart` - *rebuild the notes list* - calling
+`loadNoteFiles(forceReload: true)` is the change: the provider already reports the
+wait (`cacheProgressDone` / `cacheProgressTotal`, and the "building cache" banner
+the first run shows), so the button has nothing new to build around. Say what it
+is for in one line under it, since a person presses it only when something looks
+missing: it reads every file again rather than trusting what was remembered.
