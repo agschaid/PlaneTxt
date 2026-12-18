@@ -292,17 +292,34 @@ counts is reported as a bug within a day, and the setting that moved the pile ou
 of earshot is usually the answer, which is why the warning is said before the save
 and left as a `visibility_off` mark on the tile afterwards.
 
-Four things about the folded bodies are decisions rather than accidents, and
+Five things about the folded bodies are decisions rather than accidents, and
 worth knowing before changing them: **only a todo has one**, because the line
 under an idea is an idea and counted — a fold that gathered an idea's indented
-lines would be a rule that stops counting them; the opened lines are shown
-**verbatim, indentation included**, not rendered as Markdown, because that
-indentation is the very thing making them a body of that todo; a row is **open or
+lines would be a rule that stops counting them; a body is **rendered, and handed
+to the renderer dedented**, which is the corrected version of an earlier note
+here that said *verbatim, indentation included* — four spaces are an indented
+code block to Markdown, so the file's own lines handed over as they stand come
+back as a block of monospace, and what survives the dedent is the relative
+indentation, which is the part that was ever saying one line sits inside another.
+`BacklogLine.body` is still what a write checks and a fold is keyed on; only the
+text a reader is handed is dedented, and `bodyText` is that. So the row renders,
+the editor holds the file, and *find it in the file* is the bridge: two views, two
+truths, and a screen that renders is not a screen that lies; a row is **open or
 shut by its words and its body**, never by its index, for the same reason a jump
 to a line looks for its words — a line piped in at the top moves every row down;
-and **the body has its own tap**, the row keeping the menu it has always had, so
-the open question below about a row tap being the jump stays open rather than
-being settled by a fold.
+and **the whole body is one tap target**, the row keeping the menu it always had,
+so the open question below about a row tap being the jump stays open rather than
+being settled by a fold. A link inside a body is the one part that answers to
+itself, which costs nothing: its recognizer sits deeper and takes the gesture.
+
+One widget, `lib/widgets/body_markdown.dart`, does the body of a pile todo and
+the description of a day's task or event, so the day got the fold too — at its
+own threshold. The pile folds a body of two lines because it is forty rows to run
+the eye down; a day waits for four, because a day is six lines a person came to
+read and the tail of a short description is the part worth reading. A day's fold
+answers to itself in the row (`FoldableBody`), and shuts when the description
+under it is no longer the one it was asked about, since a day's rows are matched
+with their widgets by where they stand.
 
 ### The revision: two kinds of line, and no third
 

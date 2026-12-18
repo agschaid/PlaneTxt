@@ -460,8 +460,10 @@ void main() {
       writePile(piled);
       await pumpBacklog(tester);
       final theme = Theme.of(tester.element(find.byType(BacklogView)));
-      Color shown() =>
-          tester.widget<InlineMarkdown>(find.byType(InlineMarkdown)).style!.color!;
+      Color shown() => tester
+          .widget<InlineMarkdown>(find.byType(InlineMarkdown))
+          .style!
+          .color!;
 
       // Faded while something of it is hidden, and legible once a person has
       // asked to read the whole of it.

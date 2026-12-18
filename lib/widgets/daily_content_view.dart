@@ -422,11 +422,12 @@ class _TextSection extends StatelessWidget {
   }
 }
 
-/// What an item holds under its first line: the smaller, dimmer text the day
-/// view uses for it: the shared body widget, rendered whole. Nothing is folded
-/// here, because a day is six lines a person comes to read rather than forty a
-/// person works off, and the tail of a short description is the part worth
-/// reading. The pile folds the same widget.
+/// What an item holds under its first line: the smaller text the day view uses
+/// for it, which is the same widget the pile uses for a todo's body. A day folds
+/// only what is long: a line or two of description is the part a person came to
+/// read and stands as it always did, while a paragraph under an event is a
+/// paragraph and pushes the todos below it off the screen. Where the pile folds
+/// at the second line of a body of forty, a day waits for the fourth.
 class _Description extends StatelessWidget {
   final String data;
 
@@ -436,7 +437,8 @@ class _Description extends StatelessWidget {
   const _Description({required this.data, this.done = false});
 
   @override
-  Widget build(BuildContext context) => BodyMarkdown(data: data, done: done);
+  Widget build(BuildContext context) =>
+      FoldableBody(data: data, done: done, foldFrom: 4);
 }
 
 class _SectionContainer extends StatelessWidget {

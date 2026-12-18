@@ -571,12 +571,10 @@ class _LineTileState extends State<_LineTile> {
                         style: (isIdea
                                 ? theme.textTheme.bodyLarge
                                 : theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant))
+                                    color: theme.colorScheme.onSurfaceVariant))
                             ?.copyWith(
-                                decoration: done
-                                    ? TextDecoration.lineThrough
-                                    : null),
+                                decoration:
+                                    done ? TextDecoration.lineThrough : null),
                       ),
                       // What is written under the todo, rendered as the day
                       // renders it - one line of it shown, the rest behind a tap

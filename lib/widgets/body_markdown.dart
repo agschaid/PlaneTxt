@@ -154,6 +154,17 @@ class FoldableBody extends StatefulWidget {
 class _FoldableBodyState extends State<FoldableBody> {
   bool _open = false;
 
+  /// A body that is not the body this answer was given for is a body this answer
+  /// says nothing about: shut, and let it be opened again on what it says now.
+  /// A day's rows are matched with their widgets by where they stand, so a line
+  /// taken out of a day would otherwise leave the next one's fold standing open
+  /// on words it never was asked about.
+  @override
+  void didUpdateWidget(FoldableBody old) {
+    super.didUpdateWidget(old);
+    if (old.data != widget.data) _open = false;
+  }
+
   @override
   Widget build(BuildContext context) => BodyMarkdown(
         data: widget.data,

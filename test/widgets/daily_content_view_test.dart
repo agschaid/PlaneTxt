@@ -337,6 +337,63 @@ void main() {
     expect(checkbox('buy milk').dx,
         lessThan(tester.getCenter(find.text('buy milk')).dx));
   });
+
+  group('a long description folds, a short one does not', () {
+    testWidgets('a day waits for a paragraph before it hides anything',
+        (tester) async {
+      File('${tempDir.path}/Org/dailies/$date.md')
+          .writeAsStringSync('# Events\n'
+              '- @09:00 Standup\n'
+              '  the room is booked for nine\n'
+              '  bring the printouts from yesterday\n'
+              '  it is in the corner behind the printer\n'
+              '  and someone has to lock up afterwards\n'
+              '- @11:00 Review\n'
+              '  one line of description\n');
+      await pumpDay(tester);
+
+      // The short description is exactly what it always was: all of it, and
+      // nothing to tap. A day of lines like this one is a day read top to bottom.
+      expect(find.text('one line of description'), findsOneWidget);
+      // The paragraph shows its first line and keeps the rest, so the hour below
+      // it is on the screen instead of a screenful further down.
+      expect(find.text('the room is booked for nine'), findsOneWidget);
+      expect(find.textContaining('lock up afterwards'), findsNothing);
+      // One mark for the whole day, and it belongs to the paragraph.
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    });
+
+    testWidgets('the whole of it opens, and the row under it is undisturbed',
+        (tester) async {
+      File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync('# Todos\n'
+          '- [ ] Call the plumber\n'
+          '  the number is in the drawer\n'
+          '  she takes cash only\n'
+          '  she answers after nine\n'
+          '  the invoice goes to the office\n');
+      await pumpDay(tester);
+
+      // A day's todo row answers to its checkbox: the body's own tap is deeper in
+      // the tree and does not reach the row, or reading a description would tick
+      // the thing it describes.
+      await tester.tap(find.text('the number is in the drawer'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('the invoice goes to the office'),
+          findsOneWidget);
+      expect(toggles, isEmpty);
+
+      await tester.tap(find.textContaining('the invoice goes to the office'));
+      await tester.pumpAndSettle();
+      expect(
+          find.textContaining('the invoice goes to the office'), findsNothing);
+      expect(toggles, isEmpty);
+
+      // And the row itself is a row still.
+      await tester.tap(find.text('Call the plumber'));
+      await tester.pump();
+      expect(toggles, [(text: 'Call the plumber', done: true)]);
+    });
+  });
 }
 
 /// The direction [text] is laid out in.
