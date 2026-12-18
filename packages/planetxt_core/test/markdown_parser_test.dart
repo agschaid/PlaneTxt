@@ -296,6 +296,14 @@ free text line
       expect(MarkdownParser.isTodoLine('- x'), isFalse);
     });
 
+    test('isDoneTodoLine', () {
+      expect(MarkdownParser.isDoneTodoLine('- [x] x'), isTrue);
+      expect(MarkdownParser.isDoneTodoLine('- [X] x'), isTrue);
+      expect(MarkdownParser.isDoneTodoLine('  - [x] x'), isTrue);
+      expect(MarkdownParser.isDoneTodoLine('- [ ] x'), isFalse);
+      expect(MarkdownParser.isDoneTodoLine('- x'), isFalse);
+    });
+
     test('isEventLine', () {
       expect(MarkdownParser.isEventLine('- @10:00 x'), isTrue);
       expect(MarkdownParser.isEventLine('- 10:00 x'), isFalse);

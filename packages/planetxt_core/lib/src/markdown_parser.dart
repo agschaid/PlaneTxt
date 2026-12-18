@@ -12,6 +12,9 @@ class MarkdownParser {
   static final RegExp todoLine =
       RegExp(r'^\s*[-*+]\s*\[\s*[xX\s]\s*\]');
 
+  /// Matches a todo line whose box is ticked.
+  static final RegExp doneTodoLine = RegExp(r'^\s*[-*+]\s*\[\s*[xX]\s*\]');
+
   /// Matches a todo line that has text. Group 1 is the checkbox content
   /// (`x`, `X` or whitespace), group 2 is the task text.
   static final RegExp _todoLineWithText =
@@ -70,6 +73,12 @@ class MarkdownParser {
 
   /// True if [line] is a markdown todo (checked or unchecked).
   static bool isTodoLine(String line) => todoLine.hasMatch(line);
+
+  /// True if [line] is a todo whose box is ticked. A pile counts a ticked todo
+  /// a todo - written down and done is dealt with, and it is still not a
+  /// thought to wonder at - while a listing that speaks of what is left to do
+  /// wants these apart from the rest.
+  static bool isDoneTodoLine(String line) => doneTodoLine.hasMatch(line);
 
   /// True if [line] is an event line — a bullet followed by `@HH:MM`, or by
   /// `@ ` for an event that runs the whole day.
