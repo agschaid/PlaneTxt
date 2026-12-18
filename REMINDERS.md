@@ -396,6 +396,12 @@ names two of three things is a promise about the wrong scope.
 
 **Later, when the core stands:**
 
+  * **chapters**: the headers of the file, taken seriously. Asked for on
+    2026-12-18 as the way the pile is going to be organised - `# Wedding`,
+    `# Garden`, whatever the file's owner writes - rather than as one flat list
+    of everything with no day. Wanted: to fold a chapter, to move a task to a
+    chapter, and to make a new one. The two header wishes further down belong to
+    this and are the same feature seen from the row;
   * promote *and* schedule in one action, for the idea whose day is obvious the
     moment it is read. Held back on purpose: reading the line is the point of
     promoting it, and a shortcut that skips the reading turns raw ideas into
@@ -448,15 +454,17 @@ Asked for on 2026-12-18 as a bug - *in the picker the week starts on Monday* -
 and the bug is the disagreement rather than either answer: two widgets ask two
 different questions, and a third place answers in code.
 
-  * `TableCalendar` in `calendar_view.dart` is never given `startingDayOfWeek`,
-    and table_calendar defaults it to `StartingDayOfWeek.sunday`. The month grid
-    and its row of weekday initials begin on Sunday.
+  * `TableCalendar` in `calendar_view.dart` is given `startingDayOfWeek:
+    StartingDayOfWeek.monday`, hard, since `1ab40e8` - a commit about storage
+    paths, which is to say the calendar answers Monday by accident rather than by
+    a decision anybody made about a calendar.
   * `showDatePicker` - the day's own picker, and the postpone picker the backlog's
     tab reuses - takes its first column from the *locale*:
     `localizations.firstDayOfWeekIndex` in `flutter/lib/src/material/date_picker.dart`,
     which is CLDR's answer for the language being shown. For a French or German
-    locale that is Monday. This Flutter's `showDatePicker` has no
-    `firstDayOfWeek` argument to pass.
+    locale that is Monday; for English it is Sunday, and an English app on a
+    Monday calendar is the disagreement that was reported. This Flutter's
+    `showDatePicker` has no `firstDayOfWeek` argument to pass.
   * A third answer, in code: `week_review.dart` finds a week's Monday by hand
     (`day.weekday - 1`), and the week review and the carry-over windows are built
     on it. A setting that reaches the two widgets and not this one moves the
@@ -471,12 +479,13 @@ week's window all start on. Two things to decide first:
     already lives, in the device's own settings with a field in Settings. The
     argument for the conf is the person with three devices who wants one Monday on
     all three; the argument against is a synced conf moving their calendar.
-  * what the default answers when nothing is set. `sunday` keeps the calendar as
-    it reads today; `monday` keeps the picker and the week review as they read
-    today; `locale`, answering what CLDR says, is the third and the one that makes
-    all three agree without asking anybody, which is what a default is for.
-    Whoever is chosen, one widget changes its answer for existing folders, and the
-    CHANGELOG owes that a sentence.
+  * what the default answers when nothing is set. `monday` keeps the calendar and
+     the week review exactly as they read today and moves only the picker of a
+     locale that says Sunday; `sunday` moves two of the three; `locale`, answering
+     what CLDR says, is the third and the one that makes all three agree without
+     asking anybody, which is what a default is for. Whoever is chosen, some widget
+     changes its answer for existing folders, and the CHANGELOG owes that a
+     sentence.
 
 How each is reached:
 
