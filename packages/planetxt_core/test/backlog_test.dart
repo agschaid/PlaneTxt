@@ -37,14 +37,14 @@ void main() {
 
     test('a line is an idea whatever the rest of the file is doing', () {
       final file = [
-        '# Inbox',                       // structure
+        '# Inbox', // structure
         '',
-        'Book the train',                // an idea
-        '- [ ] Pay the invoice',         // a todo
+        'Book the train', // an idea
+        '- [ ] Pay the invoice', // a todo
         '  27.12.2026 - wire it',
         '',
-        '  0171 222 3333',               // the todo's second paragraph: its own
-        '- ! a log of something',        // no todo, so an idea
+        '  0171 222 3333', // the todo's second paragraph: its own
+        '- ! a log of something', // no todo, so an idea
       ].join('\n');
       // The blank line does not end a description: a body that runs over more
       // than one paragraph is what the day reads under a todo, and the backlog
@@ -136,8 +136,8 @@ void main() {
       // to pipe in indented text hides its own lines in a body that is not
       // there.
       expect(_ideas('# Status\n  an idea'), ['1:  an idea']);
-      expect(_ideas('a line\n  another line'),
-          ['0:a line', '1:  another line']);
+      expect(
+          _ideas('a line\n  another line'), ['0:a line', '1:  another line']);
     });
   });
 
@@ -225,20 +225,20 @@ void main() {
 
     test('the whole file read at once, as the monitor hands it over', () {
       final file = [
-        '# Inbox',                          // 0  structure
-        '',                                 // 1
-        'Book the train home',              // 2  an idea
-        '',                                 // 3
-        '- [ ] Pay the invoice',            // 4  a todo
-        '  27.12.2026 - wire it',           // 5  its body
-        '',                                 // 6
-        '  0171 222 3333',                  // 7  the body's second paragraph
-        '- & found a good biography',       // 8  no todo, so an idea
-        '  worth reading twice',            // 9  and so is what stands under it
-        '@misc whatever the mail gave me',  // 10 an idea
-        '',                                 // 11
-        '## Someday',                       // 12 structure
-        '- [ ] Learn to sail',              // 13 a todo
+        '# Inbox', // 0  structure
+        '', // 1
+        'Book the train home', // 2  an idea
+        '', // 3
+        '- [ ] Pay the invoice', // 4  a todo
+        '  27.12.2026 - wire it', // 5  its body
+        '', // 6
+        '  0171 222 3333', // 7  the body's second paragraph
+        '- & found a good biography', // 8  no todo, so an idea
+        '  worth reading twice', // 9  and so is what stands under it
+        '@misc whatever the mail gave me', // 10 an idea
+        '', // 11
+        '## Someday', // 12 structure
+        '- [ ] Learn to sail', // 13 a todo
       ].join('\n');
       // Line 9 is the one worth pausing on: it is indented, and it is under
       // nothing that counts. A note holds no body here, because a note is no
@@ -298,7 +298,91 @@ void main() {
         '1:- [ ] book the train',
         '4:- [x] written down and done',
       ]);
-      expect(_ideas(file), ['0:a thought', '3:>> - [ ] a hiding that hides nothing']);
+      expect(_ideas(file),
+          ['0:a thought', '3:>> - [ ] a hiding that hides nothing']);
+    });
+  });
+
+  group('what a line carries with it', () {
+    /// The bodies the reading attached, the same way the file's lines are
+    /// written down elsewhere here: joined so that one expectation shows both
+    /// what was taken and how it was kept.
+    List<String> bodies(String content) => Backlog.read(content)
+        .todos
+        .map((t) => '${t.line}:${t.body.join('|')}')
+        .toList();
+
+    test('a todo comes with what is indented under it', () {
+      final file = [
+        '- [ ] Call the plumber',
+        '    the number is in the drawer',
+        '    she takes cash only',
+        '- [ ] Pay the invoice',
+      ].join('\n');
+      // Kept as the file has them, indentation and all: the reach is the
+      // file's own, and a screen that showed those lines with the indentation
+      // filed away would be showing something the file does not say.
+      expect(bodies(file), [
+        '0:    the number is in the drawer|    she takes cash only',
+        '3:',
+      ]);
+    });
+
+    test('a todo with nothing under it carries nothing', () {
+      expect(
+          Backlog.read('- [ ] Pay the invoice').todos.single.hasBody, isFalse);
+      expect(bodies('- [ ] Pay the invoice'), ['0:']);
+    });
+
+    test('spacing is left where the reach left it', () {
+      // The blank between a todo and its first paragraph is part of what is
+      // written under it, so a screen that wants the line to show has to look
+      // for the first one that says something. The spacing *after* the body is
+      // no part of it - the reach ends at the last line of the description -
+      // so a body is never made of nothing but spacing, which is why a row can
+      // ask [BacklogLine.hasBody] before offering to open something.
+      final file = '- [ ] Call the plumber\n\n    cash only\n\n\n';
+      final todo = Backlog.read(file).todos.single;
+      expect(todo.body, ['', '    cash only']);
+      expect(todo.hasBody, isTrue);
+
+      expect(Backlog.read('- [ ] Call the plumber\n   \n').todos.single.body,
+          isEmpty);
+      expect(
+          Backlog.read('- [ ] Call the plumber\n   \n').todos.single.hasBody,
+          isFalse);
+    });
+
+    test('an idea carries nothing, whatever stands under it', () {
+      // The line under an idea is an idea, so it comes along in the list
+      // beside it rather than tucked under it. Only a todo's indented lines are
+      // its own, and only a todo has anything to open.
+      final file = 'a thought\n  written under it';
+      final reading = Backlog.read(file);
+      expect(reading.ideas.map((i) => i.body), everyElement(isEmpty));
+      expect(reading.ideas.map((i) => i.hasBody), [false, false]);
+      expect(reading.todos, isEmpty);
+    });
+
+    test('the body is not counted, and is not a line of the file either', () {
+      final file = '- [ ] Call the plumber\n    the number is in the drawer\n';
+      final reading = Backlog.read(file);
+      expect(reading.ideaCount, 0);
+      expect(reading.todos.single.body, ['    the number is in the drawer']);
+    });
+
+    test('a body the file took back leaves with the reading that read it', () {
+      // A row holds the body its reading found. That is the point of carrying
+      // it: nothing looks in the file again behind the row's back, so a line
+      // piped in above shifts the rows and their bodies together.
+      final file = '- [ ] Call the plumber\n    cash only\n- [ ] Pay\n';
+      final before = Backlog.read(file).todos.first;
+      final after = Backlog.read('an idea\n$file').todos.first;
+      expect(before.body, ['    cash only']);
+      expect(after.body, ['    cash only'],
+          reason: 'the body came along with the row through a read of a file '
+              'that has grown a line above it');
+      expect(after.line, before.line + 1);
     });
   });
 
@@ -307,7 +391,8 @@ void main() {
       expect(Backlog.markTodo('Call the plumber'), '- [ ] Call the plumber');
       // Indentation is the line's place in the file, and a mark written at
       // the margin would move it out from under whatever it belongs to.
-      expect(Backlog.markTodo('  Call the plumber'), '  - [ ] Call the plumber');
+      expect(
+          Backlog.markTodo('  Call the plumber'), '  - [ ] Call the plumber');
     });
 
     test('a bullet it already carries is kept', () {
@@ -323,7 +408,8 @@ void main() {
       // Two marks on one line mean nothing, and the mark it has belongs to
       // whoever wrote it: taking a note to a day that reads `&` is the way to
       // deal with such a line, not overwriting it here.
-      expect(Backlog.markTodo('- & found a biography'), '- & found a biography');
+      expect(
+          Backlog.markTodo('- & found a biography'), '- & found a biography');
       expect(Backlog.markTodo('- ! fixed the gate'), '- ! fixed the gate');
       expect(Backlog.markTodo('- @09:30 standup'), '- @09:30 standup');
       // A todo is already the thing being asked for.
@@ -380,8 +466,7 @@ void main() {
     test('nothing is held by a line the file no longer has', () {
       // A screen asks about the pile it read; the file has since been written
       // short. Answering with no lines is how the write learns to stop.
-      expect(
-          Backlog.blockOf('one', const BacklogLine(line: 4, text: 'gone')),
+      expect(Backlog.blockOf('one', const BacklogLine(line: 4, text: 'gone')),
           isEmpty);
     });
 

@@ -14,7 +14,30 @@ class BacklogLine {
   /// the line it is about to change.
   final String text;
 
-  const BacklogLine({required this.line, required this.text});
+  /// What is written under the line, the lines themselves and none of them
+  /// this one: the reach [read] stepped over with it.
+  ///
+  /// Only a todo has a body, because only a todo's indented lines are its own -
+  /// the line under an idea is an idea, and [read] lists it beside this. So an
+  /// idea's answer is always empty, and a screen that folds a body has something
+  /// to fold exactly where the rule says a body is.
+  ///
+  /// It travels with the line rather than being looked up from the file again:
+  /// a row's body is read with the row, so a line piped in above cannot leave a
+  /// screen holding a body that belongs to the thought below the one it shows.
+  final List<String> body;
+
+  /// Whether anything is written under this line, which is what a row asks
+  /// when it decides whether to say *there is more here*. Spacing is no answer:
+  /// the reach that ends a body ends past the blank lines before the next line
+  /// of the file, and a row that offered to open them would open on nothing.
+  bool get hasBody => body.any((line) => line.trim().isNotEmpty);
+
+  const BacklogLine({
+    required this.line,
+    required this.text,
+    this.body = const [],
+  });
 }
 
 /// What reading a backlog file answered: the ideas nobody has turned into
@@ -114,8 +137,9 @@ class Backlog {
     return path ?? StoragePath.within(dailiesFolder, defaultFileName);
   }
 
-  /// Which lines of [content] are ideas, and which are todos with no day. See
-  /// the class comment for the rule and for what it takes on.
+  /// Which lines of [content] are ideas, and which are todos with no day, each
+  /// with what stands under it. See the class comment for the rule and for what
+  /// it takes on.
   static BacklogReading read(String content) {
     final lines = MarkdownParser.splitLines(content);
     final ideas = <BacklogLine>[];
@@ -125,8 +149,15 @@ class Backlog {
       if (line.trim().isEmpty || MarkdownParser.headerLine.hasMatch(line)) {
         i++; // spacing, or structure
       } else if (MarkdownParser.isTodoLine(line)) {
-        todos.add(BacklogLine(line: i, text: line));
-        i = MarkdownParser.ownBlockEnd(lines, i); // the todo, and its body
+        final end = MarkdownParser.ownBlockEnd(lines, i);
+        // The body comes along with the todo. The reach was already taken to
+        // know where the next line of the file begins, so this costs nothing to
+        // say here and a good deal to ask again line by line later: a screen
+        // showing what waits under each of forty todos would otherwise read the
+        // file forty times over.
+        todos.add(
+            BacklogLine(line: i, text: line, body: lines.sublist(i + 1, end)));
+        i = end;
       } else {
         ideas.add(BacklogLine(line: i, text: line));
         i++;
