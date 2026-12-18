@@ -98,8 +98,7 @@ void main() {
     test('a pattern that does not compile is kept and says nothing', () async {
       themeFile.writeAsStringSync('dark\n');
       final provider = await opened();
-      await provider.setThemeModeRegex('(');
-      await provider.setThemeModeFile(themeFile.path);
+      await provider.setThemeFileRule(regex: '(', path: themeFile.path);
 
       // Kept rather than refused: the field is where a broken pattern is caught,
       // with the words still in front of the person who wrote them.
@@ -165,13 +164,32 @@ void main() {
       final provider = await opened(prefsValues: rule());
       expect(provider.effectiveThemeMode, ThemeMode.dark);
 
-      await provider.setThemeModeTrigger(dark: false);
+      await provider.setThemeFileRule(dark: false);
 
       expect(provider.themeModeTriggerIsDark, isFalse);
       expect(SharedPrefsService.instance
           .getBool(AppConstants.themeModeTriggerKey), isFalse);
       // The answer the file gave is untouched; only what it means has moved, so
       // a theme can change from a settings row alone.
+      expect(provider.effectiveThemeMode, ThemeMode.light);
+    });
+
+    test('a trigger saved beside the rule it already has asks nothing again',
+        () async {
+      // The dialog writes all three parts whatever moved, so a Save that only
+      // changed which theme a match brings hands over a path and a pattern nobody
+      // touched. The answer the file gave under those words is the answer: a
+      // hearing started afresh would put the switch aside until it landed, which
+      // is a window flashing for a radio button.
+      themeFile.writeAsStringSync('dark\n');
+      final provider = await opened(prefsValues: rule());
+      expect(provider.effectiveThemeMode, ThemeMode.dark);
+
+      await provider.setThemeFileRule(
+          path: themeFile.path, regex: darkish, dark: false);
+
+      expect(provider.themeFileHasTheme, isTrue,
+          reason: 'the answer on hand is kept rather than waited for again');
       expect(provider.effectiveThemeMode, ThemeMode.light);
     });
 
@@ -192,7 +210,7 @@ void main() {
       await provider.setThemeMode(ThemeMode.light);
       expect(provider.effectiveThemeMode, ThemeMode.dark);
 
-      await provider.setThemeModeFile('');
+      await provider.setThemeFileRule(path: '');
 
       expect(provider.themeModeFile, isEmpty);
       expect(provider.themeFileHasTheme, isFalse);
@@ -209,8 +227,8 @@ void main() {
       // them words they do not recognise as their own.
       final provider = await opened();
       themeFile.writeAsStringSync('dark\n');
-      await provider.setThemeModeFile('  ${themeFile.path}  ');
-      await provider.setThemeModeRegex('  $darkish  ');
+      await provider.setThemeFileRule(
+          path: '  ${themeFile.path}  ', regex: '  $darkish  ');
 
       expect(provider.themeModeFile, themeFile.path);
       expect(provider.themeModeRegex, darkish);
@@ -219,16 +237,32 @@ void main() {
 
     test('follows a pattern written after the file was already being heard',
         () async {
-      // The order the settings rows are filled in, which the app has no say in:
-      // the beat starts on the first field and the second one is what starts the
-      // file answering.
+      // The order the dialog is filled in when a person saves a path and comes
+      // back for the pattern: the beat starts on the first Save and the second
+      // one is what starts the file answering.
       themeFile.writeAsStringSync('dark\n');
       final provider = await opened();
-      await provider.setThemeModeFile(themeFile.path);
+      await provider.setThemeFileRule(path: themeFile.path);
       expect(provider.themeFileHasTheme, isFalse);
 
-      await provider.setThemeModeRegex(darkish);
+      await provider.setThemeFileRule(regex: darkish);
 
+      expect(provider.themeFileHasTheme, isTrue);
+      expect(provider.effectiveThemeMode, ThemeMode.dark);
+    });
+
+    test('a trigger saved in the same breath as the rule is not all it writes',
+        () async {
+      // What a Save from the dialog really writes: all three at once, including
+      // the trigger, which on its own would need no reading at all. A write that
+      // saw the trigger and stopped there left the file unheard and the switch
+      // put aside for a rule that was never asked.
+      themeFile.writeAsStringSync('dark\n');
+      final provider = await opened();
+      await provider.setThemeFileRule(
+          path: themeFile.path, regex: darkish, dark: true);
+
+      expect(provider.themeModeTriggerIsDark, isTrue);
       expect(provider.themeFileHasTheme, isTrue);
       expect(provider.effectiveThemeMode, ThemeMode.dark);
     });

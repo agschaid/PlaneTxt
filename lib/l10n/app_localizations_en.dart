@@ -186,11 +186,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeFileUnset => 'No file';
 
   @override
-  String get themeFileDialogTitle => 'File the Theme Comes From';
+  String get themeRuleDialogTitle => 'Light or Dark From a File';
 
   @override
-  String get themeFileExplanation =>
-      'This kind of computer cannot hear that the desktop went dark. Name the file your own script writes: its first line is matched against the pattern below, a match brings the theme picked as the trigger and no match brings the other one. With no file at that name, or no pattern set, the file says nothing and the choice above keeps answering.';
+  String get themeRuleExplanation =>
+      'A computer of this kind cannot hear that the desktop went dark. Name the file your own script writes, say which theme a match brings, and give the pattern the file\'s first line must match. With no file at that name, or no pattern that compiles, the file says nothing and the choice above keeps answering.';
 
   @override
   String themeFileReads(String path) {
@@ -213,23 +213,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeTriggerTitle => 'Theme Trigger';
 
   @override
-  String get themeTriggerMeansDark => 'A match means dark';
-
-  @override
-  String get themeTriggerMeansLight => 'A match means light';
-
-  @override
-  String get themeTriggerDialogTitle => 'What a Match Means';
-
-  @override
-  String get themeTriggerDark => 'Dark trigger';
+  String get themeTriggerDark => 'Dark';
 
   @override
   String get themeTriggerDarkDescription =>
       'A first line that matches makes the theme dark, everything else makes it light';
 
   @override
-  String get themeTriggerLight => 'Light trigger';
+  String get themeTriggerLight => 'Light';
 
   @override
   String get themeTriggerLightDescription =>
@@ -237,9 +228,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeRegexTitle => 'Theme Pattern';
-
-  @override
-  String get themeRegexUnset => 'Not set';
 
   @override
   String get themeRegexDialogTitle => 'Pattern the First Line Must Match';
@@ -258,9 +246,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeRegexWouldLight =>
       'Right now, this pattern makes the app light';
-
-  @override
-  String get themeRegexClear => 'Use no pattern';
 
   @override
   String get themeColorTitle => 'Color Theme';

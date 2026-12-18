@@ -186,11 +186,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeFileUnset => 'Aucun fichier';
 
   @override
-  String get themeFileDialogTitle => 'Fichier d’où vient le thème';
+  String get themeRuleDialogTitle => 'Sombre ou clair depuis un fichier';
 
   @override
-  String get themeFileExplanation =>
-      'Ce type d’ordinateur ne peut pas savoir que le bureau est passé au sombre. Donnez le fichier que votre propre script écrit : sa première ligne est comparée au motif ci-dessous, une correspondance amène le thème choisi comme déclencheur et aucune correspondance amène l’autre. Sans fichier à ce nom, ou sans motif défini, le fichier ne dit rien et le choix du dessus continue de répondre.';
+  String get themeRuleExplanation =>
+      'Un ordinateur de ce type ne peut pas savoir que le bureau est passé au sombre. Donnez le fichier que votre propre script écrit, dites quel thème une correspondance amène, et donnez le motif que la première ligne du fichier doit suivre. Sans fichier à ce nom, ou sans motif correct, le fichier ne dit rien et le choix du dessus continue de répondre.';
 
   @override
   String themeFileReads(String path) {
@@ -213,23 +213,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeTriggerTitle => 'Déclencheur du thème';
 
   @override
-  String get themeTriggerMeansDark => 'Une correspondance veut dire sombre';
-
-  @override
-  String get themeTriggerMeansLight => 'Une correspondance veut dire clair';
-
-  @override
-  String get themeTriggerDialogTitle => 'Ce que veut dire une correspondance';
-
-  @override
-  String get themeTriggerDark => 'Déclencheur sombre';
+  String get themeTriggerDark => 'Sombre';
 
   @override
   String get themeTriggerDarkDescription =>
       'Une première ligne qui correspond rend le thème sombre, tout le reste le rend clair';
 
   @override
-  String get themeTriggerLight => 'Déclencheur clair';
+  String get themeTriggerLight => 'Clair';
 
   @override
   String get themeTriggerLightDescription =>
@@ -237,9 +228,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get themeRegexTitle => 'Motif du thème';
-
-  @override
-  String get themeRegexUnset => 'Non défini';
 
   @override
   String get themeRegexDialogTitle => 'Motif que la première ligne doit suivre';
@@ -259,9 +247,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get themeRegexWouldLight =>
       'En ce moment, ce motif rend l’application claire';
-
-  @override
-  String get themeRegexClear => 'Ne pas utiliser de motif';
 
   @override
   String get themeColorTitle => 'Thème de couleurs';

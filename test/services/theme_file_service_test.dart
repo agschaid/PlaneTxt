@@ -152,19 +152,32 @@ void main() {
       expect(ThemeFileService().silentAbout, ThemeFileSilence.noPattern);
     });
 
-    test('keeps the line it read, for the settings field to try against',
+    test('has a line to try a pattern against, for the settings field',
         () async {
-      // Borrowed from the beat rather than read again: the field that asks has a
-      // reading a second old at worst, which is the right age for a preview.
-      file.writeAsStringSync('dark\n');
-      await ThemeFileService().prime(words: file.path);
-      expect(ThemeFileService().line, 'dark');
+      // Asked of the file the field names rather than borrowed from the beat:
+      // the field is where a file is being chosen, and the beat is still hearing
+      // whatever name the last saved rule gave it.
+      file.writeAsStringSync('  dark  \nand the rest of the file\n');
+      expect(ThemeFileService.firstLine(file.path), 'dark');
 
-      // Where the file goes, so does its line: a preview built on a word that is
-      // no longer there is a promise about a theme that cannot arrive.
       file.deleteSync();
-      await ThemeFileService().askNow();
-      expect(ThemeFileService().line, isNull);
+      expect(ThemeFileService.firstLine(file.path), isNull);
+      expect(ThemeFileService.firstLine(null), isNull);
+
+      // A name that holds a folder is a name that cannot be opened, which is
+      // nothing to try rather than an exception in front of a field.
+      Directory(file.path).createSync();
+      expect(ThemeFileService.firstLine(file.path), isNull);
+    });
+
+    test('is a page of the file, not the file', () async {
+      // The dialog asks on every name typed into the box, so what it asks for is
+      // a line with room around it - not somebody's 200 MB log, read to find out
+      // what its first word is.
+      file.writeAsStringSync('${'w' * (ThemeFileService.pageOfWords * 3)}\n'
+          'dark\n');
+      expect(ThemeFileService.firstLine(file.path)?.length,
+          ThemeFileService.pageOfWords);
     });
 
     test('follows the line while it is watched', () async {
@@ -253,5 +266,24 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 2500));
       expect(heard, [true]);
     }, timeout: const Timeout(Duration(seconds: 20)));
+
+    test('is heard again after being put aside, not trusted to a forgotten answer',
+        () async {
+      // The order a settings edit makes: the rule is stopped, then named again
+      // with the same words. Stopping threw the answer away, so the file has to
+      // be asked again - a hearing that believed it had already asked would leave
+      // the switch put aside forever, with a file sitting right there.
+      file.writeAsStringSync('dark\n');
+      await ThemeFileService()
+          .keepHearing(words: file.path, pattern: darkish, onMoved: (_) {});
+      expect(ThemeFileService().matched, isTrue);
+
+      ThemeFileService().stop();
+      expect(ThemeFileService().matched, isNull);
+
+      await ThemeFileService()
+          .keepHearing(words: file.path, pattern: darkish, onMoved: (_) {});
+      expect(ThemeFileService().matched, isTrue);
+    });
   });
 }

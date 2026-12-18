@@ -422,17 +422,17 @@ abstract class AppLocalizations {
   /// **'No file'**
   String get themeFileUnset;
 
-  /// Title of the desktop settings dialog naming the theme file
+  /// Dialog title, desktop only: the three parts of the rule that lets a file say the theme
   ///
   /// In en, this message translates to:
-  /// **'File the Theme Comes From'**
-  String get themeFileDialogTitle;
+  /// **'Light or Dark From a File'**
+  String get themeRuleDialogTitle;
 
-  /// Explanation in the desktop theme file dialog: what the file is for, what a match and no match bring, and that a missing file or pattern leaves the switch above answering
+  /// Explanation at the top of the desktop theme rule dialog: the three parts, and that a missing file or pattern is no opinion rather than an answer. The word pattern means a regular expression.
   ///
   /// In en, this message translates to:
-  /// **'This kind of computer cannot hear that the desktop went dark. Name the file your own script writes: its first line is matched against the pattern below, a match brings the theme picked as the trigger and no match brings the other one. With no file at that name, or no pattern set, the file says nothing and the choice above keeps answering.'**
-  String get themeFileExplanation;
+  /// **'A computer of this kind cannot hear that the desktop went dark. Name the file your own script writes, say which theme a match brings, and give the pattern the file\'s first line must match. With no file at that name, or no pattern that compiles, the file says nothing and the choice above keeps answering.'**
+  String get themeRuleExplanation;
 
   /// Under the path field, as it is typed: where the app will actually look, a ~ being the home folder
   ///
@@ -464,28 +464,10 @@ abstract class AppLocalizations {
   /// **'Theme Trigger'**
   String get themeTriggerTitle;
 
-  /// Subtitle of the theme trigger row when a match makes the theme dark
-  ///
-  /// In en, this message translates to:
-  /// **'A match means dark'**
-  String get themeTriggerMeansDark;
-
-  /// Subtitle of the theme trigger row when a match makes the theme light
-  ///
-  /// In en, this message translates to:
-  /// **'A match means light'**
-  String get themeTriggerMeansLight;
-
-  /// Title of the desktop settings dialog choosing the theme trigger
-  ///
-  /// In en, this message translates to:
-  /// **'What a Match Means'**
-  String get themeTriggerDialogTitle;
-
   /// Choice in the theme trigger dialog: a match makes the theme dark
   ///
   /// In en, this message translates to:
-  /// **'Dark trigger'**
+  /// **'Dark'**
   String get themeTriggerDark;
 
   /// Explanation under the dark trigger choice
@@ -497,7 +479,7 @@ abstract class AppLocalizations {
   /// Choice in the theme trigger dialog: a match makes the theme light
   ///
   /// In en, this message translates to:
-  /// **'Light trigger'**
+  /// **'Light'**
   String get themeTriggerLight;
 
   /// Explanation under the light trigger choice
@@ -511,12 +493,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Theme Pattern'**
   String get themeRegexTitle;
-
-  /// Subtitle of the theme pattern settings row when no pattern is written
-  ///
-  /// In en, this message translates to:
-  /// **'Not set'**
-  String get themeRegexUnset;
 
   /// Title of the desktop settings dialog writing the theme pattern
   ///
@@ -547,12 +523,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Right now, this pattern makes the app light'**
   String get themeRegexWouldLight;
-
-  /// Button in the theme pattern dialog: forget the pattern, which leaves the file deciding nothing
-  ///
-  /// In en, this message translates to:
-  /// **'Use no pattern'**
-  String get themeRegexClear;
 
   /// Settings tile title: color palette of the app
   ///

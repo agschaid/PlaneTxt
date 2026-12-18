@@ -239,13 +239,13 @@
   "@themeFileUnset": {
     "description": "Subtitle of the theme file settings row when no file is named"
   },
-  "themeFileDialogTitle": "File the Theme Comes From",
-  "@themeFileDialogTitle": {
-    "description": "Title of the desktop settings dialog naming the theme file"
+  "themeRuleDialogTitle": "Light or Dark From a File",
+  "@themeRuleDialogTitle": {
+    "description": "Dialog title, desktop only: the three parts of the rule that lets a file say the theme"
   },
-  "themeFileExplanation": "This kind of computer cannot hear that the desktop went dark. Name the file your own script writes: its first line is matched against the pattern below, a match brings the theme picked as the trigger and no match brings the other one. With no file at that name, or no pattern set, the file says nothing and the choice above keeps answering.",
-  "@themeFileExplanation": {
-    "description": "Explanation in the desktop theme file dialog: what the file is for, what a match and no match bring, and that a missing file or pattern leaves the switch above answering"
+  "themeRuleExplanation": "A computer of this kind cannot hear that the desktop went dark. Name the file your own script writes, say which theme a match brings, and give the pattern the file's first line must match. With no file at that name, or no pattern that compiles, the file says nothing and the choice above keeps answering.",
+  "@themeRuleExplanation": {
+    "description": "Explanation at the top of the desktop theme rule dialog: the three parts, and that a missing file or pattern is no opinion rather than an answer. The word pattern means a regular expression."
   },
   "themeFileReads": "Reads {path}",
   "@themeFileReads": {
@@ -277,19 +277,7 @@
   "@themeTriggerTitle": {
     "description": "Settings tile title, desktop only: which theme a match brings"
   },
-  "themeTriggerMeansDark": "A match means dark",
-  "@themeTriggerMeansDark": {
-    "description": "Subtitle of the theme trigger row when a match makes the theme dark"
-  },
-  "themeTriggerMeansLight": "A match means light",
-  "@themeTriggerMeansLight": {
-    "description": "Subtitle of the theme trigger row when a match makes the theme light"
-  },
-  "themeTriggerDialogTitle": "What a Match Means",
-  "@themeTriggerDialogTitle": {
-    "description": "Title of the desktop settings dialog choosing the theme trigger"
-  },
-  "themeTriggerDark": "Dark trigger",
+  "themeTriggerDark": "Dark",
   "@themeTriggerDark": {
     "description": "Choice in the theme trigger dialog: a match makes the theme dark"
   },
@@ -297,7 +285,7 @@
   "@themeTriggerDarkDescription": {
     "description": "Explanation under the dark trigger choice"
   },
-  "themeTriggerLight": "Light trigger",
+  "themeTriggerLight": "Light",
   "@themeTriggerLight": {
     "description": "Choice in the theme trigger dialog: a match makes the theme light"
   },
@@ -308,10 +296,6 @@
   "themeRegexTitle": "Theme Pattern",
   "@themeRegexTitle": {
     "description": "Settings tile title, desktop only: the regular expression the file's first line is matched against"
-  },
-  "themeRegexUnset": "Not set",
-  "@themeRegexUnset": {
-    "description": "Subtitle of the theme pattern settings row when no pattern is written"
   },
   "themeRegexDialogTitle": "Pattern the First Line Must Match",
   "@themeRegexDialogTitle": {
@@ -332,10 +316,6 @@
   "themeRegexWouldLight": "Right now, this pattern makes the app light",
   "@themeRegexWouldLight": {
     "description": "Said under the theme pattern field as it is typed, trying the pattern against the file as it stands"
-  },
-  "themeRegexClear": "Use no pattern",
-  "@themeRegexClear": {
-    "description": "Button in the theme pattern dialog: forget the pattern, which leaves the file deciding nothing"
   },
   "themeColorTitle": "Color Theme",
   "@themeColorTitle": {

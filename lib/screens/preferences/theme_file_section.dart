@@ -4,22 +4,23 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/services/theme_file_service.dart';
 import 'package:provider/provider.dart';
 
-/// The three rows a desktop's rule of light or dark is made of: the file to
-/// hear, which theme a match brings, and the pattern its first line is tried
-/// against.
+/// The one row on a desktop that holds the rule of light or dark, and the dialog
+/// that writes it: the file to hear, which theme a match brings, and the pattern
+/// the file's first line must match.
 ///
-/// A desktop's embedder hears nothing of its own - neither GTK, nor a portal,
-/// nor a KConfig is asked - so a Linux box keeps the light theme while the
-/// desktop around it went dark an hour ago. Someone who changes that theme from
-/// their own script can say the same thing to the app in a line and name the
-/// file the script writes. Android and iOS hear their own and are not asked, so
-/// the screen that holds these rows is not built there at all.
+/// A desktop's embedder hears nothing of its own - neither GTK, nor a portal, nor
+/// a KConfig is asked - so a Linux box keeps the light theme while the desktop
+/// around it went dark an hour ago. Someone who changes that theme from their own
+/// script can say the same thing to the app in a line and name the file the
+/// script writes. Android and iOS hear their own and are not asked, so the screen
+/// that holds this row is not built there at all.
 ///
-/// Three rows rather than one dialog holding three fields: the rule is read off
-/// the settings list as it stands, and each part of it is one tap from being
-/// changed.
-class ThemeFileTiles extends StatelessWidget {
-  const ThemeFileTiles({super.key});
+/// One row, one dialog: the three parts are one rule, and a person who has the
+/// file already has the pattern and the trigger in their head with it. Writing
+/// them together is also what keeps the window from wearing a theme that a
+/// half-written rule decided - see [ThemeProvider.setThemeFileRule].
+class ThemeFileTile extends StatelessWidget {
+  const ThemeFileTile({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -34,25 +35,10 @@ class ThemeFileTiles extends StatelessWidget {
                 ? l10n.themeFileUnset
                 : themeProvider.themeModeFile),
             trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () => _showThemeFileDialog(context, themeProvider),
-          ),
-          ListTile(
-            leading: const Icon(Icons.swap_horiz),
-            title: Text(l10n.themeTriggerTitle),
-            subtitle: Text(themeProvider.themeModeTriggerIsDark
-                ? l10n.themeTriggerMeansDark
-                : l10n.themeTriggerMeansLight),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () => _showThemeTriggerDialog(context, themeProvider),
-          ),
-          ListTile(
-            leading: const Icon(Icons.find_replace),
-            title: Text(l10n.themeRegexTitle),
-            subtitle: Text(themeProvider.themeModeRegex.isEmpty
-                ? l10n.themeRegexUnset
-                : themeProvider.themeModeRegex),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () => _showThemeRegexDialog(context, themeProvider),
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => ThemeRuleDialog(themeProvider: themeProvider),
+            ),
           ),
           // Where the rule is a field away from deciding anything, it is said:
           // a theme that never arrives looks exactly like a broken app, and
@@ -74,229 +60,240 @@ class ThemeFileTiles extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _showThemeFileDialog(
-      BuildContext context, ThemeProvider themeProvider) {
-    final l10n = context.l10n;
-    final controller =
-        TextEditingController(text: themeProvider.themeModeFile);
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.themeFileDialogTitle),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.themeFileExplanation,
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  decoration: const InputDecoration(
-                    hintText: '~/.theme',
-                    border: OutlineInputBorder(),
-                  ),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-                // Where the app will really look, said while the path is being
-                // typed: a `~` that means the home folder and a `~` that means
-                // nothing look the same in the field, and a theme that never
-                // arrives is otherwise guessed at from the field alone.
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (context, value, child) {
-                    final looks = ThemeFileService.namedFile(value.text);
-                    return looks == null
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              l10n.themeFileReads(looks),
-                              style: const TextStyle(
-                                  fontFamily: 'monospace', fontSize: 12),
-                            ),
-                          );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.commonCancel),
-          ),
-          if (themeProvider.themeModeFile.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                themeProvider.setThemeModeFile('');
-              },
-              child: Text(l10n.themeFileClear),
-            ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              themeProvider.setThemeModeFile(controller.text);
-            },
-            child: Text(l10n.commonSave),
-          ),
-        ],
-      ),
+/// The rule as three fields, written in one go.
+///
+/// Held as drafts rather than written as they are touched: the three parts mean
+/// nothing apart, and a window that went dark because the file was saved a frame
+/// before the pattern was a window answering a rule nobody wrote.
+class ThemeRuleDialog extends StatefulWidget {
+  const ThemeRuleDialog({super.key, required this.themeProvider});
+
+  final ThemeProvider themeProvider;
+
+  @override
+  State<ThemeRuleDialog> createState() => _ThemeRuleDialogState();
+}
+
+class _ThemeRuleDialogState extends State<ThemeRuleDialog> {
+  late final TextEditingController _file;
+  late final TextEditingController _pattern;
+  late bool _dark;
+
+  /// The first line of the file the field names, for the pattern to be tried
+  /// against, and the name that line was asked of: one asking per name rather
+  /// than one per keystroke. It does not ask for a rebuild of its own - the
+  /// field's listener rebuilds the dialog a moment later anyway, and the line is
+  /// only ever read as part of something being typed.
+  String? _said;
+  Object? _askedFor = _noName;
+  static const Object _noName = Object();
+
+  @override
+  void initState() {
+    super.initState();
+    _file = TextEditingController(text: widget.themeProvider.themeModeFile);
+    _pattern = TextEditingController(text: widget.themeProvider.themeModeRegex);
+    _dark = widget.themeProvider.themeModeTriggerIsDark;
+    // The whole dialog is rebuilt as either field moves: the previews are the
+    // smaller halves of that, and the Save button's being shut is decided out
+    // here - a Save that stayed live after a broken pattern was typed would be a
+    // button that stopped listening.
+    _file.addListener(() {
+      // The line a pattern is tried against belongs to the name, so it goes with
+      // the name the moment that moves.
+      _askAbout(_file.text);
+      setState(() {});
+    });
+    _pattern.addListener(() => setState(() {}));
+    _askAbout(_file.text);
+  }
+
+  @override
+  void dispose() {
+    _file.dispose();
+    _pattern.dispose();
+    super.dispose();
+  }
+
+  /// Asks the file the field names what its first line says, where that is not
+  /// the file last asked about. No name is nothing to ask and nothing to show.
+  void _askAbout(String typed) {
+    final named = ThemeFileService.namedFile(typed);
+    if (named == null) {
+      if (identical(_askedFor, _noName)) return;
+      _askedFor = _noName;
+      _said = null;
+      return;
+    }
+    if (named == _askedFor) return;
+    _askedFor = named;
+    _said = ThemeFileService.firstLine(named);
+  }
+
+  /// What the pattern field holds decides nothing until it compiles, and Save is
+  /// shut while it does not: a rule that answers nothing is exactly the theme
+  /// quietly going missing that the warning row exists to point at, and a person
+  /// who has written `(?i)^dark(` has the mistake in front of them now or never.
+  bool get _sound => ThemeProvider.patternIsSound(_pattern.text);
+
+  void _save() {
+    Navigator.of(context).pop();
+    widget.themeProvider.setThemeFileRule(
+      path: _file.text,
+      regex: _pattern.text,
+      dark: _dark,
     );
   }
 
-  /// Which theme a match brings. Asked as two choices rather than a switch
-  /// because the words carry the meaning: a script that prints the name of its
-  /// light theme is as common as one that prints a dark one, and a person should
-  /// see both halves of the rule before picking either.
-  void _showThemeTriggerDialog(
-      BuildContext context, ThemeProvider themeProvider) {
+  /// Writes the file off and closes, leaving the pattern the rule already had:
+  /// someone who puts the file aside to try their own switch for an hour has no
+  /// wish to retype a pattern afterwards, and drafts still in the fields are
+  /// words they had not decided to keep.
+  void _clearFile() {
+    Navigator.of(context).pop();
+    widget.themeProvider.setThemeFileRule(path: '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.themeTriggerDialogTitle),
-        content: RadioGroup<bool>(
-          groupValue: themeProvider.themeModeTriggerIsDark,
-          onChanged: (value) {
-            if (value == null) return;
-            themeProvider.setThemeModeTrigger(dark: value);
-            Navigator.of(context).pop();
-          },
+    return AlertDialog(
+      title: Text(l10n.themeRuleDialogTitle),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final entry in {
-                true: (
-                  l10n.themeTriggerDark,
-                  l10n.themeTriggerDarkDescription
+              Text(l10n.themeRuleExplanation,
+                  style: const TextStyle(fontSize: 14)),
+              const SizedBox(height: 20),
+              _heading(l10n.themeFileTitle),
+              TextField(
+                controller: _file,
+                onChanged: _askAbout,
+                decoration: const InputDecoration(
+                  hintText: '~/.theme',
+                  border: OutlineInputBorder(),
                 ),
-                false: (
-                  l10n.themeTriggerLight,
-                  l10n.themeTriggerLightDescription
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+              _reads(l10n),
+              const SizedBox(height: 20),
+              _heading(l10n.themeTriggerTitle),
+              RadioGroup<bool>(
+                groupValue: _dark,
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _dark = value);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final entry in {
+                      true: (
+                        l10n.themeTriggerDark,
+                        l10n.themeTriggerDarkDescription
+                      ),
+                      false: (
+                        l10n.themeTriggerLight,
+                        l10n.themeTriggerLightDescription
+                      ),
+                    }.entries)
+                      ListTile(
+                        title: Text(entry.value.$1),
+                        subtitle: Text(entry.value.$2),
+                        leading: Radio<bool>(value: entry.key),
+                        onTap: () => setState(() => _dark = entry.key),
+                      ),
+                  ],
                 ),
-              }.entries)
-                ListTile(
-                  title: Text(entry.value.$1),
-                  subtitle: Text(entry.value.$2),
-                  leading: Radio<bool>(value: entry.key),
-                  onTap: () {
-                    themeProvider.setThemeModeTrigger(dark: entry.key);
-                    Navigator.of(context).pop();
-                  },
-                ),
+              ),
+              const SizedBox(height: 20),
+              _heading(l10n.themeRegexTitle),
+              _patternField(l10n),
             ],
           ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        if (widget.themeProvider.themeModeFile.isNotEmpty)
+          TextButton(
+            onPressed: _clearFile,
+            child: Text(l10n.themeFileClear),
+          ),
+        TextButton(
+          onPressed: _sound ? _save : null,
+          child: Text(l10n.commonSave),
+        ),
+      ],
     );
   }
 
-  /// The pattern the file's first line is matched against. The dialog says what
-  /// the file would answer under the pattern as it is typed, from the line the
-  /// beat last read: the effect of a pattern is the one thing a person is
-  /// choosing one for, and it cannot be seen in the pattern alone.
-  void _showThemeRegexDialog(
-      BuildContext context, ThemeProvider themeProvider) {
-    final l10n = context.l10n;
-    final controller =
-        TextEditingController(text: themeProvider.themeModeRegex);
-    final darkTrigger = themeProvider.themeModeTriggerIsDark;
-    final said = ThemeFileService().line;
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.themeRegexDialogTitle),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.themeRegexExplanation,
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                // An expression that does not compile decides nothing, which is
-                // a theme quietly not arriving; so the field says so and the
-                // saving is refused while the words are still in front of the
-                // person who wrote them.
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (context, value, child) {
-                    final rule = ThemeFileService.rule(value.text);
-                    final would = said == null || rule == null
-                        ? null
-                        : ThemeFileService.firstLineMatches(said, rule) ==
-                            darkTrigger;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextField(
-                          controller: controller,
-                          decoration: InputDecoration(
-                            hintText: r'(?i)^dark$',
-                            errorText: ThemeProvider.patternIsSound(value.text)
-                                ? null
-                                : l10n.themeRegexNotSound,
-                            border: const OutlineInputBorder(),
-                          ),
-                          style: const TextStyle(
-                              fontFamily: 'monospace', fontSize: 12),
-                        ),
-                        if (would != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              would
-                                  ? l10n.themeRegexWouldDark
-                                  : l10n.themeRegexWouldLight,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
+  Widget _heading(String words) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          words,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.commonCancel),
-          ),
-          if (themeProvider.themeModeRegex.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                themeProvider.setThemeModeRegex('');
-              },
-              child: Text(l10n.themeRegexClear),
+      );
+
+  /// Where the app will really look, said while the path is being typed: a `~`
+  /// that means the home folder and a `~` that means nothing look the same in the
+  /// field, and a theme that never arrives is otherwise guessed at from the field
+  /// alone.
+  Widget _reads(AppLocalizations l10n) {
+    final looks = ThemeFileService.namedFile(_file.text);
+    return looks == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              l10n.themeFileReads(looks),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
-          TextButton(
-            onPressed: () {
-              // A broken pattern is refused here rather than kept: the row would
-              // go on naming a rule that decides nothing.
-              if (!ThemeProvider.patternIsSound(controller.text)) return;
-              Navigator.of(dialogContext).pop();
-              themeProvider.setThemeModeRegex(controller.text);
-            },
-            child: Text(l10n.commonSave),
+          );
+  }
+
+  /// The field, and under it what the file would answer under the words as they
+  /// stand: the effect of a pattern is the one thing a person is choosing one
+  /// for, and it cannot be seen in the pattern alone. The trigger is the one
+  /// picked in this dialog rather than the one on record, since the rule being
+  /// written here is the one being asked about; where the file has not answered
+  /// there is said to be no preview, because there is not.
+  Widget _patternField(AppLocalizations l10n) {
+    final rule = ThemeFileService.rule(_pattern.text);
+    final would = _said == null || rule == null
+        ? null
+        : ThemeFileService.firstLineMatches(_said!, rule) == _dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _pattern,
+          decoration: InputDecoration(
+            hintText: r'(?i)^dark$',
+            errorText: _sound ? null : l10n.themeRegexNotSound,
+            border: const OutlineInputBorder(),
           ),
-        ],
-      ),
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+        ),
+        if (would != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              would ? l10n.themeRegexWouldDark : l10n.themeRegexWouldLight,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+      ],
     );
   }
 }

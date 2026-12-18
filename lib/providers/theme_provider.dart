@@ -471,8 +471,7 @@ class ThemeProvider extends ChangeNotifier {
   /// Keeps a desktop's own setting, or forgets it when the field was left empty:
   /// an empty string kept in the settings is a thing to clean up later, an absent
   /// one is a machine that never had it.
-  Future<void> _remember(String key, String value) async {
-    final prefs = SharedPrefsService.instance;
+  Future<void> _keep(SharedPreferences prefs, String key, String value) async {
     if (value.isEmpty) {
       await prefs.remove(key);
     } else {
@@ -480,44 +479,73 @@ class ThemeProvider extends ChangeNotifier {
     }
   }
 
-  /// Hear the theme from the file [path], or from no file at all when it is
-  /// empty. The choice made on screen is kept through it, untouched: a named file
-  /// only answers in its place while it answers, and clearing the path gives the
-  /// switch back as it was left.
+  /// Says the rule again with the parts brought: the file to hear, the pattern
+  /// its first line is matched against, and whether a match means dark. A part
+  /// left out stays as it was, which is what lets a dialog that holds all three
+  /// and a test that changes one thing speak through the same door.
   ///
-  /// [path] is what a person typed, and it is kept as typed: a field that
-  /// rewrites `~/theme` into an absolute path the moment it is saved shows a
-  /// person words they did not write and cannot recognise as their own.
-  Future<void> setThemeModeFile(String path) async {
-    Log.d('🌗 ThemeProvider: Hearing the theme from: $path');
-    _themeModeFile = path.trim();
-    await _remember(AppConstants.themeModeFileKey, _themeModeFile);
+  /// One write and one re-hearing rather than three of each: setting the file and
+  /// the pattern one after the other leaves a frame between them in which the
+  /// file is read under the pattern it is about to lose, and a theme decided by a
+  /// rule that no longer exists is the exact confusion the rest of this file is
+  /// written against.
+  ///
+  /// The path and the pattern are kept as typed. A field that rewrites `~/theme`
+  /// into an absolute path the moment it is saved shows a person words they did
+  /// not write and cannot recognise as their own, and an unsound pattern kept
+  /// unsound is a pattern the field can still go on complaining about - the rule
+  /// answers nothing until it compiles, which the settings row says rather than
+  /// letting a theme go missing quietly.
+  ///
+  /// The choice made on the switch is kept through all of it, untouched: the rule
+  /// only answers in that switch's place while it answers anything, and an empty
+  /// file gives the switch back exactly as it was left.
+  Future<void> setThemeFileRule({
+    String? path,
+    String? regex,
+    bool? dark,
+  }) async {
+    final prefs = SharedPrefsService.instance;
+    // Whether a beat has to be restarted. The dialog hands over all three parts
+    // whatever a person touched, so this is asked of the words themselves rather
+    // than of what the write carries: a Save that rewrote the same path beside the
+    // same pattern moved nothing but what the answer means, and that costs no
+    // reading of the disk.
+    var moved = false;
+    if (path != null) {
+      final named = path.trim();
+      moved = named != _themeModeFile;
+      _themeModeFile = named;
+      Log.d('🌗 ThemeProvider: Hearing the theme from: $_themeModeFile');
+      await _keep(prefs, AppConstants.themeModeFileKey, _themeModeFile);
+    }
+    if (regex != null) {
+      final written = regex.trim();
+      moved = moved || written != _themeModeRegex;
+      _themeModeRegex = written;
+      Log.d('🌗 ThemeProvider: Matching the theme against: $_themeModeRegex');
+      await _keep(prefs, AppConstants.themeModeRegexKey, _themeModeRegex);
+    }
+    if (dark != null) {
+      Log.d('🌗 ThemeProvider: A match now means ${dark ? 'dark' : 'light'}');
+      _triggerDark = dark;
+      await prefs.setBool(AppConstants.themeModeTriggerKey, dark);
+      // What the answer on hand means has moved, so what is on screen moves with
+      // it, whatever else this write carried.
+      _fileDark = _heard(ThemeFileService().matched);
+    }
+    if (!moved && ThemeFileService().matched != null) {
+      // The trigger alone, and the file has answered under the rule that stands:
+      // no beat is restarted and nothing read again, which is the whole point of
+      // asking for the choice rather than making a person rewrite the file. Where
+      // no answer is on hand the rule is asked again - it is a `stat`, and the
+      // alternative is a switch put aside for a file nobody has been told about.
+      notifyListeners();
+      return;
+    }
+    // The file or the pattern moved, so the answer on hand belongs to a rule that
+    // is gone: the switch is put aside at once and the beat told what to hear now.
     await _retell();
-  }
-
-  /// Match the file's first line against [regex] rather than a word of the app's
-  /// choosing. Kept as typed, an unsound one included: the field is where a
-  /// broken expression is caught, while there is still something to fix, and the
-  /// rule simply answers nothing until it compiles - which the settings row says
-  /// rather than letting a theme go missing quietly.
-  Future<void> setThemeModeRegex(String regex) async {
-    Log.d('🌗 ThemeProvider: Matching the theme against: $regex');
-    _themeModeRegex = regex.trim();
-    await _remember(AppConstants.themeModeRegexKey, _themeModeRegex);
-    await _retell();
-  }
-
-  /// Decide whether a match means dark or means light. The service's answer is
-  /// untouched by this - only what it means has moved - so no beat is restarted
-  /// and no file is read again: the theme may still change on the frame's tail,
-  /// which is the whole point of asking for the toggle.
-  Future<void> setThemeModeTrigger({required bool dark}) async {
-    Log.d('🌗 ThemeProvider: A match now means ${dark ? 'dark' : 'light'}');
-    _triggerDark = dark;
-    await SharedPrefsService.instance
-        .setBool(AppConstants.themeModeTriggerKey, dark);
-    _fileDark = _heard(ThemeFileService().matched);
-    notifyListeners();
   }
 
   /// Tells the window what it is waiting for, then what the answer is: said

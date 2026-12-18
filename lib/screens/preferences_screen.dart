@@ -86,10 +86,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               },
             ),
             // A desktop's embedder hears nothing of its own, so the rule of
-            // light or dark is written here in three rows - the file, the
-            // trigger, the pattern - and the switch above is put aside while
+            // light or dark - the file, the trigger, the pattern - is written in
+            // the dialog this row opens, and the switch above is put aside while
             // that rule is answering. Android and iOS hear their own.
-            if (ThemeFileService.available) const ThemeFileTiles(),
+            if (ThemeFileService.available) const ThemeFileTile(),
             const ThemeSelector(),
             // The home screen widget only exists on Android.
             if (Platform.isAndroid)

@@ -54,6 +54,19 @@ class ThemeFileService {
   /// window follow feel like one event rather than two.
   static const Duration _beat = Duration(seconds: 1);
 
+  /// Whether hearing a file is allowed to keep a beat of its own: on, as it is
+  /// wherever the app runs.
+  ///
+  /// Turned off by a test, whose clock is not a real clock: a periodic timer
+  /// begun by a startup it cannot wait for outlives the test and is held against
+  /// it as a failure, whatever the test was looking at. With beats off, the rule,
+  /// the answer and the notice that the answer moved are all still there, and the
+  /// answer is had by asking with [askNow] - which is what a test that wants an
+  /// answer is doing in any case. The beat itself has tests of its own, which
+  /// leave this alone and wait for the real thing.
+  @visibleForTesting
+  bool beatsAreWanted = true;
+
   /// Whether this client can hear a file at all: a desktop, where the embedder
   /// has no answer of its own. Android and iOS know what their desktop is doing
   /// and are left alone - their switch already works, and a setting that could
@@ -76,10 +89,6 @@ class ThemeFileService {
   /// unread so far.
   bool _unasked = true;
   bool? _matched;
-
-  /// The first line as it was last read, kept for the settings dialog to try
-  /// patterns against; null while no line has been read.
-  String? _line;
 
   /// The file being heard, or null for none.
   String? get path => _path;
@@ -203,7 +212,7 @@ class ThemeFileService {
       _matched = await _read();
       _unasked = false;
     }
-    _timer = Timer.periodic(_beat, (_) => _askAgain());
+    if (beatsAreWanted) _timer = Timer.periodic(_beat, (_) => _askAgain());
   }
 
   /// Stops hearing the file and forgets what it said: where no rule is named
@@ -213,6 +222,10 @@ class ThemeFileService {
     _onMoved = null;
     _mindWhat(file: null, pattern: null);
     _matched = null;
+    // The answer is gone, so so is the right to skip the first reading: a rule
+    // named again after a stop is asked about from the beginning rather than
+    // trusted to an answer this call just threw away.
+    _unasked = true;
   }
 
   /// Cancels the beat and keeps everything else, including the answer. For a
@@ -241,24 +254,61 @@ class ThemeFileService {
     return moved;
   }
 
-  /// The file's first line as the beat last read it, trimmed, for the pattern
-  /// field to try itself against: what a person is choosing a pattern for is
-  /// whether the window goes dark, and that cannot be seen in the pattern alone.
+  /// The first line of [file] as it stands this moment, trimmed, and null where
+  /// there is nothing to try - no file standing at that name, or none readable.
   ///
-  /// Borrowed from the beat rather than read again. The dialog that asks has a
-  /// reading a second old at worst, and a second-hand answer is the right thing
-  /// for a preview - no waiting to show the field, no I/O in front of a tap, and
-  /// no network mount the person mistyped holding the settings open. Null where
-  /// there is nothing to try: no file named, or none standing at the name.
-  String? get line => _line;
+  /// For the pattern field to try itself against: what a person is choosing a
+  /// pattern for is whether the window goes dark, and that cannot be seen in the
+  /// pattern alone. Asked of the file the field holds rather than borrowed from
+  /// the beat, because the field is where a file is being *chosen* - the beat is
+  /// hearing some other name until the rule is saved, and a preview of the wrong
+  /// file is worse than none.
+  ///
+  /// Read on the spot rather than awaited, and at most a page of it: a preview
+  /// that arrives a frame after the field is a flicker rather than an answer, one
+  /// line is what is being asked about and not the file, and a settings dialog
+  /// that waited on a mount nobody can reach would look like a hung app. This is
+  /// not the beat, which stays a `stat` and an async read once a second forever;
+  /// this is a person typing a name into a box.
+  static String? firstLine(String? file) {
+    final name = file;
+    if (name == null) return null;
+    RandomAccessFile? handle;
+    try {
+      handle = File(name).openSync();
+      final said = utf8.decode(handle.readSync(pageOfWords), allowMalformed: true);
+      return said.split('\n').first.trim();
+    } catch (e) {
+      // Nothing to try, said at debug: the dialog is where a person is choosing
+      // this name and will see for themselves whether a line appears.
+      Log.d('🌗 ThemeFileService: The line could not be tried: $name', error: e);
+      return null;
+    } finally {
+      handle?.closeSync();
+    }
+  }
+
+  /// How much of a file [firstLine] looks at: a theme script's line, with room
+  /// to spare, rather than a file somebody meant for something else.
+  @visibleForTesting
+  static const int pageOfWords = 4096;
 
   /// Why the file is not deciding the theme, for the settings row to say rather
-  /// than leave a person to work it out. Null while the file has the theme.
+  /// than leave a person to work it out. Null while the file has the theme, and
+  /// while a rule written a moment ago has not been read yet - a rule waiting on
+  /// its first reading is not a rule with a hole in it, and a warning that
+  /// appears for a few milliseconds after every Save is a warning nobody believes.
   ThemeFileSilence? get silentAbout {
     if (_matched != null) return null;
     // The rule is named first: with nothing to match against, a file that is not
     // there either is a person who has only got as far as the first field.
-    return _rule == null ? ThemeFileSilence.noPattern : ThemeFileSilence.noFile;
+    if (_rule == null) return ThemeFileSilence.noPattern;
+    // Then only what is known: the stamp is empty both for a file that is not
+    // there and for one nobody has looked at yet, and the second is not a hole
+    // in anybody's rule.
+    return (!_unasked && _path != null && _stamp == null)
+        ? ThemeFileSilence.noFile
+        : null;
   }
 
   /// Asks once, now, rather than when the beat next comes round - for a test,
@@ -310,7 +360,13 @@ class ThemeFileService {
     if (stat == null || file == null) {
       _stamp = null;
       _size = null;
-      _line = null;
+      return null;
+    }
+    if (_rule == null) {
+      // There, and nothing to ask it. The stamp is kept, so a file is not read
+      // again every second while the pattern is still missing.
+      _stamp = stat.modified;
+      _size = stat.size;
       return null;
     }
     _stamp = stat.modified;
@@ -320,16 +376,9 @@ class ThemeFileService {
       // is a line that does not match, which is an answer of its own, rather
       // than an exception in the middle of the beat.
       final bytes = await File(file).readAsBytes();
-      final text = utf8.decode(bytes, allowMalformed: true);
-      _line = text.split('\n').first.trim();
-      // The line is kept whether or not there is a rule to ask it with, since
-      // the settings dialog tries patterns against it before one is saved. And
-      // a missing rule is not an answer of no: the file is there and says
-      // nothing, which is the difference a theme is built on.
-      return _rule == null ? null : firstLineMatches(text, _rule);
+      return firstLineMatches(utf8.decode(bytes, allowMalformed: true), _rule);
     } catch (e) {
       Log.d('🌗 ThemeFileService: The file could not be read: $file', error: e);
-      _line = null;
       return null;
     }
   }
