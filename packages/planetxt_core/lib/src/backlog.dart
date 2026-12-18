@@ -141,6 +141,47 @@ class Backlog {
   /// How many ideas there are: what the fourth destination's `Badge` reads.
   static int ideaCount(String content) => read(content).ideaCount;
 
+  /// The lines [line] holds: itself, and whatever is indented under it, as the
+  /// file has them.
+  ///
+  /// A todo holds a body and an idea holds nothing - the line under an idea is
+  /// an idea of its own - so this answers with one line for everything the rule
+  /// did not call a todo. It is the same reach [read] stepped over, asked
+  /// again of the line it named, which is what lets a write move a todo with
+  /// what belongs to it and leave no orphan behind: a todo taken out of the
+  /// pile and not its body would hand the body back as an idea, nagging for a
+  /// todo that is no longer there.
+  ///
+  /// Nothing is answered for a line the file no longer holds, which is how a
+  /// write learned that a screen is asking about a pile it has not read.
+  static List<String> blockOf(String content, BacklogLine line) {
+    final lines = MarkdownParser.splitLines(content);
+    if (line.line < 0 || line.line >= lines.length) return const [];
+    final end = MarkdownParser.ownBlockEnd(lines, line.line);
+    return lines.sublist(line.line, end);
+  }
+
+  /// [line] as a day reads it, or null when it is no todo.
+  ///
+  /// This is the shape a scheduled todo arrives in: the text with the pile's
+  /// own marks taken off it, and what was indented under it as the description
+  /// a day shows under its line. The parsing is the day's - [read] asks the day
+  /// what a body is, and this asks the day what a todo says - so a line the
+  /// pile has held since before the app saw it reaches the day saying what the
+  /// day would have read from it anyway.
+  static TaskItem? todoFor(String content, BacklogLine line) {
+    final block = blockOf(content, line);
+    if (block.isEmpty) return null;
+    final items = MarkdownParser.parseTasks(block.join('\n'));
+    if (items.isEmpty || items.first.line != 0) return null;
+    return TaskItem(
+      text: items.first.text,
+      isCompleted: items.first.isCompleted,
+      line: line.line,
+      description: items.first.description,
+    );
+  }
+
   /// [line] as a todo, which is what the tab does with an idea it has turned
   /// into something actionable: the checkbox is the mark of that, and the rule
   /// stops counting the line as an idea in the same breath.

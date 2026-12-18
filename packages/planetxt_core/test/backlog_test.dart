@@ -346,4 +346,89 @@ void main() {
       expect(_todos(Backlog.markTodo('a thought')), ['0:- [ ] a thought']);
     });
   });
+
+  group('what a line holds, and what it says to a day', () {
+    test('an idea holds its line and nothing else', () {
+      // The line under an idea is an idea of its own, so there is no body to
+      // take with it: a write that moved ideas around would otherwise leave a
+      // tail of thoughts nobody wrote down on their own.
+      final file = 'a thought\n  written under it\n';
+      expect(Backlog.blockOf(file, Backlog.ideas(file).first), ['a thought']);
+    });
+
+    test('a todo holds what is indented under it, paragraph and all', () {
+      final file = [
+        '- [ ] Call the plumber',
+        '    the number is in the drawer',
+        '',
+        '    and she takes cash only',
+        '- [ ] Pay the invoice',
+      ].join('\n');
+      final todo = Backlog.read(file).todos.first;
+      expect(Backlog.blockOf(file, todo), [
+        '- [ ] Call the plumber',
+        '    the number is in the drawer',
+        '',
+        '    and she takes cash only',
+      ]);
+      // The second todo is the reach's end: a body stops where the next item
+      // of the file begins.
+      expect(Backlog.blockOf(file, Backlog.read(file).todos.last),
+          ['- [ ] Pay the invoice']);
+    });
+
+    test('nothing is held by a line the file no longer has', () {
+      // A screen asks about the pile it read; the file has since been written
+      // short. Answering with no lines is how the write learns to stop.
+      expect(
+          Backlog.blockOf('one', const BacklogLine(line: 4, text: 'gone')),
+          isEmpty);
+    });
+
+    test('a todo says its text to the day, its marks left behind', () {
+      final file = '- [ ] Call the plumber';
+      final todo = Backlog.todoFor(file, Backlog.read(file).todos.single)!;
+      expect(todo.text, 'Call the plumber');
+      expect(todo.isCompleted, isFalse);
+      expect(todo.description, isEmpty);
+      expect(todo.line, 0);
+    });
+
+    test('what it holds arrives as the day\'s description', () {
+      // The indentation is the pile's way of saying "this belongs above"; the
+      // day has an indentation of its own, and the todo is written there in
+      // the day's shape rather than the pile's.
+      final file = [
+        '  - [ ] Call the plumber',
+        '        the number is in the drawer',
+        '',
+        '        and she takes cash only',
+      ].join('\n');
+      final todo = Backlog.todoFor(file, Backlog.read(file).todos.single)!;
+      expect(todo.text, 'Call the plumber');
+      expect(todo.description,
+          'the number is in the drawer\n\nand she takes cash only');
+    });
+
+    test('a ticked todo says that too, since a day may be told', () {
+      final file = '- [x] Booked the train';
+      final todo = Backlog.todoFor(file, Backlog.read(file).todos.single)!;
+      expect(todo.isCompleted, isTrue);
+    });
+
+    test('an idea says nothing, because there is nothing to give a day', () {
+      final file = 'just a thought\n  and another';
+      for (final idea in Backlog.ideas(file)) {
+        expect(Backlog.todoFor(file, idea), isNull);
+      }
+    });
+
+    test('a line of marks and no words says nothing either', () {
+      // The rule calls `- [ ]` a todo, so it is listed; the day reads no task
+      // out of a line with nothing on it, and so there is no todo to send.
+      final file = '- [ ]';
+      expect(Backlog.read(file).todos.length, 1);
+      expect(Backlog.todoFor(file, Backlog.read(file).todos.single), isNull);
+    });
+  });
 }

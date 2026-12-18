@@ -416,6 +416,41 @@ class DailyFileProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Writes one todo into [date]'s todos chapter, from wherever it was written
+  /// before - today the backlog's pile, where a todo has waited long enough for
+  /// someone to choose a day for it.
+  ///
+  /// The todo arrives with what was written under it, and [shape] grows the day
+  /// the todos chapter when it lost it, so the line lands among its own kind
+  /// rather than at the end of the file; [template] is what a day that does not
+  /// exist yet is written from, which is the usual case for a day picked in a
+  /// picker. A day that has no file and no template to be written from is left
+  /// alone, as every blind write leaves it: what was asked is then simply not in
+  /// any file, and the screen that asked says what it wrote.
+  Future<void> addTodo(
+    String date,
+    TaskItem task, {
+    required String template,
+    required String todoHeaderRegex,
+    DayShape? shape,
+  }) =>
+      updateDailyFile(
+        date,
+        (content) => DailyContentHelper.insertAfterLastTodo(
+            content, DailyContentHelper.todoBlock(task), todoHeaderRegex),
+        template: template,
+        shape: shape,
+      );
+
+  /// Takes the todo [addTodo] wrote out of [date] again, which is the Undo of
+  /// giving a todo a day: the copy this app wrote stands at the end of the
+  /// day's todos, so the last todo saying that text is the one to take, even
+  /// when the day says the same thing twice. What was indented under it goes
+  /// with it, being its description.
+  Future<bool> takeTodoOut(String date, String text) =>
+      _editDay(date, (content) => DailyContentHelper.removeUndoneTodos(
+          content, [text], last: true));
+
   /// [edit] applied to [date] through the day's own queue, and whether it
   /// had anything to write there. The writes of a todo's menu are blind ones
   /// like a quick-add is: the row was read a moment ago and the file may not

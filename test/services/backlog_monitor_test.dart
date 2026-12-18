@@ -189,16 +189,17 @@ void main() {
       await provider.refresh();
       final tossed = provider.ideas[1];
 
+      final block = provider.blockOf(tossed);
       expect(await provider.remove(tossed), BacklogEdit.written);
       expect(file.readAsStringSync(), 'keep\nkeep too\n');
 
-      expect(await provider.restore(tossed), BacklogEdit.written);
+      expect(await provider.restore(tossed, block), BacklogEdit.written);
       expect(file.readAsStringSync(), 'keep\ntoss\nkeep too\n');
       expect(provider.ideaCount, 3);
 
       // The Undo pressed twice, or after the line was put back by hand, does
       // not write the thought a second time.
-      expect(await provider.restore(tossed), BacklogEdit.unchanged);
+      expect(await provider.restore(tossed, block), BacklogEdit.unchanged);
       expect(file.readAsStringSync(), 'keep\ntoss\nkeep too\n');
       provider.dispose();
     });
@@ -209,6 +210,7 @@ void main() {
       file.writeAsStringSync('keep\ntoss\n');
       await provider.refresh();
       final tossed = provider.ideas[1];
+      final block = provider.blockOf(tossed);
       expect(await provider.remove(tossed), BacklogEdit.written);
 
       // A line piped in since the delete, so the index the screen holds is no
@@ -219,7 +221,7 @@ void main() {
       advance();
       await provider.refresh();
 
-      expect(await provider.restore(tossed), BacklogEdit.written);
+      expect(await provider.restore(tossed, block), BacklogEdit.written);
       expect(file.readAsStringSync(),
           'keep\ntoss\nfirst from elsewhere\n');
       expect(provider.ideaCount, 3);
@@ -280,6 +282,85 @@ void main() {
       expect(provider.isRead, isTrue);
       expect(provider.error, isNull);
       expect(provider.content, isEmpty);
+      provider.dispose();
+    });
+
+    test('an idea holds its line, a todo holds what is written under it',
+        () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('a thought\n  written under it\n'
+          '- [ ] call the plumber\n    the number is in the drawer\n'
+          '    and she takes cash\n');
+      await provider.refresh();
+
+      // The line under an idea is an idea of its own - the rule says so - so
+      // there is no body to take with an idea.
+      expect(provider.blockOf(provider.ideas.first), ['a thought']);
+      expect(provider.blockOf(provider.todos.single), [
+        '- [ ] call the plumber',
+        '    the number is in the drawer',
+        '    and she takes cash',
+      ]);
+      provider.dispose();
+    });
+
+    test('a todo taken out takes its body, and the Undo brings both back',
+        () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('- [ ] call the plumber\n'
+          '    the number is in the drawer\n'
+          'a thought\n');
+      await provider.refresh();
+      final todo = provider.todos.single;
+      final block = provider.blockOf(todo);
+
+      expect(await provider.remove(todo), BacklogEdit.written);
+      // The body went with the todo. Left behind, its two lines would be ideas
+      // - the rule says a body is only ever a body under a todo - so deleting
+      // one todo would have bred two things to nag about.
+      expect(file.readAsStringSync(), 'a thought\n');
+      expect(provider.ideaCount, 1);
+
+      expect(await provider.restore(todo, block), BacklogEdit.written);
+      expect(file.readAsStringSync(),
+          '- [ ] call the plumber\n    the number is in the drawer\n'
+          'a thought\n');
+      expect(provider.ideaCount, 1);
+      expect(provider.todoOf(todo)!.text, 'call the plumber');
+      expect(provider.todoOf(todo)!.description, 'the number is in the drawer');
+      provider.dispose();
+    });
+
+    test('an idea answers that it is no todo a day could hold', () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('a thought\n- [ ] call the plumber\n');
+      await provider.refresh();
+
+      expect(provider.todoOf(provider.ideas.single), isNull);
+      expect(provider.todoOf(provider.todos.single), isNotNull);
+      provider.dispose();
+    });
+
+    test('a block the file grew a line under is not taken out', () async {
+      final provider = BacklogProvider();
+      file.writeAsStringSync('- [ ] call the plumber\n');
+      await provider.refresh();
+      final todo = provider.todos.single;
+      final block = provider.blockOf(todo);
+
+      // A paragraph written under the todo - by hand, or piped in under it -
+      // since the row was read. The screen holds one line's block and the file
+      // holds two; taking the remembered block would drop what was added, so
+      // the whole thing is refused and the pile is shown as it stands.
+      file.writeAsStringSync('- [ ] call the plumber\n    and take the trash\n');
+      advance();
+
+      expect(await provider.remove(todo), BacklogEdit.refused);
+      expect(file.readAsStringSync(),
+          '- [ ] call the plumber\n    and take the trash\n');
+      expect(provider.blockOf(provider.todos.single),
+          hasLength(2), reason: 'the screen is shown the block that is there');
+      expect(block, hasLength(1));
       provider.dispose();
     });
   });

@@ -1356,6 +1356,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get backlogSchedule => 'Give it a day';
+
+  @override
+  String get backlogScheduleDone => 'It is already ticked off';
+
+  @override
+  String get backlogScheduleNothing => 'That line is nothing a day could hold';
+
+  @override
+  String backlogScheduled(String date) {
+    return 'Sent to $date';
+  }
+
+  @override
+  String backlogScheduledInBoth(String date) {
+    return 'Sent to $date, but the backlog was not written and holds it still';
+  }
+
+  @override
+  String backlogWriteFailed(String error) {
+    return 'The backlog could not be written: $error';
+  }
+
+  @override
   String get backlogEditorHint =>
       'One line per thought. A header is structure, `- [ ]` is a todo with no day, and anything else is an idea.';
 

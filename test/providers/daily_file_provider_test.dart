@@ -577,4 +577,106 @@ a line of a sub-chapter
       expect(daily('20261018').readAsStringSync(), '# Todos\n- [ ] a\n');
     });
   });
+
+  group('giving a day a todo from the pile', () {
+    test('a day that does not exist yet is written from the template',
+        () async {
+      await provider.addTodo(
+        '20261018',
+        const TaskItem(text: 'Call the plumber', isCompleted: false),
+        template: template,
+        todoHeaderRegex: todoHeader,
+      );
+
+      expect(daily('20261018').readAsStringSync(),
+          '# Todos\n\n- [ ] Call the plumber');
+    });
+
+    test('the todo arrives among the day\'s own, with what it holds', () async {
+      daily('20261018')
+          .writeAsStringSync('# Todos\n- [ ] Later thing\n\n## Notes\n');
+
+      await provider.addTodo(
+        '20261018',
+        const TaskItem(
+            text: 'Call the plumber',
+            isCompleted: false,
+            description: 'ask for the morning'),
+        template: template,
+        todoHeaderRegex: todoHeader,
+      );
+
+      // The description travels and takes the day's own indentation: the pile
+      // writes bodies at four spaces because that is what it has, and the day
+      // has rules of its own about what is under a todo.
+      expect(daily('20261018').readAsStringSync(),
+          '# Todos\n- [ ] Later thing\n- [ ] Call the plumber\n'
+          '    ask for the morning\n\n## Notes\n');
+    });
+
+    test('a todo already ticked off arrives ticked off', () async {
+      await provider.addTodo(
+        '20261018',
+        const TaskItem(text: 'Booked the train', isCompleted: true),
+        template: template,
+        todoHeaderRegex: todoHeader,
+      );
+
+      expect(daily('20261018').readAsStringSync(),
+          '# Todos\n\n- [x] Booked the train');
+    });
+
+    test('taking the todo back leaves the day as it was', () async {
+      daily('20261018').writeAsStringSync('# Todos\n- [ ] Later thing\n');
+      final before = daily('20261018').readAsStringSync();
+
+      await provider.addTodo(
+        '20261018',
+        const TaskItem(
+            text: 'Call the plumber',
+            isCompleted: false,
+            description: 'ask for the morning'),
+        template: template,
+        todoHeaderRegex: todoHeader,
+      );
+      expect(daily('20261018').readAsStringSync(), isNot(before));
+
+      expect(await provider.takeTodoOut('20261018', 'Call the plumber'),
+          isTrue);
+      // The description went with the todo it belonged to, rather than being
+      // left behind as prose of the day. What the day loses besides the todo is
+      // its last newline: a write that appends leaves a file ending on its last
+      // line, as a carried todo leaves every day it touches.
+      expect(daily('20261018').readAsStringSync(), before.trimRight());
+
+      // The Undo pressed again, on a day that has no such todo.
+      expect(await provider.takeTodoOut('20261018', 'Call the plumber'),
+          isFalse);
+      expect(daily('20261018').readAsStringSync(), before.trimRight());
+    });
+
+    test('a day that lost its todos chapter is grown one', () async {
+      final shape = DayShape(template: planetxtDailyTemplate, patterns: {
+        DayChapter.events: FolderDefaults.eventHeaderRegex,
+        DayChapter.todos: FolderDefaults.todoHeaderRegex,
+        DayChapter.logs: FolderDefaults.logHeaderRegex,
+        DayChapter.notes: FolderDefaults.notesHeaderRegex,
+      });
+      daily('20261018').writeAsStringSync('# 🗒️ Notes\nprose of the day\n');
+
+      await provider.addTodo(
+        '20261018',
+        const TaskItem(text: 'Call the plumber', isCompleted: false),
+        template: planetxtDailyTemplate,
+        todoHeaderRegex: FolderDefaults.todoHeaderRegex,
+        shape: shape,
+      );
+
+      // The line the pile wrote lands in a chapter the day's readers find,
+      // which is the whole reason a scheduled todo is not simply the file's
+      // last line.
+      expect(daily('20261018').readAsStringSync(), contains('# ✅ Todos\n'
+          '- [ ] Call the plumber'));
+    });
+  });
 }

@@ -2217,6 +2217,42 @@ abstract class AppLocalizations {
   /// **'Out of the file: {text}'**
   String backlogDeleted(String text);
 
+  /// Menu action on a backlog todo: sends it, with what is written under it, to a day chosen in a picker
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a day'**
+  String get backlogSchedule;
+
+  /// Reason under the greyed action, for a backlog todo that has been ticked off
+  ///
+  /// In en, this message translates to:
+  /// **'It is already ticked off'**
+  String get backlogScheduleDone;
+
+  /// Said when a backlog todo has no words on it, so there is nothing to send to a day
+  ///
+  /// In en, this message translates to:
+  /// **'That line is nothing a day could hold'**
+  String get backlogScheduleNothing;
+
+  /// Confirmation once a backlog todo has been written into a day, with an Undo action beside it
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {date}'**
+  String backlogScheduled(String date);
+
+  /// Said when a backlog todo reached its day while the backlog could not be written, so the two show it; offers Undo
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {date}, but the backlog was not written and holds it still'**
+  String backlogScheduledInBoth(String date);
+
+  /// Said when the backlog or its day could not be written at all
+  ///
+  /// In en, this message translates to:
+  /// **'The backlog could not be written: {error}'**
+  String backlogWriteFailed(String error);
+
   /// Hint of the editor opened on the backlog file, saying what its lines mean
   ///
   /// In en, this message translates to:

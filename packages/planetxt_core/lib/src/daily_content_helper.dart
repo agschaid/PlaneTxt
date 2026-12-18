@@ -713,9 +713,11 @@ class DailyContentHelper {
   }
 
   /// [task] as the lines of a day: its `- [ ]` line with whatever it holds
-  /// indented under it, so a todo written elsewhere keeps its description.
+  /// indented under it, so a todo written elsewhere keeps its description. A
+  /// todo that arrives already ticked keeps that too: a day is told what the
+  /// todo is, not asked to decide whether it is done.
   static String todoBlock(TaskItem task) => [
-        '- [ ] ${task.text}',
+        '- [${task.isCompleted ? 'x' : ' '}] ${task.text}',
         ..._descriptionLines(task.description, 4),
       ].join('\n');
 

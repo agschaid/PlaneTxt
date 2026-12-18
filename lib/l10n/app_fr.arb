@@ -353,6 +353,12 @@
   "backlogLineMenu": "Ce qu’on peut faire de cette ligne",
   "backlogDelete": "L’enlever",
   "backlogDeleted": "Ligne enlevée du fichier : {text}",
+  "backlogSchedule": "Lui donner un jour",
+  "backlogScheduleDone": "Elle est déjà cochée",
+  "backlogScheduleNothing": "Cette ligne ne dit rien qu’un jour puisse accueillir",
+  "backlogScheduled": "Envoyée au {date}",
+  "backlogScheduledInBoth": "Envoyée au {date}, mais les lignes n’ont pas été écrites et la montrent encore",
+  "backlogWriteFailed": "Les lignes n’ont pas pu être écrites : {error}",
   "backlogEditorHint": "Une idée par ligne. Un titre est de la structure, « - [ ] » est une tâche sans jour, et tout le reste est une idée.",
   "backlogEditorSaved": "Lignes enregistrées"
 }

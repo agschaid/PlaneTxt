@@ -310,16 +310,21 @@ day is written first and the pile second, so a refusal on either side leaves the
 todo somewhere it can be found rather than nowhere; a pile that moved under the
 second write leaves the todo in both files, and says so in as many words.
 
-**Built from it**, in one slice: `Backlog.read` answers `ideas` and `todos`, and
-the `ideaCount` the dot reads; the hiding is gone from core and tab alike, so a
-`>> - [ ]` line is an idea, counted and shown. The tab is two lists, an idea's
-menu makes it a todo or takes it out of the file, an idea another tool marked is
-greyed with the reason under it, and a delete asks no question and offers Undo,
-which writes the line back where it stood (`BacklogProvider.restore`).
+**Built from it**, in two slices. The hiding is gone from core and tab alike, so
+a `>> - [ ]` line is an idea, counted and shown; `Backlog.read` answers `ideas`
+and `todos` and the `ideaCount` the dot reads. The tab is two lists. An idea's
+menu makes it a todo or takes it out, an idea another tool marked is greyed with
+the reason under it, and a delete asks no question and offers Undo
+(`BacklogProvider.restore`), which writes the line back where it stood - and a
+todo's block is its body too (`Backlog.blockOf`), because a todo deleted without
+what is written under it hands that back as ideas that nag for a todo nobody has
+left. A todo's menu gives it a day: the day's picker from today, the day's own
+write (`DailyFileProvider.addTodo`, with `takeTodoOut` as its Undo), the todo's
+text and description read by `Backlog.todoFor`, the day first and the pile
+second, and no trace left behind - which is what the paragraph above asked for.
 
-What the revision promised and the tab does not do yet: *schedule* a todo, and
-*go to it in the editor*. The schedule comes next - it is the whole reason the
-todos are listed rather than left to the file.
+What the revision promised and the tab does not do yet: *go to a line in the
+editor*.
 
 **Later, when the core stands:**
 

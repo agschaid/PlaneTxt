@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/backlog_provider.dart';
+import 'package:planetxt/providers/daily_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
@@ -295,6 +299,14 @@ class _LineTileState extends State<_LineTile> {
         MarkdownParser.isEventLine(text);
   }
 
+  /// A todo the pile's owner has ticked off. There is nothing left to give a
+  /// day about it, which is why the menu says so rather than moving a finished
+  /// todo about the calendar.
+  bool get _done {
+    final parsed = MarkdownParser.parseTasks(widget.line.text);
+    return parsed.length == 1 && parsed.single.isCompleted;
+  }
+
   Future<void> _apply(BacklogProvider provider, _Action action) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
@@ -304,31 +316,117 @@ class _LineTileState extends State<_LineTile> {
         // The row itself answers this one: the line stays in the file and
         // moves down to the todos, where the eye is already looking.
         await provider.markTodo(line);
+      case _Action.schedule:
+        await _schedule(provider, line);
       case _Action.remove:
+        final block = provider.blockOf(line);
         final result = await provider.remove(line);
         if (!mounted || result != BacklogEdit.written) {
           if (mounted && result == BacklogEdit.refused) {
-            _sayRefused(messenger, l10n);
+            messenger.showSnackBar(
+                SnackBar(content: Text(l10n.backlogRefused)));
           }
           return;
         }
         // Asked with no question first, so the undo is the whole safety net:
-        // the line goes back word for word, where it stood.
+        // the block goes back word for word, where it stood.
         messenger.showSnackBar(SnackBar(
           content: Text(l10n.backlogDeleted(line.text)),
           action: SnackBarAction(
             label: l10n.commonUndo,
-            onPressed: () => provider.restore(line),
+            onPressed: () => provider.restore(line, block),
           ),
         ));
     }
   }
 
-  /// The line the screen held is not the line the file holds. Saying so is the
-  /// whole difference between a tab that was overruled and one that quietly
-  /// did nothing.
-  void _sayRefused(ScaffoldMessengerState messenger, AppLocalizations l10n) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.backlogRefused)));
+  /// Gives a todo a day: the day's own picker, and the day's own way of taking
+  /// a line - the todo arrives in that day's todos chapter with whatever the
+  /// pile holds written under it.
+  ///
+  /// The day is written first and the pile second, because the two ways this
+  /// can be interrupted are not alike: a todo taken out of the pile and never
+  /// written to a day is a todo lost, while one left in the pile as well is a
+  /// todo in two places, findable in either and settled by the Undo below.
+  ///
+  /// Nothing stays in the pile to say where the todo went. A line left behind
+  /// here reads as unprocessed - it is no todo and no header - so a trace would
+  /// nag for the very todo it reports.
+  Future<void> _schedule(BacklogProvider provider, BacklogLine line) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    // Taken before anything is waited for: the words and the colour belong to
+    // this frame, and a day's write outlasts it.
+    final errorColour = Theme.of(context).colorScheme.error;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // From today, where the day's postpone picker starts from tomorrow: a todo
+    // chosen out of the pile can be done this same day.
+    final to = await showDatePicker(
+      context: context,
+      initialDate: today,
+      firstDate: today,
+      lastDate: DateTime(now.year + 100, 12, 31),
+      helpText: l10n.todoPostponeHelp,
+    );
+    if (to == null || !mounted) return;
+
+    final dailyFileProvider = context.read<DailyFileProvider>();
+    final settings = context.read<ThemeProvider>();
+    // Asked for before the day is written: the pile may move under the person
+    // while the day is being written, and the words of the block are what both
+    // the day and the Undo need.
+    final block = provider.blockOf(line);
+    final task = provider.todoOf(line);
+    if (task == null) {
+      // A line the rule calls a todo and a day reads nothing of: `- [ ]` with
+      // no words on it has no day to be given.
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.backlogScheduleNothing)));
+      return;
+    }
+    final date = '${to.year}${to.month.toString().padLeft(2, '0')}'
+        '${to.day.toString().padLeft(2, '0')}';
+    final shown = DateFormat('EEE d MMM', l10n.dateLocale).format(to);
+    try {
+      await dailyFileProvider.addTodo(
+        date,
+        task,
+        template: settings.dailyTemplate,
+        todoHeaderRegex: settings.todoHeaderRegex,
+        shape: settings.dayShape,
+      );
+    } catch (e) {
+      Log.e('❌ BacklogView: the day could not be written', error: e);
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.backlogWriteFailed('$e')),
+        backgroundColor: errorColour,
+      ));
+      return;
+    }
+    final left = await provider.remove(line);
+    if (!mounted) return;
+    Future<void> undo() async {
+      // The pile first here too: put back where it came from, and only then
+      // taken out of the day, so an interruption leaves the todo on a screen
+      // rather than in no file at all.
+      await provider.restore(line, block);
+      await dailyFileProvider.takeTodoOut(date, task.text);
+    }
+
+    if (left == BacklogEdit.refused) {
+      // The day has it, and so does the pile: the pile was read again and shows
+      // it, which is the one thing a person can do anything about.
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.backlogScheduledInBoth(shown)),
+        action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+      ));
+      return;
+    }
+    messenger.showSnackBar(SnackBar(
+      content: Text(l10n.backlogScheduled(shown)),
+      action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+    ));
   }
 
   @override
@@ -391,6 +489,27 @@ class _LineTileState extends State<_LineTile> {
                         ],
                       ),
                     ),
+                  if (!isIdea)
+                    PopupMenuItem<_Action>(
+                      // The todo's way out of the pile: the day's picker and the
+                      // day's own chapter. A ticked todo has nothing left to
+                      // give a day, so the entry says so rather than moving a
+                      // finished thing about the calendar.
+                      value: _Action.schedule,
+                      enabled: !_done,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l10n.backlogSchedule),
+                          if (_done)
+                            Text(
+                              l10n.backlogScheduleDone,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.outline),
+                            ),
+                        ],
+                      ),
+                    ),
                   PopupMenuItem<_Action>(
                     value: _Action.remove,
                     child: Text(l10n.backlogDelete),
@@ -405,10 +524,10 @@ class _LineTileState extends State<_LineTile> {
   }
 }
 
-/// What a row's menu offers. The mark one of them writes is the file's own, so
+/// What a row's menu offers. The marks one of them writes are the day's own, so
 /// a line dealt with here is dealt with the same way in the app that reads the
 /// file next, and in the one that piped it in.
-enum _Action { markTodo, remove }
+enum _Action { markTodo, schedule, remove }
 
 /// A section's name and how many lines it holds, over the lines it names.
 class _Section extends StatelessWidget {

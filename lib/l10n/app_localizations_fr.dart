@@ -1376,6 +1376,31 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get backlogSchedule => 'Lui donner un jour';
+
+  @override
+  String get backlogScheduleDone => 'Elle est déjà cochée';
+
+  @override
+  String get backlogScheduleNothing =>
+      'Cette ligne ne dit rien qu’un jour puisse accueillir';
+
+  @override
+  String backlogScheduled(String date) {
+    return 'Envoyée au $date';
+  }
+
+  @override
+  String backlogScheduledInBoth(String date) {
+    return 'Envoyée au $date, mais les lignes n’ont pas été écrites et la montrent encore';
+  }
+
+  @override
+  String backlogWriteFailed(String error) {
+    return 'Les lignes n’ont pas pu être écrites : $error';
+  }
+
+  @override
   String get backlogEditorHint =>
       'Une idée par ligne. Un titre est de la structure, « - [ ] » est une tâche sans jour, et tout le reste est une idée.';
 

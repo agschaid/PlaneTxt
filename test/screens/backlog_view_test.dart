@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/backlog_provider.dart';
+import 'package:planetxt/providers/daily_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/backlog_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
+import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,17 +47,61 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The same tab with the day's own providers underneath it, which giving a
+  /// todo a day needs: the day is written through them and from the template
+  /// they name.
+  Future<void> pumpBacklogWithDays(WidgetTester tester) async {
+    // The day's provider reads the device's memory for the words the folder
+    // does not say, so it wants a memory to read: the template a day that does
+    // not exist yet is written from comes from there.
+    SharedPreferences.setMockInitialValues({});
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
+    await tester.runAsync(() => provider.refresh());
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<BacklogProvider>.value(value: provider),
+        ChangeNotifierProvider<DailyFileProvider>(
+            create: (_) => DailyFileProvider()),
+        ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
+      ],
+      child: const MaterialApp(home: Scaffold(body: BacklogView())),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  /// The day the picker opens on: today, which is why the test can answer the
+  /// picker with its OK button and know which file should have been written.
+  String todayKey() {
+    final now = DateTime.now();
+    return '${now.year}${now.month.toString().padLeft(2, '0')}'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
+  File daily(String key) => File('${tempDir.path}/Org/dailies/$key.md');
+
   void writePile(String content) => file.writeAsStringSync(content);
+
+  /// Until the pile has no work in hand, and then the frames that show what it
+  /// did. Meant to be called from inside [WidgetTester.runAsync].
+  Future<void> pileSettled(WidgetTester tester) async {
+    for (var i = 0; i < 200 && provider.isBusy; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await tester.pumpAndSettle();
+  }
 
   /// Tap something whose action reads or writes the file, and wait for that
   /// real work to land: `pumpAndSettle` stops as soon as no frame is pending,
-  /// and a file that has not answered yet is not a frame.
+  /// and a file that has not answered yet is not a frame. The pile says when it
+  /// is done, which beats any pause one could pick - under a full suite real
+  /// file work takes longer than it does alone.
   Future<void> tapAndWait(WidgetTester tester, Finder target) =>
       tester.runAsync(() async {
         await tester.tap(target);
         await Future<void>.delayed(const Duration(milliseconds: 120));
-        await tester.pumpAndSettle();
+        await pileSettled(tester);
       });
+
 
   testWidgets('says what the pile holds, and what it is not', (tester) async {
     writePile('book the train\n'
@@ -112,7 +160,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.tapAt(const Offset(6, 6));
       await Future<void>.delayed(const Duration(milliseconds: 120));
-      await tester.pumpAndSettle();
+      await pileSettled(tester);
     });
     expect(file.readAsStringSync(), '- & found a biography\n');
     expect(find.text('1 idea to process'), findsOneWidget);
@@ -177,5 +225,63 @@ void main() {
           ?.text,
       'book the train\n',
     );
+  });
+
+  testWidgets('a todo gets its menu, and a ticked one gets its reason',
+      (tester) async {
+    writePile('- [ ] call the plumber\n- [x] booked the train\n');
+    await pumpBacklog(tester);
+
+    await tapAndWait(tester, find.text('- [ ] call the plumber'));
+    expect(find.text('Give it a day'), findsOneWidget);
+    expect(find.text('Which day should take it?'), findsNothing);
+    await tester.runAsync(() async {
+      await tester.tapAt(const Offset(6, 6));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await pileSettled(tester);
+    });
+
+    // A ticked todo has nothing left to give a day: the entry is there to be
+    // read, greyed, rather than missing from a menu that was opened.
+    await tapAndWait(tester, find.text('- [x] booked the train'));
+    expect(find.text('It is already ticked off'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tapAt(const Offset(6, 6));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await pileSettled(tester);
+    });
+    expect(find.text('Give it a day'), findsNothing);
+  });
+
+  testWidgets('giving a todo a day writes the day and leaves no trace',
+      (tester) async {
+    writePile('a thought\n- [ ] call the plumber\n    the number is in the drawer\n');
+    await pumpBacklogWithDays(tester);
+    expect(find.text('Todos with no day · 1'), findsOneWidget);
+
+    await tapAndWait(tester, find.text('- [ ] call the plumber'));
+    await tapAndWait(tester, find.text('Give it a day'));
+    // The day's own picker, opened on today - a todo chosen out of the pile can
+    // be done this same day, which a postponed one cannot.
+    expect(find.text('Which day should take it?'), findsOneWidget);
+    await tapAndWait(tester, find.text('OK'));
+    // The day is written before the pile, so the day's file is the thing to
+    // wait for; the pile's own write follows in the same breath.
+    await tester.runAsync(() async {
+      for (var i = 0; i < 200 && !daily(todayKey()).existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await pileSettled(tester);
+    });
+
+    // The todo and its body, in the day.
+    final written = daily(todayKey()).readAsStringSync();
+    expect(written, contains('- [ ] call the plumber'));
+    expect(written, contains('the number is in the drawer'));
+    // Nothing left in the pile to say where it went: a line kept here would
+    // read as unprocessed and nag for the todo it reports.
+    expect(file.readAsStringSync(), 'a thought\n');
+    expect(find.text('1 idea to process'), findsOneWidget);
+    expect(find.textContaining('Sent to'), findsOneWidget);
   });
 }

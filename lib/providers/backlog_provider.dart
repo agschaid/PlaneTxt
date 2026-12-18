@@ -188,32 +188,51 @@ class BacklogProvider extends ChangeNotifier {
   Future<BacklogEdit> markTodo(BacklogLine line) =>
       editLine(line, Backlog.markTodo(line.text));
 
-  /// Take [line] out of the file. A delete asks no question: triage happens
-  /// forty times in a sitting and a question answered forty times is a wall.
-  /// The screen that asked is the one offering Undo, with [restore].
-  Future<BacklogEdit> remove(BacklogLine line) => editLine(line, null);
+  /// The lines [line] holds: itself and, for a todo, everything indented under
+  /// it. An idea holds nothing - the line beneath an idea is an idea of its own
+  /// - so its block is the single line.
+  ///
+  /// A screen asks this before it asks for a line to be taken away, and keeps
+  /// the answer for the Undo: what a todo holds travels with it, out of the pile
+  /// and back into it, rather than being left behind to nag as a thought nobody
+  /// wrote down on its own.
+  List<String> blockOf(BacklogLine line) => Backlog.blockOf(_content, line);
 
-  /// Put [line] back where it stood, which is the Undo of a delete.
+  /// [line] as a day reads it - its text and what it holds - or null when the
+  /// line is no todo, which is what telling the pile's ideas from its todos
+  /// means before one of them is given a day.
+  TaskItem? todoOf(BacklogLine line) => Backlog.todoFor(_content, line);
+
+  /// Take [line] and whatever it holds out of the file. A delete asks no
+  /// question: triage happens forty times in a sitting and a question answered
+  /// forty times is a wall. The screen that asked is the one offering Undo, with
+  /// [restore].
+  Future<BacklogEdit> remove(BacklogLine line) =>
+      _removeBlock(blockOf(line), line.line, line.text);
+
+  /// Put [block] back where it stood, which is the Undo of a delete and of
+  /// giving a todo a day.
   ///
   /// The index is the one the line had when it was taken out. A line piped in
-  /// since then has moved everything below it down by one, and the line lands a
-  /// line away from where it was rather than at the end of the file - close
-  /// enough for a pile of thoughts, and better than refusing the Undo of a line
-  /// this app still holds word for word. What is checked is the file, as ever:
-  /// a write that would land on a file this provider has not read is refused.
-  Future<BacklogEdit> restore(BacklogLine line) async {
+  /// since then has moved everything below it down by one, and the block lands a
+  /// line away from where it stood rather than at the end of the file - close
+  /// enough for a pile of thoughts, and better than refusing the Undo of a block
+  /// this app still holds word for word. What is checked is the file, as ever: a
+  /// write that would land on a file this provider has not read is refused.
+  Future<BacklogEdit> restore(BacklogLine line, List<String> block) async {
+    if (block.isEmpty) return BacklogEdit.unchanged;
     if (_content.isEmpty) {
-      await save(line.text);
+      await save(block.join('\n'));
       return BacklogEdit.written;
     }
     final lines = MarkdownParser.splitLines(_content);
     final at = line.line.clamp(0, lines.length);
-    if (at < lines.length && lines[at] == line.text) {
+    if (at < lines.length && lines[at] == block.first) {
       return BacklogEdit.unchanged; // it never left, or it was put back once
     }
     final updated = [
       ...lines.take(at),
-      line.text,
+      ...block,
       ...lines.skip(at),
     ].join('\n');
     try {
@@ -227,15 +246,49 @@ class BacklogProvider extends ChangeNotifier {
     }
   }
 
-  /// Write [replacement] where [line] stood, null for taking the line away,
-  /// and refuse the whole thing when the file no longer holds that line at
-  /// that place.
+  /// [block] taken out of the file at [at], and refused when the file does not
+  /// hold that whole block at that place.
+  ///
+  /// The whole block is checked rather than its first line: a piped line written
+  /// under the todo since the read would otherwise be dropped along with it,
+  /// which is a thought lost on the way to deleting another.
+  Future<BacklogEdit> _removeBlock(
+      List<String> block, int at, String head) async {
+    final lines = MarkdownParser.splitLines(_content);
+    if (block.isEmpty ||
+        at < 0 ||
+        at >= lines.length ||
+        lines[at] != head ||
+        lines.length < at + block.length ||
+        lines.skip(at).take(block.length).join('\n') != block.join('\n')) {
+      Log.w('⚠️ BacklogProvider: the file moved under an edit of line $at, '
+          'so it is refused');
+      await refresh();
+      return BacklogEdit.refused;
+    }
+    final updated = [
+      ...lines.take(at),
+      ...lines.skip(at + block.length),
+    ].join('\n');
+    try {
+      await save(updated);
+      return BacklogEdit.written;
+    } on FileConflictException {
+      Log.w('⚠️ BacklogProvider: the file changed on disk, so the edit is '
+          'refused');
+      await refresh(); // what is there now is what the screen should show
+      return BacklogEdit.refused;
+    }
+  }
+
+  /// Write [replacement] where [line] stood, and refuse the whole thing when the
+  /// file no longer holds that line at that place.
   ///
   /// The line is checked rather than trusted: a screen shows an index it read
   /// a moment ago, and a piped line since then has moved every line below it.
   /// Writing on the strength of an index that is no longer true would mark
   /// somebody else's line, which is worse than not writing at all.
-  Future<BacklogEdit> editLine(BacklogLine line, String? replacement) async {
+  Future<BacklogEdit> editLine(BacklogLine line, String replacement) async {
     final lines = MarkdownParser.splitLines(_content);
     if (line.line < 0 ||
         line.line >= lines.length ||
@@ -248,7 +301,7 @@ class BacklogProvider extends ChangeNotifier {
     if (replacement == line.text) return BacklogEdit.unchanged;
     final updated = [
       ...lines.take(line.line),
-      if (replacement != null) replacement,
+      replacement,
       ...lines.skip(line.line + 1),
     ].join('\n');
     try {
