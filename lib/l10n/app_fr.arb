@@ -351,6 +351,7 @@
   "backlogMarkTodo": "En faire une tâche",
   "backlogMarkedByAnother": "Un autre programme a marqué cette ligne : note, journal ou rendez-vous",
   "backlogLineMenu": "Ce qu’on peut faire de cette ligne",
+  "backlogFindLine": "La retrouver dans le fichier",
   "backlogDelete": "L’enlever",
   "backlogDeleted": "Ligne enlevée du fichier : {text}",
   "backlogSchedule": "Lui donner un jour",

@@ -1368,6 +1368,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backlogLineMenu => 'Ce qu’on peut faire de cette ligne';
 
   @override
+  String get backlogFindLine => 'La retrouver dans le fichier';
+
+  @override
   String get backlogDelete => 'L’enlever';
 
   @override

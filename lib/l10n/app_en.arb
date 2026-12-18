@@ -1875,6 +1875,11 @@
   "@backlogLineMenu": {
     "description": "Tooltip of a backlog line's menu, which holds what it can become"
   },
+  "backlogFindLine": "Find it in the file",
+  "@backlogFindLine": {
+    "description":
+        "Menu action on a backlog line: opens the file in the editor with that line in view"
+  },
   "backlogDelete": "Take it out",
   "@backlogDelete": {
     "description":

@@ -2205,6 +2205,12 @@ abstract class AppLocalizations {
   /// **'What to do with this line'**
   String get backlogLineMenu;
 
+  /// Menu action on a backlog line: opens the file in the editor with that line in view
+  ///
+  /// In en, this message translates to:
+  /// **'Find it in the file'**
+  String get backlogFindLine;
+
   /// Menu action on a line: writes it out of the file, which no mark is doing
   ///
   /// In en, this message translates to:

@@ -323,8 +323,17 @@ write (`DailyFileProvider.addTodo`, with `takeTodoOut` as its Undo), the todo's
 text and description read by `Backlog.todoFor`, the day first and the pile
 second, and no trace left behind - which is what the paragraph above asked for.
 
-What the revision promised and the tab does not do yet: *go to a line in the
-editor*.
+The third promise, *go to it in the editor*, is kept by `revealLine`:
+`MarkdownEditor` is given a line number, and after the first frame asks its own
+`EditableText` to bring that position on screen - the platform's arithmetic about
+wrapped lines and a right-to-left file, rather than a guess at where a line of a
+monospace file should stand - and puts the caret at its start. The focus is left
+alone: a person sent to a line wants to read it or change it, and a keyboard
+nobody asked for covers half of what they were sent to look at. The line is
+looked for by its words in the file as the refresh found it, not by the index the
+row was built with, since a line piped in above moves every line below it down;
+a line the file no longer holds - one another program took away - opens the file
+at its top rather than at a guess.
 
 **Later, when the core stands:**
 

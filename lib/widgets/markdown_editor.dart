@@ -47,6 +47,14 @@ class MarkdownEditor extends StatefulWidget {
   /// has no chapters and passes nothing.
   final DayShape? dayShape;
 
+  /// Which line of [initialContent] to open the file at: the text is brought so
+  /// that the line is on screen and the caret is put at its start. Sent by a
+  /// screen that knows the line it means - the backlog's tab, for the line whose
+  /// row was asked about - because a file opened at its top asks the person to
+  /// look for the line themselves, which is the one thing that jump was meant
+  /// to spare them.
+  final int? revealLine;
+
   const MarkdownEditor({
     super.key,
     required this.initialContent,
@@ -57,6 +65,7 @@ class MarkdownEditor extends StatefulWidget {
     required this.title,
     required this.hintText,
     this.dayShape,
+    this.revealLine,
     this.mode = EditorMode.embedded,
     this.showHeaderButton = true,
     this.showCodeButton = true,
@@ -74,6 +83,11 @@ enum _ConflictChoice { keepMine, loadTheirs, keepBoth }
 class MarkdownEditorState extends State<MarkdownEditor>
     with WidgetsBindingObserver {
   late TextEditingController _controller;
+
+  /// The field's own place in the tree, for the one thing a screen sometimes
+  /// asks of it: that a line be brought into view.
+  final GlobalKey _fieldKey = GlobalKey();
+
   bool _hasChanges = false;
   Timer? _autoSaveTimer;
   String _savedContent = '';
@@ -111,6 +125,57 @@ class MarkdownEditorState extends State<MarkdownEditor>
     _controller = TextEditingController(text: widget.initialContent);
     _controller.addListener(_onTextChanged);
     WidgetsBinding.instance.addObserver(this);
+    final line = widget.revealLine;
+    if (line != null) {
+      // After the first frame: where a line stands on the screen is only known
+      // once the text has been laid out.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _revealLine(line));
+    }
+  }
+
+  /// Brings [line] onto the screen and puts the caret at its start.
+  ///
+  /// The field's scroll is its own, and `TextField` lends out neither it nor
+  /// the state that reveals a position in it, so the editable below the field
+  /// is looked for and asked - which is the platform's own arithmetic about
+  /// wrapped lines and a right-to-left file, rather than a guess at where a
+  /// line of a monospace file should be.
+  ///
+  /// The focus is left where it is: a screen sends a person to a line to read
+  /// it or to change it, and a keyboard nobody asked for covers half of what
+  /// they were sent to look at. What they arrive at is the line in front of
+  /// them, with the caret waiting behind it.
+  void _revealLine(int line) {
+    if (!mounted) return;
+    final lines = MarkdownParser.splitLines(_controller.text);
+    if (lines.isEmpty) return;
+    final at = line.clamp(0, lines.length - 1);
+    var start = 0;
+    for (var i = 0; i < at; i++) {
+      start += lines[i].length + 1; // the break the split took away
+    }
+    _controller.selection = TextSelection.collapsed(offset: start);
+    final field = _fieldKey.currentContext;
+    if (field == null) return;
+    _editableBelow(field)?.bringIntoView(TextPosition(offset: start));
+  }
+
+  /// The [EditableText] below [context], which for a `TextField` is one small
+  /// tree down: the field builds it around its controller.
+  EditableTextState? _editableBelow(BuildContext context) {
+    EditableTextState? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element.widget is EditableText && element is StatefulElement) {
+        found = element.state as EditableTextState;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
   }
 
   @override
@@ -416,6 +481,7 @@ class MarkdownEditorState extends State<MarkdownEditor>
         // Text editor
         Expanded(
           child: TextField(
+            key: _fieldKey,
             controller: _controller,
             maxLines: null,
             expands: true,

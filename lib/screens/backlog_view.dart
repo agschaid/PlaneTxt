@@ -203,31 +203,58 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// The file in the editor. Read again first: the editor's saves are checked
-  /// against what it was opened with, and a piped line since the last read
-  /// should be in the text the person is about to edit rather than discovered
-  /// by the save that would have erased it.
-  Future<void> _openFile(
-    BuildContext context,
-    BacklogProvider provider,
-  ) async {
-    final navigator = Navigator.of(context);
-    await provider.refresh();
-    if (!context.mounted) return;
-    navigator.push(MaterialPageRoute(
-      // Rebuilt with the file's latest content, so the editor can reload
-      // after a change this app did not make.
-      builder: (context) => Selector<BacklogProvider, String>(
-        selector: (_, p) => p.content,
-        builder: (context, content, _) => BacklogEditor(
-          content: content,
-          onSave: (c, expected) => provider.save(c, expected: expected),
-          onAutoSave: (c, expected) => provider.save(c, expected: expected),
-          onSaveCopy: provider.saveConflictCopy,
-        ),
+}
+
+/// The file in the editor, optionally opening on [line]: the header's button
+/// asks for the file, a row's menu asks for the line it is standing on.
+///
+/// Read again first: the editor's saves are checked against what it was opened
+/// with, and a piped line since the last read should be in the text the person
+/// is about to edit rather than discovered by the save that would have erased
+/// it.
+Future<void> _openFile(
+  BuildContext context,
+  BacklogProvider provider, {
+  BacklogLine? line,
+}) async {
+  final navigator = Navigator.of(context);
+  await provider.refresh();
+  if (!context.mounted) return;
+  // Asked of the file as it is now, after that read, and not of the index the
+  // row was built from.
+  final reveal = line == null ? null : _whereLineNowStands(provider, line);
+  navigator.push(MaterialPageRoute(
+    // Rebuilt with the file's latest content, so the editor can reload
+    // after a change this app did not make.
+    builder: (context) => Selector<BacklogProvider, String>(
+      selector: (_, p) => p.content,
+      builder: (context, content, _) => BacklogEditor(
+        content: content,
+        revealLine: reveal,
+        onSave: (c, expected) => provider.save(c, expected: expected),
+        onAutoSave: (c, expected) => provider.save(c, expected: expected),
+        onSaveCopy: provider.saveConflictCopy,
       ),
-    ));
+    ),
+  ));
+}
+
+/// Where [line] stands in the file as it now is, by its words rather than by the
+/// index the row remembered: an index is only ever true of the read it came
+/// from, and a line piped in above has moved every line below it down.
+///
+/// Nothing is answered for a line the file no longer holds, which is a line
+/// another program took away - and the file opening at its top is a truer answer
+/// than a guess at where it used to stand.
+int? _whereLineNowStands(BacklogProvider provider, BacklogLine line) {
+  final lines = MarkdownParser.splitLines(provider.content);
+  for (var i = line.line.clamp(0, lines.length); i < lines.length; i++) {
+    if (lines[i] == line.text) return i;
   }
+  for (var i = 0; i < line.line && i < lines.length; i++) {
+    if (lines[i] == line.text) return i;
+  }
+  return null;
 }
 
 /// The two lists, the empty pile, and what a pile that cannot be read says.
@@ -318,6 +345,11 @@ class _LineTileState extends State<_LineTile> {
         await provider.markTodo(line);
       case _Action.schedule:
         await _schedule(provider, line);
+      case _Action.find:
+        // The door to the file itself, opened on the line: for the thought
+        // whose fix is a paragraph rather than a mark, and for the line whose
+        // meaning is somewhere in what the pile holds around it.
+        await _openFile(context, provider, line: line);
       case _Action.remove:
         final block = provider.blockOf(line);
         final result = await provider.remove(line);
@@ -511,6 +543,10 @@ class _LineTileState extends State<_LineTile> {
                       ),
                     ),
                   PopupMenuItem<_Action>(
+                    value: _Action.find,
+                    child: Text(l10n.backlogFindLine),
+                  ),
+                  PopupMenuItem<_Action>(
                     value: _Action.remove,
                     child: Text(l10n.backlogDelete),
                   ),
@@ -527,7 +563,7 @@ class _LineTileState extends State<_LineTile> {
 /// What a row's menu offers. The marks one of them writes are the day's own, so
 /// a line dealt with here is dealt with the same way in the app that reads the
 /// file next, and in the one that piped it in.
-enum _Action { markTodo, schedule, remove }
+enum _Action { markTodo, schedule, find, remove }
 
 /// A section's name and how many lines it holds, over the lines it names.
 class _Section extends StatelessWidget {

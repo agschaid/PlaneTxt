@@ -36,7 +36,11 @@ void main() {
     }
   }
 
-  Widget editor({String initial = '', DayShape? dayShape}) {
+  Widget editor({
+    String initial = '',
+    DayShape? dayShape,
+    int? revealLine,
+  }) {
     disk.value = initial;
     return MaterialApp(
       home: ValueListenableBuilder<String?>(
@@ -50,6 +54,7 @@ void main() {
           title: 'Test',
           hintText: '',
           dayShape: dayShape,
+          revealLine: revealLine,
           mode: EditorMode.fullscreen,
         ),
       ),
@@ -96,6 +101,61 @@ void main() {
       await tester.pump();
 
       expect(saves.map((s) => s.content), ['before pause']);
+    });
+  });
+
+  group('MarkdownEditor opening on a line', () {
+    // A long enough file that a line in the middle is off the screen: what the
+    // caret is put at is the part of the promise a test can read; that the text
+    // scrolled to it is the platform's own arithmetic about a caret.
+    final file = [
+      'first thought',
+      '- [ ] a todo',
+      '  and what belongs to it',
+      '# a chapter',
+      'the line I was sent to',
+      'last line',
+    ].join('\n');
+
+    int caret(WidgetTester tester) => tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!
+        .selection
+        .baseOffset;
+
+    testWidgets('puts the caret at the start of the line it was given',
+        (tester) async {
+      await tester.pumpWidget(editor(initial: file, revealLine: 4));
+      await tester.pumpAndSettle();
+
+      expect(caret(tester), file.indexOf('the line I was sent to'));
+    });
+
+    testWidgets('says nothing about the file: the text is left as it was read',
+        (tester) async {
+      await tester.pumpWidget(editor(initial: file, revealLine: 4));
+      await tester.pumpAndSettle();
+
+      expect(caret(tester), greaterThan(0));
+      expect(editorText(tester), file);
+      expect(saves, isEmpty);
+    });
+
+    testWidgets('a line the file no longer has is clamped, not fatal',
+        (tester) async {
+      await tester.pumpWidget(editor(initial: file, revealLine: 40));
+      await tester.pumpAndSettle();
+
+      expect(caret(tester), file.indexOf('last line'));
+    });
+
+    testWidgets('no line asked for leaves the file as a file normally opens',
+        (tester) async {
+      await tester.pumpWidget(editor(initial: file));
+      await tester.pumpAndSettle();
+
+      expect(caret(tester), -1); // no caret at all, until one is asked for
+      expect(editorText(tester), file);
     });
   });
 

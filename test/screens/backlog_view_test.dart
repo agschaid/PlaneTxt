@@ -9,6 +9,7 @@ import 'package:planetxt/screens/backlog_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt/widgets/markdown_editor.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -283,5 +284,72 @@ void main() {
     expect(file.readAsStringSync(), 'a thought\n');
     expect(find.text('1 idea to process'), findsOneWidget);
     expect(find.textContaining('Sent to'), findsOneWidget);
+  });
+  group('following a line into the file', () {
+    testWidgets('a row is followed to the file, which opens on its line',
+        (tester) async {
+      writePile('first thought\n- [ ] book the tickets\nthird thought\n');
+      await pumpBacklog(tester);
+
+      await tapAndWait(tester, find.text('- [ ] book the tickets'));
+      await tapAndWait(tester, find.text('Find it in the file'));
+
+      // The file, and not the row: the thought that needs more than a mark is
+      // untangled from what the pile holds around it, so the whole of it comes.
+      final text = tester.widget<TextField>(find.byType(TextField)).controller!;
+      expect(text.text, 'first thought\n- [ ] book the tickets\nthird thought\n');
+
+      // And opened where the row stood, rather than at its top: which is the
+      // looking-for the jump was meant to spare.
+      expect(text.selection.baseOffset, 'first thought\n'.length);
+      expect(find.byType(BacklogEditor), findsOneWidget);
+    });
+
+    testWidgets('the line is looked for in the file as it is now, not as the row saw it',
+        (tester) async {
+      writePile('first thought\nthe line I am looking at\n');
+      await pumpBacklog(tester);
+
+      // A line piped in from elsewhere while the tab was open, above the one on
+      // screen: the index the row was built from now names a different line.
+      await tester.runAsync(() async {
+        final before = file.readAsStringSync();
+        file.writeAsStringSync('piped in while you were reading\n$before');
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await pileSettled(tester);
+      });
+
+      await tapAndWait(tester, find.text('the line I am looking at'));
+      await tapAndWait(tester, find.text('Find it in the file'));
+
+      final text = tester.widget<TextField>(find.byType(TextField)).controller!;
+      expect(
+          text.selection.baseOffset,
+          'piped in while you were reading\nfirst thought\n'.length);
+    });
+
+    testWidgets('the door leads back to the pile, which still knows its lines',
+        (tester) async {
+      // What the jump costs is not a lost pile: the file was opened as a way of
+      // reading one line of it, and coming back finds the tab where the person
+      // left it, with the same lines to deal with.
+      writePile('keep me\nand me\n');
+      await pumpBacklog(tester);
+
+      await tapAndWait(tester, find.text('keep me'));
+      await tapAndWait(tester, find.text('Find it in the file'));
+      expect(find.byType(BacklogEditor), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await tester.pageBack();
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await pileSettled(tester);
+      });
+
+      expect(find.byType(BacklogEditor), findsNothing);
+      expect(find.text('keep me'), findsOneWidget);
+      expect(find.text('2 ideas to process'), findsOneWidget);
+      expect(file.readAsStringSync(), 'keep me\nand me\n');
+    });
   });
 }

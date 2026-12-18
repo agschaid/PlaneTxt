@@ -16,12 +16,18 @@ class BacklogEditor extends StatelessWidget {
   final EditorSave? onAutoSave;
   final Future<void> Function(String content)? onSaveCopy;
 
+  /// A line of the file to open at, for the door opened from a row of the tab:
+  /// the person was looking at that line, and the file opens with it in front of
+  /// them rather than at its top. See [MarkdownEditor.revealLine].
+  final int? revealLine;
+
   const BacklogEditor({
     super.key,
     required this.content,
     required this.onSave,
     this.onAutoSave,
     this.onSaveCopy,
+    this.revealLine,
   });
 
   @override
@@ -32,6 +38,7 @@ class BacklogEditor extends StatelessWidget {
       onSave: onSave,
       onAutoSave: onAutoSave,
       onSaveCopy: onSaveCopy,
+      revealLine: revealLine,
       title: context.l10n.mainNavBacklog,
       hintText: context.l10n.backlogEditorHint,
       mode: EditorMode.fullscreen,
