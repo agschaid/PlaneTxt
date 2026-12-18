@@ -33,6 +33,22 @@ class BacklogLine {
   /// of the file, and a row that offered to open them would open on nothing.
   bool get hasBody => body.any((line) => line.trim().isNotEmpty);
 
+  /// [body] as text meant to be read: dedented by [MarkdownParser.dedent], so
+  /// the whole block loses the indentation it shares and keeps the indentation
+  /// one line has deeper than its neighbours.
+  ///
+  /// This is what a screen hands to a Markdown reader. The lines as the file
+  /// holds them would say something false there, because four spaces are an
+  /// indented code block and a body is indented by about that much; and
+  /// [MarkdownParser]'s own reading of a description trims every line, which
+  /// files away the nesting a hand-written body was given. Neither is what a
+  /// body is for.
+  ///
+  /// [body] stays the thing a screen keys on and a write works from: this is the
+  /// body read, not the body as it stands, and the difference is one tab in a
+  /// file that another program wrote.
+  String get bodyText => MarkdownParser.dedent(body).join('\n');
+
   const BacklogLine({
     required this.line,
     required this.text,

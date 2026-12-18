@@ -348,8 +348,7 @@ void main() {
 
       expect(Backlog.read('- [ ] Call the plumber\n   \n').todos.single.body,
           isEmpty);
-      expect(
-          Backlog.read('- [ ] Call the plumber\n   \n').todos.single.hasBody,
+      expect(Backlog.read('- [ ] Call the plumber\n   \n').todos.single.hasBody,
           isFalse);
     });
 
@@ -383,6 +382,53 @@ void main() {
           reason: 'the body came along with the row through a read of a file '
               'that has grown a line above it');
       expect(after.line, before.line + 1);
+    });
+    test('the text a reader is handed has the block\'s indentation off it', () {
+      // What the pile's body is for: `body` is the file's own lines, for a write
+      // to check and a row to key on, and `bodyText` is those lines as prose -
+      // read verbatim by a Markdown reader they would be a code block.
+      final file = '- [ ] Call the plumber\n'
+          '    the number is in the drawer\n'
+          '    \n'
+          '        and it is her mobile\n';
+      final todo = Backlog.read(file).todos.single;
+      expect(todo.body, [
+        '    the number is in the drawer',
+        '    ',
+        '        and it is her mobile',
+      ]);
+      expect(todo.bodyText,
+          'the number is in the drawer\n\n    and it is her mobile');
+    });
+
+    test('a body of one line is text with nothing taken off it', () {
+      expect(
+          Backlog.read('- [ ] Pay\n    card at the desk\n')
+              .todos
+              .single
+              .bodyText,
+          'card at the desk');
+      // However deep or shallow the file indented it: the share of a body of one
+      // line is whatever that line happens to carry.
+      expect(
+          Backlog.read('- [ ] Pay\n  card at the desk\n').todos.single.bodyText,
+          'card at the desk');
+    });
+
+    test('an idea has no text either, having no body', () {
+      // Nothing to read under a line that owns nothing.
+      expect(Backlog.read('a thought').ideas.single.bodyText, isEmpty);
+    });
+
+    test('spacing under a todo is no body, but is part of the text', () {
+      // The blank between two paragraphs is the description's own spacing, which
+      // is why it is in the text a reader gets and not in what a row counts.
+      final todo = Backlog.read('- [ ] Call the plumber\n\n    cash only\n')
+          .todos
+          .single;
+      expect(todo.body, ['', '    cash only']);
+      expect(todo.bodyText, '\ncash only');
+      expect(todo.hasBody, isTrue);
     });
   });
 

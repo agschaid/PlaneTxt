@@ -312,6 +312,41 @@ class MarkdownParser {
     return block.join('\n').trim();
   }
 
+  /// [lines] with the indentation they all share taken off their fronts: the
+  /// shape a block has for whoever means to read it as Markdown. What one line
+  /// holds deeper than its neighbours is left standing; only what the block
+  /// holds in common goes.
+  ///
+  /// Handing a block's lines over as the file holds them is a mistake rather
+  /// than a fidelity: four spaces are an indented code block to Markdown, and a
+  /// description is written indented by about that much, so the plain prose
+  /// under a todo would come back as a block of monospace. What the indentation
+  /// is *for* — that a line deeper than the one above it sits inside it — is the
+  /// part some lines have more than the others, and that part is what a reader
+  /// is left with here.
+  ///
+  /// A line of nothing but spacing is answered empty rather than measured:
+  /// spacing says nothing about where a block sits, and one blank line carrying
+  /// a stray space would otherwise lower what every other line was measured
+  /// against. Indentation is counted in characters, as everywhere here, so a tab
+  /// is one step in rather than the four a Markdown reader would count it as —
+  /// which matters only to a body indented with tabs and spaces by turn, and both
+  /// readings agree on a body indented the same way throughout.
+  static List<String> dedent(List<String> lines) {
+    final spoken = lines.where((line) => line.trim().isNotEmpty).toList();
+    if (spoken.isEmpty) return [for (final _ in lines) ''];
+    final shared = spoken
+        .map((line) => line.length - line.trimLeft().length)
+        .reduce((shortest, width) => width < shortest ? width : shortest);
+    return [
+      for (final line in lines)
+        line.trim().isEmpty
+            ? ''
+            // The spacing goes and the rest of the line is the file's own.
+            : line.substring(shared),
+    ];
+  }
+
   /// Index just past the description of the item at [index] in [lines]: where
   /// a line written after that item must go. An item that sits inside another
   /// one's description goes along with the block around it, so an insert never

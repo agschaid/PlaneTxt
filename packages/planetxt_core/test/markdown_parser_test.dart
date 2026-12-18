@@ -1559,6 +1559,59 @@ loose two
     });
   });
 
+  group('MarkdownParser.dedent, a block a Markdown reader may be handed', () {
+    test('the indentation every line shares goes, the rest stays', () {
+      final dedented = MarkdownParser.dedent([
+        '    call the plumber',
+        '    she takes cash only',
+      ]);
+      // Read as they stand these are an indented code block: four spaces are one
+      // to Markdown, and a description is indented by about that much.
+      expect(dedented, ['call the plumber', 'she takes cash only']);
+    });
+
+    test('a line deeper than its neighbours is still deeper', () {
+      // This is the whole point of taking only what is shared: the extra step in
+      // is the file saying one line sits inside the one above it.
+      final dedented = MarkdownParser.dedent([
+        '    - [ ] outer',
+        '        - [ ] inner',
+        '    back out',
+      ]);
+      expect(dedented, ['- [ ] outer', '    - [ ] inner', 'back out']);
+    });
+
+    test('spacing is answered empty and is never measured', () {
+      // A blank line with a stray space on it would otherwise set the width
+      // taken off every line of the block, and a paragraph would keep three
+      // spaces of indentation it was never given.
+      expect(MarkdownParser.dedent(['    prose', ' ', '    more']),
+          ['prose', '', 'more']);
+      expect(MarkdownParser.dedent(['\tprose', '  ', '\tmore']),
+          ['prose', '', 'more']);
+    });
+
+    test('a block with nothing in it answers with nothing, line for line', () {
+      expect(MarkdownParser.dedent([]), isEmpty);
+      expect(MarkdownParser.dedent(['', '   ', '\t']), ['', '', '']);
+    });
+
+    test('a line with no indentation of its own is left where it stands', () {
+      // The share of a block that has one line at the margin is nothing, which
+      // is the honest answer: there is no indentation here to take away.
+      expect(MarkdownParser.dedent(['prose', '    deeper']),
+          ['prose', '    deeper']);
+    });
+
+    test('a tab is one step in, as it is everywhere the parser counts', () {
+      // A Markdown reader would count a tab as four, but this parser counts
+      // indentation in characters everywhere, and a body indented the same way
+      // throughout dedents the same under either count.
+      expect(MarkdownParser.dedent(['\tprose', '\t\tdeeper']),
+          ['prose', '\tdeeper']);
+    });
+  });
+
   group('a line set aside behind >', () {
     test('no kind of line is in the day once it is set aside', () {
       const content = '''
