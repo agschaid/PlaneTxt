@@ -1398,6 +1398,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backlogLineMenu => 'What to do with this line';
 
   @override
+  String backlogBodyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines written under it',
+      one: '1 line written under it',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get backlogFindLine => 'Find it in the file';
 
   @override

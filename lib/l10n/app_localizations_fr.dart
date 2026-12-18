@@ -1418,6 +1418,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backlogLineMenu => 'Ce qu’on peut faire de cette ligne';
 
   @override
+  String backlogBodyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lignes écrites dessous',
+      one: '1 ligne écrite dessous',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get backlogFindLine => 'La retrouver dans le fichier';
 
   @override

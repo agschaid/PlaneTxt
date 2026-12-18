@@ -1959,6 +1959,16 @@
   "@backlogLineMenu": {
     "description": "Tooltip of a backlog line's menu, which holds what it can become"
   },
+  "backlogBodyCount": "{count, plural, =1{1 line written under it} other{{count} lines written under it}}",
+  "@backlogBodyCount": {
+    "description":
+        "Tooltip on the mark that opens what is written under a todo in the backlog",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "backlogFindLine": "Find it in the file",
   "@backlogFindLine": {
     "description":

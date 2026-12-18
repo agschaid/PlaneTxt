@@ -272,12 +272,14 @@ One hole, taken with open eyes:
     `Badge(isLabelVisible: …, label: null)`, and the four points the file is read
     from: startup, resume, the storage folder being switched, and the monitor.
 
-**Built since**, in two more slices: the cli's `backlog append` / `backlog list`
+**Built since**, in four more slices: the cli's `backlog append` / `backlog list`
 with `--count` (documented under README's *Command line*), which took the rule
 out of the app's hands and showed that a pile written by another program must
 always end in a line break — `>>` writes after the last byte, so an unterminated
-last line swallows the next one; and Settings' field for `backlog.file`, in the
-storage section beside the days' folder.
+last line swallows the next one; Settings' field for `backlog.file`, in the
+storage section beside the days' folder; `BacklogLine.body` in core, so a reading
+says what stands under a todo at the moment it says what the todo is; and the
+todo bodies in the tab, one line shown and the rest opened on its own tap.
 
 The field marks rather than refuses a file the monitor does not pass, and says so
 while it is being typed. `FileMonitorService` watches the *days' folder* — with a
@@ -289,6 +291,18 @@ or a day in that folder being touched. A count that seems to lag the file it
 counts is reported as a bug within a day, and the setting that moved the pile out
 of earshot is usually the answer, which is why the warning is said before the save
 and left as a `visibility_off` mark on the tile afterwards.
+
+Four things about the folded bodies are decisions rather than accidents, and
+worth knowing before changing them: **only a todo has one**, because the line
+under an idea is an idea and counted — a fold that gathered an idea's indented
+lines would be a rule that stops counting them; the opened lines are shown
+**verbatim, indentation included**, not rendered as Markdown, because that
+indentation is the very thing making them a body of that todo; a row is **open or
+shut by its words and its body**, never by its index, for the same reason a jump
+to a line looks for its words — a line piped in at the top moves every row down;
+and **the body has its own tap**, the row keeping the menu it has always had, so
+the open question below about a row tap being the jump stays open rather than
+being settled by a fold.
 
 ### The revision: two kinds of line, and no third
 
@@ -371,12 +385,9 @@ names two of three things is a promise about the wrong scope.
     dated todos unexamined;
   * a focus editor for one todo — that line alone on the screen, its text and
     nothing else, for the todo whose body needs real editing;
-  * the body of a todo shown in the tab, maybe folded, rather than the line
-    alone: an idea promoted is often a paragraph, and a row of three lines with
-    an ellipsis is where a body goes to be forgotten;
-  * with the body, the chapters it stands in — the pile's own headers above it,
-    as context on the row, since `# Wedding` two chapters up is the whole reason
-    the line says what it says;
+  * with the bodies the tab now shows, the chapters they stand in — the pile's
+    own headers above them, as context on the row, since `# Wedding` two chapters
+    up is the whole reason the line says what it says;
   * whether the pile's own headers order the two lists as dividers, so a backlog
     organised by hand reads organised rather than flattened;
   * and whether tapping a row anywhere is the jump to its line in the editor,

@@ -31,6 +31,26 @@ class BacklogView extends StatefulWidget {
 }
 
 class _BacklogViewState extends State<BacklogView> {
+  /// Which todo bodies are open, by what the row says rather than where it
+  /// stands. A line piped in above moves every index below it down, and a row
+  /// that stayed open while pointing at the thought beneath the one it was
+  /// opened on would show a body that changed under the reader - which is the
+  /// same reason a jump to a line looks for its words rather than its number.
+  ///
+  /// Held here rather than in the row, because a list lets the rows above and
+  /// below it go: an answer that fell down the memory of a scrolled-away row
+  /// would be a half promise.
+  final Set<String> _openBodies = <String>{};
+
+  /// Opened and shut on what is written under a todo. The answer is kept above
+  /// the list, so this only asks.
+  void _toggleBody(BacklogLine line) {
+    setState(() {
+      final key = _bodyKeyOf(line);
+      if (!_openBodies.remove(key)) _openBodies.add(key);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +75,13 @@ class _BacklogViewState extends State<BacklogView> {
           Column(
             children: [
               _Header(provider: provider),
-              Expanded(child: _Body(provider: provider)),
+              Expanded(
+                child: _Body(
+                  provider: provider,
+                  openBodies: _openBodies,
+                  onToggleBody: _toggleBody,
+                ),
+              ),
             ],
           ),
           // Quick capture: a thought with no day belongs in the pile, and the
@@ -260,11 +286,30 @@ int? _whereLineNowStands(BacklogProvider provider, BacklogLine line) {
   return null;
 }
 
+/// What makes a row the same thought from one reading of the file to the next:
+/// the line and what stands under it, which is everything a row knows about
+/// itself. Two lines that agree about both are the same thought as far as this
+/// screen can tell, and opening one opening the other is the honest answer about
+/// a pile that happens to hold the same line twice.
+///
+/// Never the line's number, which is the one thing a pile cannot promise to
+/// keep: a line piped in at the top moves every other one down.
+String _bodyKeyOf(BacklogLine line) => '${line.text}\n${line.body.join('\n')}';
+
 /// The two lists, the empty pile, and what a pile that cannot be read says.
 class _Body extends StatelessWidget {
   final BacklogProvider provider;
 
-  const _Body({required this.provider});
+  /// Which todo bodies stand open, and the way to open or shut one. See
+  /// [_BacklogViewState._openBodies].
+  final Set<String> openBodies;
+  final void Function(BacklogLine line) onToggleBody;
+
+  const _Body({
+    required this.provider,
+    required this.openBodies,
+    required this.onToggleBody,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -288,7 +333,12 @@ class _Body extends StatelessWidget {
                       title: l10n.backlogSectionTodos,
                       count: provider.todos.length),
                   for (final line in provider.todos)
-                    _LineTile(line: line, kind: _Kind.todo),
+                    _LineTile(
+                      line: line,
+                      kind: _Kind.todo,
+                      isOpen: openBodies.contains(_bodyKeyOf(line)),
+                      onToggle: () => onToggleBody(line),
+                    ),
                 ],
               ],
             ),
@@ -306,11 +356,29 @@ enum _Kind { idea, todo }
 /// mark is the truth about the line, and the list it stands under is what the
 /// rule makes of it. Tapping the row opens the same menu as its icon, so a row
 /// is not a thing that has to be aimed at.
+///
+/// What is written under a todo stands under it here too, one line of it shown
+/// and the rest folded: the body of a thought is the part worth reading twice,
+/// and a list that showed all of it would be a list nobody scrolls. The lines
+/// are given as the file has them when they open, indentation included, because
+/// that indentation is the very thing that makes them a body - rendered into
+/// prose, they would be lines of somewhere else.
 class _LineTile extends StatefulWidget {
   final BacklogLine line;
   final _Kind kind;
 
-  const _LineTile({required this.line, required this.kind});
+  /// Whether this todo's body is open, and the way to ask for the other way.
+  /// Only a todo can have a body, and only a body with something after its
+  /// first line has anything to fold, so an idea passes neither.
+  final bool isOpen;
+  final VoidCallback? onToggle;
+
+  const _LineTile({
+    required this.line,
+    required this.kind,
+    this.isOpen = false,
+    this.onToggle,
+  });
 
   @override
   State<_LineTile> createState() => _LineTileState();
@@ -464,11 +532,99 @@ class _LineTileState extends State<_LineTile> {
     ));
   }
 
+  /// What stands under the line: the first line of it, always, and the rest of
+  /// it when the row is open. [hasMore] says whether there is a rest at all - a
+  /// body of one line is said in full already, and a mark offering to open it
+  /// would promise a second line that is not there.
+  ///
+  /// The rest is shown as the file holds it. The indentation is what makes those
+  /// lines this todo's rather than the next thought's, and prose rendered out of
+  /// it would lose the one thing worth seeing.
+  Widget _body(ThemeData theme,
+      {required String preview,
+      required List<String> rest,
+      required int spoken,
+      required bool hasMore}) {
+    final l10n = context.l10n;
+    final style =
+        theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
+    final head = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasMore)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, right: 6),
+            child: Icon(
+              widget.isOpen ? Icons.expand_less : Icons.expand_more,
+              size: 16,
+              color: theme.colorScheme.outline,
+            ),
+          ),
+        Expanded(
+          child: Padding(
+            // A body line is no target of its own, so with nothing to tap it
+            // steps in to where the chevron would have stood: the mark and its
+            // line read as one thing either way.
+            padding: EdgeInsets.only(left: hasMore ? 0 : 22, top: 1),
+            child: Text(
+              preview,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: paragraphDirectionOf(preview),
+              style: style,
+            ),
+          ),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: hasMore
+              ? Semantics(
+                  // A thing that opens, said so: the mark is a chevron to an eye
+                  // and nothing at all to a screen reader, which is left with
+                  // the tooltip's count as its label.
+                  button: true,
+                  expanded: widget.isOpen,
+                  child: Tooltip(
+                    message: l10n.backlogBodyCount(spoken),
+                    child: InkWell(onTap: widget.onToggle, child: head),
+                  ),
+                )
+              : head,
+        ),
+        if (widget.isOpen && hasMore)
+          for (final line in rest)
+            if (line.trim().isEmpty)
+              const SizedBox(height: 6)
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: 22, top: 2),
+                child: Text(
+                  line,
+                  textDirection: paragraphDirectionOf(line),
+                  style: style,
+                ),
+              ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final isIdea = widget.kind == _Kind.idea;
+    final body = widget.line.body;
+    // The body's first line that says something, and whether anything does
+    // after it. Spacing answers neither: a body that is nothing but the blank
+    // line under a todo has nothing to show and nothing to open.
+    final spoken = body.indexWhere((line) => line.trim().isNotEmpty);
+    final hasMore = spoken >= 0 &&
+        body.skip(spoken + 1).any((line) => line.trim().isNotEmpty);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -482,18 +638,31 @@ class _LineTileState extends State<_LineTile> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                       vertical: 10, horizontal: 12),
-                  child: Text(
-                    widget.line.text,
-                    // A line is one thought, but a thought piped in from
-                    // elsewhere can be a long one: three lines of it, and the
-                    // file holds the rest for whoever opens it.
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: paragraphDirectionOf(widget.line.text),
-                    style: isIdea
-                        ? theme.textTheme.bodyLarge
-                        : theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.line.text,
+                        // A line is one thought, but a thought piped in from
+                        // elsewhere can be a long one: three lines of it, and
+                        // the file holds the rest for whoever opens it.
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: paragraphDirectionOf(widget.line.text),
+                        style: isIdea
+                            ? theme.textTheme.bodyLarge
+                            : theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                      if (spoken >= 0)
+                        _body(theme,
+                            preview: body[spoken].trim(),
+                            rest: body.sublist(spoken + 1),
+                            spoken: body
+                                .where((line) => line.trim().isNotEmpty)
+                                .length,
+                            hasMore: hasMore),
+                    ],
                   ),
                 ),
               ),

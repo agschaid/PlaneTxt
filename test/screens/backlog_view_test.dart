@@ -84,8 +84,15 @@ void main() {
 
   /// Until the pile has no work in hand, and then the frames that show what it
   /// did. Meant to be called from inside [WidgetTester.runAsync].
+  ///
+  /// The pile has to be found idle more than once, because a tap whose handler
+  /// has not been reached yet leaves it idle too: one look at an idle pile is a
+  /// poll that returns before the write began, which is how these tests lose on
+  /// a machine running every other test file beside them.
   Future<void> pileSettled(WidgetTester tester) async {
-    for (var i = 0; i < 200 && provider.isBusy; i++) {
+    var idle = 0;
+    for (var i = 0; i < 500 && idle < 5; i++) {
+      idle = provider.isBusy ? 0 : idle + 1;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     await tester.pumpAndSettle();
@@ -352,6 +359,122 @@ void main() {
       expect(find.text('keep me'), findsOneWidget);
       expect(find.text('2 ideas to process'), findsOneWidget);
       expect(file.readAsStringSync(), 'keep me\nand me\n');
+    });
+  });
+
+  group('what is written under a todo', () {
+    /// A todo with a body of two spoken lines, the shape the pile is full of:
+    /// the line that says what to do, and the lines that say how.
+    final piled = '- [ ] Call the plumber\n'
+        '    the number is in the drawer\n'
+        '    she takes cash only\n';
+
+    testWidgets('the first line is said, the rest kept folded', (tester) async {
+      writePile(piled);
+      await pumpBacklog(tester);
+
+      expect(find.text('- [ ] Call the plumber'), findsOneWidget);
+      // What waits under the todo is on the screen - a body that was simply
+      // invisible was the thing wrong with this list - but only its first line,
+      // so a pile of forty todos is still a list one can run the eye down.
+      expect(find.text('the number is in the drawer'), findsOneWidget);
+      expect(find.text('    she takes cash only'), findsNothing);
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    });
+
+    testWidgets('the rest opens, as the file holds it', (tester) async {
+      writePile(piled);
+      await pumpBacklog(tester);
+
+      await tester.tap(find.byIcon(Icons.expand_more));
+      await tester.pumpAndSettle();
+
+      // Verbatim, indentation included: those spaces are what makes these lines
+      // this todo's rather than the next thought's, and prose rendered out of
+      // them would say something the file does not.
+      expect(find.text('    she takes cash only'), findsOneWidget);
+      expect(find.byIcon(Icons.expand_less), findsOneWidget);
+      expect(find.byIcon(Icons.expand_more), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.pumpAndSettle();
+      expect(find.text('    she takes cash only'), findsNothing);
+      expect(find.text('the number is in the drawer'), findsOneWidget);
+    });
+
+    testWidgets('the fold has its own tap, and the row keeps its menu',
+        (tester) async {
+      // The row answers to its menu as ever; the line under it answers to
+      // itself. A row that did both on one tap would be a row one had to aim at.
+      writePile(piled);
+      await pumpBacklog(tester);
+
+      await tester.tap(find.text('- [ ] Call the plumber'));
+      await tester.pumpAndSettle();
+      expect(find.text('Give it a day'), findsOneWidget);
+      expect(find.text('    she takes cash only'), findsNothing);
+
+      // Away from the menu by way of its barrier, so nothing is chosen.
+      await tester.tapAt(const Offset(6, 6));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('the number is in the drawer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Give it a day'), findsNothing);
+      expect(find.text('    she takes cash only'), findsOneWidget);
+    });
+
+    testWidgets('a body of one line is said whole, with nothing to open',
+        (tester) async {
+      // The mark would promise a second line and open on nothing.
+      writePile('- [ ] Pay the invoice\n    card at the desk\n');
+      await pumpBacklog(tester);
+
+      expect(find.text('card at the desk'), findsOneWidget);
+      expect(find.byIcon(Icons.expand_more), findsNothing);
+    });
+
+    testWidgets('a body is a todo\'s, and the line under an idea is an idea',
+        (tester) async {
+      // The rule's doing, not this screen's: an indented line under anything but
+      // a todo is a thought somebody wrote down, counted and shown as one rather
+      // than tucked out of the count under a line that does not own it.
+      writePile('a thought\n  written under it\n');
+      await pumpBacklog(tester);
+
+      expect(find.text('a thought'), findsOneWidget);
+      expect(find.text('  written under it'), findsOneWidget);
+      expect(find.text('2 ideas to process'), findsOneWidget);
+      expect(find.byIcon(Icons.expand_more), findsNothing);
+    });
+
+    testWidgets('an open body stays with its thought when the pile moves',
+        (tester) async {
+      writePile(piled);
+      await pumpBacklog(tester);
+      await tester.tap(find.byIcon(Icons.expand_more));
+      await tester.pumpAndSettle();
+      expect(find.text('    she takes cash only'), findsOneWidget);
+
+      // Another program pipes a line in at the top, which is the one thing a
+      // pile does to a list: every line below it moves down a place. The row
+      // that was open is the same thought, and stays open on the same words.
+      writePile('a line piped in from elsewhere\n$piled');
+      await tester.runAsync(() => provider.refresh());
+      await tester.pumpAndSettle();
+
+      expect(find.text('a line piped in from elsewhere'), findsOneWidget);
+      expect(find.text('    she takes cash only'), findsOneWidget);
+      expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    });
+
+    testWidgets('a body is nobody\'s idea, and the dot says so',
+        (tester) async {
+      writePile(piled);
+      await pumpBacklog(tester);
+
+      expect(find.text('No idea to process'), findsOneWidget);
+      expect(find.text('Todos with no day · 1'), findsOneWidget);
     });
   });
 }
