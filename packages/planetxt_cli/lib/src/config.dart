@@ -68,6 +68,13 @@ class CliConfig {
   /// the root; null means the default beside the day files.
   final String? backlogFile;
 
+  /// How the notes' files spell a space in a name, both ways, as the folder's
+  /// `notes.spaceInNameSubstitution` says. The cli names no file of the notes
+  /// folder yet, but it reads the same folder: a command that comes after must
+  /// not have to guess whether `Winter Plans.md` and `winter_plans.md` are two
+  /// notes or one folder's two words for one.
+  final NoteNaming noteNaming;
+
   const CliConfig({
     this.root,
     this.dailiesFolder = FolderDefaults.dailiesFolder,
@@ -79,6 +86,7 @@ class CliConfig {
     this.notesOnlyInNotesChapter = FolderDefaults.notesOnlyInNotesChapter,
     this.dailyTemplate = FolderDefaults.dailyTemplate,
     this.backlogFile,
+    this.noteNaming = FolderDefaults.spaceInNameSubstitution,
   });
 
   /// The defaults a machine that names nothing stands on.
@@ -152,6 +160,7 @@ class CliConfig {
         notesOnlyInNotesChapter: notesOnlyInNotesChapter,
         dailyTemplate: dailyTemplate,
         backlogFile: backlogFile,
+        noteNaming: noteNaming,
       );
 
   /// This config with the storage folder's own words over it: what its
@@ -207,6 +216,8 @@ class CliConfig {
           folder.notesOnlyInNotesChapter ?? notesOnlyInNotesChapter,
       dailyTemplate: template ?? folder.dailyTemplate ?? dailyTemplate,
       backlogFile: folder.backlogFile ?? backlogFile,
+      noteNaming:
+          folder.spaceInNameSubstitution ?? noteNaming,
     );
   }
 
@@ -274,6 +285,24 @@ class CliConfig {
         if (items.any((item) => item is! String)) {
           throw CliFailure('the "includeReadOnly" in $where holds an '
               'item that is no text');
+        }
+      }
+      final crossing = _section(notes, 'spaceInNameSubstitution', where);
+      if (crossing != null) {
+        final reading = crossing['reading'];
+        if (reading != null) {
+          if (reading is! List) {
+            throw CliFailure('the "reading" in $where is no list of what '
+                'stands for a space');
+          }
+          if (reading.any((one) => one is! String)) {
+            throw CliFailure('the "reading" in $where holds an '
+                'item that is no text');
+          }
+        }
+        final writing = crossing['writing'];
+        if (writing != null && writing is! String) {
+          throw CliFailure('the "writing" in $where is no text');
         }
       }
     }

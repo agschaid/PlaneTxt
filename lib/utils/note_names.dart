@@ -1,20 +1,30 @@
+import 'package:planetxt_core/planetxt_core.dart';
+
 /// Turn what the user typed into a note file name: letters (accented ones
-/// included, "Réunion" stays "Réunion"), digits, `-` and `_`, with spaces
-/// as underscores. Path separators and other symbols are dropped.
-String sanitizeNoteName(String value) => value
-    .trim()
-    .replaceAll(RegExp(r'[/\\]'), ' ')
-    .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s_-]', unicode: true), '')
-    .trim()
-    .replaceAll(RegExp(r'\s+'), '_');
+/// included, "Réunion" stays "Réunion"), digits, `-` and `_`, with the spaces
+/// crossed as the folder asks for them - an underscore where it says nothing,
+/// a space where it asks to be read as written. Path separators and other
+/// symbols are dropped.
+///
+/// The crossing is the folder's [NoteNaming], not this function's: a name is
+/// written one way only, and which way travels in `conf.json` beside the
+/// patterns that say which text files to read.
+String sanitizeNoteName(String value, NoteNaming naming) => naming
+    .fileBaseOf(value
+        .trim()
+        .replaceAll(RegExp(r'[/\\]'), ' ')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s_-]', unicode: true), '')
+        .trim());
 
 /// Turn a typed folder (`Work/Projects`) into a relative folder path, each
-/// segment cleaned like a note name. Empty and `..` segments are dropped.
-String sanitizeNoteFolder(String value) => value
+/// segment cleaned like a note name - and crossed like one too, since a folder
+/// named by the app has always spelt its spaces the same way its notes are
+/// spelt. Empty and `..` segments are dropped.
+String sanitizeNoteFolder(String value, NoteNaming naming) => value
     .trim()
     .replaceAll('\\', '/')
     .split('/')
-    .map(sanitizeNoteName)
+    .map((part) => sanitizeNoteName(part, naming))
     .where((part) => part.isNotEmpty && part != '.' && part != '..')
     .join('/');
 

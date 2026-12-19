@@ -258,12 +258,17 @@ void main() {
     });
 
     test('the include patterns come with the rest of the words', () async {
-      expect(await FolderConfigService.includeReadOnly(store), isNull);
+      // Read through the whole config, which is how every reader of the
+      // folder's words comes to them.
+      expect((await FolderConfigService.read(store, FolderConfig.dirName))
+          ?.includeReadOnly, isNull);
       confIn(FolderConfig.dirName)
         ..createSync(recursive: true)
         ..writeAsStringSync(
             '{"notes": {"includeReadOnly": ["mindmaps/", "*.txt"]}}');
-      expect(await FolderConfigService.includeReadOnly(store),
+      expect(
+          (await FolderConfigService.read(store, FolderConfig.dirName))!
+              .includeReadOnly,
           ['mindmaps/', '*.txt']);
     });
 

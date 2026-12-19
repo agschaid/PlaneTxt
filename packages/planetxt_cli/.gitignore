@@ -1,0 +1,4 @@
+# Files and folders a pub build or a test run leaves behind.
+
+# The build folder: what `dart test` and `dart run` compile into.
+/build/

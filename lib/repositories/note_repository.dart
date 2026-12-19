@@ -39,6 +39,15 @@ class NoteRepository extends BaseRepository<NoteFile> {
   /// The folder's ask for plain text, as read at the last scan.
   TextInclude _include = TextInclude.none;
 
+  /// How the folder asks a note's name and its file's stem to cross over, as
+  /// read at the last scan. [refreshNaming] is what a writer asks before it
+  /// names a file, so that the name a person typed is written the way this
+  /// folder spells it rather than the way the last scan happened to find.
+  NoteNaming _naming = const NoteNaming();
+
+  /// What the folder currently says about spaces in a name.
+  NoteNaming get naming => _naming;
+
   /// Store path (`notes/a/b.md`) → path relative to the notes dir (`a/b.md`).
   String _relativeToNotes(String relPath) =>
       relPath.startsWith(_notesPrefix)
@@ -81,6 +90,7 @@ class NoteRepository extends BaseRepository<NoteFile> {
       content: content,
       lastModified: entry.modified ?? DateTime.now(),
       plain: plain,
+      naming: _naming,
     );
   }
 
@@ -105,31 +115,47 @@ class NoteRepository extends BaseRepository<NoteFile> {
     bool forceReload = false,
     void Function(int done, int total)? onProgress,
   }) async {
-    await _readInclude();
+    await _readFolderWords();
     return super.loadAll(forceReload: forceReload, onProgress: onProgress);
   }
 
   @override
   Future<List<NoteFile>> loadIncremental() async {
-    await _readInclude();
+    await _readFolderWords();
     return super.loadIncremental();
   }
 
-  /// Reads the folder's ask for plain text fresh: it travels with the
-  /// folder's words, so a device must not answer from patterns some
-  /// other device took back. A folder that asks for none reads
-  /// Markdown alone, as ever.
-  Future<void> _readInclude() async {
+  /// What the folder asks of its notes' names, read fresh. A file being named
+  /// is the one moment the answer cannot wait for the next scan: the name a
+  /// person typed is written once, and a name written the way some older scan
+  /// found is a file the folder does not mean.
+  Future<NoteNaming> refreshNaming() async {
     final store = storageService.store;
+    if (store != null) await _readFolderWords(store);
+    return _naming;
+  }
+
+  /// Reads the folder's words - what loose text to read, and how a name spells
+  /// a space - fresh: they travel with the folder, so a device must not answer
+  /// from patterns or crossings some other device took back. A folder that asks
+  /// for no text reads Markdown alone, and a folder that says nothing of spaces
+  /// writes and reads them as ever.
+  Future<void> _readFolderWords([FileStore? given]) async {
+    final store = given ?? storageService.store;
     if (store == null) return;
     try {
-      final patterns = await FolderConfigService.includeReadOnly(store);
+      final dir = await FolderConfigService.findDir(store);
+      final config =
+          dir == null ? null : await FolderConfigService.read(store, dir);
+      final patterns = config?.includeReadOnly;
       _include = patterns == null
           ? TextInclude.none
           : TextInclude.patterns(patterns);
+      _naming = config?.spaceInNameSubstitution ?? const NoteNaming();
     } catch (e) {
       Log.e('❌ $tag: Cannot read the folder config', error: e);
       _include = TextInclude.none;
+      _naming = const NoteNaming();
     }
   }
 
@@ -201,6 +227,10 @@ class NoteRepository extends BaseRepository<NoteFile> {
         data['lastModified'] as int,
       ),
       plain: data['plain'] == true,
+      // The cache holds a folder's files, and the folder's words come with
+      // them: a name crossed one way when the cache was written and another
+      // way when it is read would be a note renamed by its own cache file.
+      naming: _naming,
     );
     final mtime = data['mtime'] != null
         ? DateTime.fromMillisecondsSinceEpoch(data['mtime'] as int)
@@ -342,6 +372,7 @@ class NoteRepository extends BaseRepository<NoteFile> {
       relativePath: sanitizedRelativePath,
       content: content,
       lastModified: DateTime.now(),
+      naming: _naming,
     );
 
     await save(noteFile, expected: expected);

@@ -101,7 +101,13 @@ List<SearchHit> searchAll(
   final byText = <SearchHit>[];
   for (final note in notes) {
     final found = answering(note.content);
-    if (foldForSearch(note.displayName).contains(folded)) {
+    // Both the name and the file's stem: a folder that crosses a space to an
+    // underscore shows one word and holds the other, and whichever was typed
+    // is a person looking for this note. Under the plainest crossing the two
+    // are the same word and the second ask costs a comparison.
+    final named = foldForSearch(note.displayName).contains(folded) ||
+        foldForSearch(note.fileName).contains(folded);
+    if (named) {
       byName.add(SearchHit.note(note, found.lines));
     } else if (found.lines.isNotEmpty) {
       byText.add(SearchHit.note(note, found.lines));

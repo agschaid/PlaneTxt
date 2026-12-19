@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,26 @@ void main() {
     await IntentHandlerService.saveSharedNote(notes, 'Recette crêpes', text);
 
     expect(note('Recette_crêpes.md').readAsStringSync(), text);
+  });
+
+  test('a folder that keeps its spaces is named with them', () async {
+    // The shared text is named by the app, so it is spelled by the folder's
+    // words: a person whose files read as written does not get an underscore
+    // because the note came in through the share sheet.
+    File('${tempDir.path}/Org/planetxt/conf.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode({
+        'notes': {
+          'spaceInNameSubstitution': {
+            'reading': <String>[],
+            'writing': ' '
+          }
+        }
+      }));
+
+    await IntentHandlerService.saveSharedNote(notes, 'Crème brûlée', 'x');
+
+    expect(note('Crème brûlée.md').readAsStringSync(), 'x');
   });
 
   test('numbers a name already taken and shortens a long one', () async {

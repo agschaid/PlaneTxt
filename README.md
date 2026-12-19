@@ -91,7 +91,10 @@ unmarked lines are notes only in the notes chapter
     "headers": {"todos": "^#\\s+Done"}
   },
   "backlog": {"file": "notes/Inbox.md"},
-  "notes": {"includeReadOnly": ["mindmaps/", "*.txt", "!drafts/"]}
+  "notes": {
+    "includeReadOnly": ["mindmaps/", "*.txt", "!drafts/"],
+    "spaceInNameSubstitution": {"reading": ["_"], "writing": "_"}
+  }
 }
 ```
 
@@ -118,6 +121,25 @@ though, for `.md` would make it a note of the app's own, editor and all.
 Renamed to a name no pattern asks for, the file stays on disk and leaves the
 list, which the app says as it renames. Hidden files and folders (starting with
 a `.`) never show.
+
+A note's name and its file's stem are two words, and
+`notes.spaceInNameSubstitution` says how they cross over. `reading` lists the
+sequences that stand for a space in a file's stem - `["_", "-"]` is what the app
+has always read, so `project-plan.md` is the note *project plan* - and `writing`
+is the one sequence a space becomes when the app names a file. The halves answer
+separately: `{"writing": " "}` asks that a note be written `winter plans.md`,
+and `reading: []` with it means the folder is read exactly as written, so a sync
+tool or a shell that keeps `Winter Plans.md` is named back unchanged. Absent
+means the crossing the app has always done, which is why nothing changes in a
+folder that never mentions it. Folders are named by the same rule: a note filed
+under `My Projects` lands where the folder's words say, under `My_Projects` for
+the folders the app has always written.
+
+The name is never a note's identity - the file is - so the two directions need
+not be inverses and two names may cross to one file; the app answers as it
+always has, that a note named that already exists. Rename's field holds the
+note's name rather than the stem on disk, so what a person edits is the word the
+list shows them.
 
 A daily file looks like this:
 

@@ -218,11 +218,22 @@ class NoteFileProvider extends ChangeNotifier {
   /// included: the program that wrote it looks for that name, so
   /// [sanitizeFileName] leaves it alone where [sanitizeNoteName] would
   /// rewrite it and lose the `.txt` with the rest.
+  ///
+  /// A Markdown note's [newName] is the *name* the list showed rather than the
+  /// file's stem, crossed to a stem as the folder asks in `conf.json`: the
+  /// field a person edits and the row they read have to say one word. A name
+  /// that crosses back to the file it came from is no rename, and [note] comes
+  /// back as it was - the folder would refuse the move for a file already
+  /// there, which is itself, and nothing has changed but the entering of it.
   Future<NoteFile?> renameNoteFile(NoteFile note, String newName) async {
     Log.d('📝 NoteFileProvider: Renaming note ${note.fileName} to $newName');
 
-    final cleanName =
-        note.plain ? sanitizeFileName(newName) : sanitizeNoteName(newName);
+    // Read anew rather than trusted to the last scan's words: a name is
+    // written once, and the folder's are the words that spell it.
+    final naming = await _noteRepository.refreshNaming();
+    final cleanName = note.plain
+        ? sanitizeFileName(newName)
+        : sanitizeNoteName(newName, naming);
     if (cleanName.isEmpty) {
       Log.w('📝 NoteFileProvider: "$newName" leaves no name behind');
       return null;
@@ -234,6 +245,10 @@ class NoteFileProvider extends ChangeNotifier {
     final newRelativePath = note.folderPath.isEmpty
         ? fileName
         : '${note.folderPath}/$fileName';
+    // A name that crosses back to the file it stood on names nothing new: the
+    // folder would refuse the move for a file already there, and the file
+    // already there is itself. Say so by handing the note back untouched.
+    if (newRelativePath == note.relativePath) return note;
 
     try {
       if (!_storageService.isInitialized) {
@@ -261,6 +276,12 @@ class NoteFileProvider extends ChangeNotifier {
   /// app rather than find out by looking for it.
   bool folderAsksFor(String relativePath) =>
       _noteRepository.folderAsksFor(relativePath);
+
+  /// What the folder says about spelling a space in a note's name, read fresh.
+  /// Whoever is about to name a file asks this rather than taking the last
+  /// scan's answer: a name is written once, and the folder's words are the
+  /// ones that spell it.
+  Future<NoteNaming> noteNaming() => _noteRepository.refreshNaming();
 
   /// Move [note] to the archives folder. Returns where it went, for
   /// [unarchiveNoteFile].

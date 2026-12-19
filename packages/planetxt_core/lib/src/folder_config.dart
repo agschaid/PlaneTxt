@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'daily_template.dart';
+import 'note_naming.dart';
 
 /// What a storage folder says about itself, in `conf.json` within a
 /// config folder at its root.
@@ -35,7 +36,10 @@ import 'daily_template.dart';
 ///     "headers": {"todos": "^#\\s+Done"}
 ///   },
 ///   "backlog": {"file": "Inbox.md"},
-///   "notes": {"includeReadOnly": ["mindmaps/", "*.txt"]}
+///   "notes": {
+///     "includeReadOnly": ["mindmaps/", "*.txt"],
+///     "spaceInNameSubstitution": {"reading": ["_"], "writing": "_"}
+///   }
 /// }
 /// ```
 ///
@@ -144,6 +148,14 @@ class FolderConfig {
     return List.unmodifiable(value.cast<String>());
   }
 
+  /// How the notes' files spell a space in a name, both ways, or `null`
+  /// when the folder says nothing of it - which means
+  /// [FolderDefaults.spaceInNameSubstitution], the crossing the app has
+  /// always done. What the object says when it is there, and what each
+  /// half of it means when it is not, is [NoteNaming]'s to say.
+  NoteNaming? get spaceInNameSubstitution =>
+      NoteNaming.fromConfig(_at(['notes', 'spaceInNameSubstitution']));
+
   // --- reading and saying ------------------------------------------------
 
   /// This config with the named settings replaced - each one said anew,
@@ -164,6 +176,7 @@ class FolderConfig {
     bool clearDailyTemplate = false,
     Object? backlogFile = _keep,
     Object? includeReadOnly = _keep,
+    Object? spaceInNameSubstitution = _keep,
   }) {
     final said = _plain(json);
     void tell(List<String> path, Object? value) {
@@ -185,6 +198,10 @@ class FolderConfig {
       tell(['dailies', 'template'], dailyTemplate);
     }
     tell(['notes', 'includeReadOnly'], includeReadOnly);
+    tell(['notes', 'spaceInNameSubstitution'],
+        spaceInNameSubstitution is NoteNaming
+            ? spaceInNameSubstitution.toJson()
+            : spaceInNameSubstitution);
     _prune(said);
     return FolderConfig(said);
   }
@@ -283,4 +300,9 @@ class FolderDefaults {
   static const notesHeaderRegex = r'^#\s+.*Notes?';
   static const notesOnlyInNotesChapter = false;
   static const dailyTemplate = planetxtDailyTemplate;
+
+  /// How a note's name and its file's stem cross over each other where the
+  /// folder says nothing: [NoteNaming], whose own defaults are this app's
+  /// habit - `_` and `-` read as spaces, spaces written as `_`.
+  static const spaceInNameSubstitution = NoteNaming();
 }

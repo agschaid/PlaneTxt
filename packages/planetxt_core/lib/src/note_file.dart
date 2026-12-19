@@ -1,3 +1,5 @@
+import 'note_naming.dart';
+
 class NoteFile {
   final String path;
   final String relativePath;
@@ -9,12 +11,19 @@ class NoteFile {
   /// opens on it, and its name keeps the extension it has on disk.
   final bool plain;
 
+  /// How this file's name crosses over to the note's name, as the storage
+  /// folder asks in `conf.json` - see [NoteNaming]. It comes with the file
+  /// because the file is where the name is read from, and the folder's words
+  /// are known only to whoever listed it.
+  final NoteNaming naming;
+
   NoteFile({
     required this.path,
     required this.relativePath,
     required this.content,
     required this.lastModified,
     this.plain = false,
+    this.naming = const NoteNaming(),
   });
 
   String get fileName {
@@ -33,11 +42,10 @@ class NoteFile {
   }
 
   String get displayName {
-    // Only the Markdown notes get the prettified name: a plain file's is
-    // the one its own program wrote, dashes and underscores and all.
-    return plain
-        ? fileName
-        : fileName.replaceAll('_', ' ').replaceAll('-', ' ');
+    // Only the Markdown notes get the crossed name: a plain file's is the one
+    // its own program wrote, dashes and underscores and all - a name rewritten
+    // is a file that program cannot find.
+    return plain ? fileName : naming.nameOf(fileName);
   }
 
   NoteFile copyWith({
@@ -46,6 +54,7 @@ class NoteFile {
     String? content,
     DateTime? lastModified,
     bool? plain,
+    NoteNaming? naming,
   }) {
     return NoteFile(
       path: path ?? this.path,
@@ -53,6 +62,7 @@ class NoteFile {
       content: content ?? this.content,
       lastModified: lastModified ?? this.lastModified,
       plain: plain ?? this.plain,
+      naming: naming ?? this.naming,
     );
   }
 }

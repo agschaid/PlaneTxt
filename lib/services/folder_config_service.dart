@@ -77,16 +77,6 @@ class FolderConfigService {
     }
   }
 
-  /// The patterns the folder asks its notes to be read for, or null
-  /// when it asks for none. Read anew at every notes scan: like the
-  /// rest of the folder's words, they travel, and a device must not
-  /// answer from patterns some other device took back.
-  static Future<List<String>?> includeReadOnly(FileStore store) async {
-    final dir = await findDir(store);
-    if (dir == null) return null;
-    return (await read(store, dir))?.includeReadOnly;
-  }
-
   /// Says [config] to the folder, over what it said before.
   static Future<void> write(
           FileStore store, String dir, FolderConfig config) =>

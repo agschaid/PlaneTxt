@@ -132,6 +132,56 @@ void main() {
       expect(rooted, throwsA(isA<CliFailure>()));
     });
 
+    test('a crossed name of the wrong kind is refused, half by half', () {
+      // The core would read a `reading` of the wrong shape as a folder asking
+      // for no crossing at all, which is a real answer: the cli stops rather
+      // than name files by a default a list was meant to overrule.
+      folderSpeaks({
+        'notes': {
+          'spaceInNameSubstitution': {'reading': '_'}
+        },
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+      folderSpeaks({
+        'notes': {
+          'spaceInNameSubstitution': {'reading': ['_', 7]}
+        },
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+      folderSpeaks({
+        'notes': {'spaceInNameSubstitution': {'writing': 1}}
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+      folderSpeaks({
+        'notes': {'spaceInNameSubstitution': '_'}
+      });
+      expect(rooted, throwsA(isA<CliFailure>()));
+    });
+
+    test('a folder that says how it spells a space is understood', () {
+      folderSpeaks({
+        'notes': {
+          'spaceInNameSubstitution': {
+            'reading': ['_'],
+            'writing': ' '
+          }
+        },
+      });
+      final naming = rooted().noteNaming;
+      expect(naming.nameOf('winter_plans'), 'winter plans');
+      expect(naming.fileBaseOf('winter plans'), 'winter plans');
+    });
+
+    test('a folder saying nothing of it leaves the crossing as the app does it',
+        () {
+      // The cli has no note command yet, and still names one folder the way
+      // every other reader of it does: a silent conf is the same crossing, not
+      // a third one of the cli's own.
+      final naming = rooted().noteNaming;
+      expect(naming.nameOf('winter_plans'), 'winter plans');
+      expect(naming.fileBaseOf('winter plans'), 'winter_plans');
+    });
+
     test('an unknown key is kept, not refused', () {
       folderSpeaks({
         'dailies': {'weeklyFolder': 'weeks'},

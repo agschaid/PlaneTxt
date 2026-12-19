@@ -31,6 +31,60 @@ void main() {
         ['20261005', '20261001', 'Plan.md', 'Ideas.md']);
   });
 
+  group('a note named one way and filed another', () {
+    // The two words a note has - the one the list shows and the one the folder
+    // holds - are both asked, whichever way the folder crosses them: a person
+    // typing either is looking for this note.
+    NoteFile named(String relPath, NoteNaming naming) => NoteFile(
+          path: 'notes/$relPath',
+          relativePath: relPath,
+          content: 'nothing here',
+          lastModified: DateTime(2026),
+          naming: naming,
+        );
+
+    test('the name typed as the file stands is an answer', () {
+      // A folder read as written holds `winter_plans.md` and shows the same
+      // word; the file's stem is what a shell showed the person.
+      final asWritten = named('winter_plans.md', NoteNaming.asWritten);
+      expect(
+          searchAll('winter_plans', dailies: [], notes: [asWritten]).single.note
+              ?.relativePath,
+          'winter_plans.md');
+      // And a word that is neither the name nor the stem is no hit at all.
+      expect(searchAll('summer', dailies: [], notes: [asWritten]), isEmpty);
+    });
+
+    test('the name as the folder crosses it is an answer too', () {
+      // Today's crossing: the file is `winter_plans.md`, the row says *winter
+      // plans*, and both words find it.
+      final crossed = named('winter_plans.md', const NoteNaming());
+      for (final word in ['winter plans', 'winter_plans']) {
+        expect(
+            searchAll(word, dailies: [], notes: [crossed]).single.note
+                ?.relativePath,
+            'winter_plans.md',
+            reason: word);
+      }
+    });
+
+    test('a note matched by its file stem is a hit by name, not by text', () {
+      // By-name hits are listed before by-text ones; a folder read as written
+      // would otherwise lose its notes to the bottom of the list.
+      final asWritten = named('winter_plans.md', NoteNaming.asWritten);
+      final byText = NoteFile(
+        path: 'notes/Ideas.md',
+        relativePath: 'Ideas.md',
+        content: 'plans elsewhere',
+        lastModified: DateTime(2026),
+        naming: NoteNaming.asWritten,
+      );
+      final hits = searchAll('plans', dailies: [], notes: [byText, asWritten]);
+      expect(hits.map((h) => h.note!.relativePath),
+          ['winter_plans.md', 'Ideas.md']);
+    });
+  });
+
   test('keeps a few matching lines per hit', () {
     final content = List.generate(10, (i) => 'call $i').join('\n');
     final hits = searchAll('call', dailies: [day('20261010', content)], notes: []);

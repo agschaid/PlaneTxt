@@ -198,17 +198,21 @@ class IntentHandlerService {
   }
 
   /// Save [text] as a new note named after [name], shortened; a name
-  /// already taken gets a number.
+  /// already taken gets a number. The name is spelled into a file as the
+  /// folder asks, like every other name the app writes - the number joining
+  /// a name already there included, since `Crème brûlée 2.md` is the second
+  /// of `Crème brûlée.md` in a folder that writes its spaces as spaces.
   @visibleForTesting
   static Future<NoteFile> saveSharedNote(
       NoteFileProvider notes, String name, String text) async {
-    var base = sanitizeNoteName(name);
+    final naming = await notes.noteNaming();
+    var base = sanitizeNoteName(name, naming);
     if (base.length > 60) base = base.substring(0, 60);
     if (base.isEmpty) base = 'Shared';
     for (var n = 1;; n++) {
       try {
         return await notes.createNoteFile(
-            n == 1 ? '$base.md' : '${base}_$n.md',
+            n == 1 ? '$base.md' : '${naming.fileBaseOf('$base $n')}.md',
             content: text);
       } on FileAlreadyExistsException {
         if (n >= 50) rethrow;

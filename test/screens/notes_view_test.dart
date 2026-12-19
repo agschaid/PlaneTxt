@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -293,5 +294,72 @@ void main() {
         () => !notesFile('old notes.txt').existsSync());
     expect(notesFile('old notes.txt').existsSync(), isFalse);
     expect(find.text('old notes.txt'), findsNothing);
+  });
+
+  group('renaming what the folder spells differently than it says', () {
+    // A note has two words for itself: the name the row shows and the stem the
+    // folder holds. The field used to offer the stem, so under any crossing but
+    // the app's own a person renaming what they read was handed something else
+    // to edit - and the answer they typed back was crossed again.
+    void folderSpeaks(Map<String, Object?> notes) =>
+        File('${tempDir.path}/Org/planetxt/conf.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(jsonEncode({'notes': notes}));
+
+    Future<void> rename(WidgetTester tester, String shown, String typed) async {
+      await openMenuOf(tester, shown);
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      final field = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextField));
+      expect(tester.widget<TextField>(field).controller!.text, shown);
+      await pressed(tester, find.widgetWithText(TextButton, 'Rename'),
+          () => find.byType(AlertDialog).evaluate().isEmpty,
+          before: () => tester.enterText(field, typed));
+    }
+
+    testWidgets('the field holds the name, and the file gets the crossing',
+        (tester) async {
+      notesFile('winter_plans.md').writeAsStringSync('keep me');
+      await pumpNotes(tester);
+
+      await rename(tester, 'winter plans', 'spring plans');
+
+      expect(notesFile('spring_plans.md').readAsStringSync(), 'keep me');
+      expect(notesFile('winter_plans.md').existsSync(), isFalse);
+      expect(find.text('spring plans'), findsOneWidget);
+    });
+
+    testWidgets('a folder read as written is named with its spaces',
+        (tester) async {
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      notesFile('winter plans.md').writeAsStringSync('keep me');
+      await pumpNotes(tester);
+
+      await rename(tester, 'winter plans', 'spring plans');
+
+      expect(notesFile('spring plans.md').readAsStringSync(), 'keep me');
+      expect(notesFile('winter plans.md').existsSync(), isFalse);
+    });
+
+    testWidgets('a name that crosses back to the file it stands on moves '
+        'nothing, and says nothing', (tester) async {
+      // Two spaces typed where one sits: a different word in the field, the
+      // very same file. The folder would refuse the move for a note already
+      // there, and the note already there is itself.
+      notesFile('winter_plans.md').writeAsStringSync('keep me');
+      await pumpNotes(tester);
+
+      await rename(tester, 'winter plans', 'winter  plans');
+
+      expect(notesFile('winter_plans.md').readAsStringSync(), 'keep me');
+      expect(find.textContaining('renamed'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 }

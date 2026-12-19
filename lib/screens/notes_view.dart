@@ -498,13 +498,18 @@ class _AddNoteDialogState extends State<_AddNoteDialog> {
   }
 
   Future<void> _createNote() async {
-    final name = sanitizeNoteName(_nameController.text);
+    final provider = context.read<NoteFileProvider>();
+    // The folder's own words spell the file's name, and a file is named once:
+    // both are read before anything is written, so a note typed into a folder
+    // that keeps its spaces on disk comes out with them.
+    final naming = await provider.noteNaming();
+    final name = sanitizeNoteName(_nameController.text, naming);
     if (name.isEmpty) return;
 
-    final folder = sanitizeNoteFolder(_folderController.text);
+    final folder = sanitizeNoteFolder(_folderController.text, naming);
     final relativePath = folder.isEmpty ? '$name.md' : '$folder/$name.md';
 
-    final provider = context.read<NoteFileProvider>();
+    if (!mounted) return;
     setState(() {
       _creating = true;
       _error = null;
@@ -546,9 +551,13 @@ class _RenameNoteDialogState extends State<_RenameNoteDialog> {
     super.initState();
     // A text file is named by the whole name on disk, extension included -
     // that is the name its own program and the folder's patterns look it up
-    // by - while a note of the app's own is named without its `.md`, which
-    // the app puts back.
-    _nameController = TextEditingController(text: widget.note.fileName);
+    // by - while a note of the app's own is asked for by its *name*, the word
+    // the list shows: what is typed is crossed back to a file as the folder
+    // asks, so the field and the row say one thing rather than two.
+    _nameController = TextEditingController(
+        text: widget.note.plain
+            ? widget.note.fileName
+            : widget.note.displayName);
   }
 
   @override
@@ -591,7 +600,7 @@ class _RenameNoteDialogState extends State<_RenameNoteDialog> {
 
   void _renameNote() async {
     final newName = _nameController.text.trim();
-    if (newName.isEmpty || newName == widget.note.fileName) return;
+    if (newName.isEmpty || newName == widget.note.displayName) return;
 
     // A text file the app only reads is named within its own kind: a `.md`
     // would hand it to the strict Markdown reader, and to the editor, which
@@ -620,6 +629,9 @@ class _RenameNoteDialogState extends State<_RenameNoteDialog> {
       return;
     }
     Navigator.of(context).pop();
+    // A name that crossed back to the file it stood on moved nothing, and the
+    // person is not told a thing happened that did not.
+    if (renamed.relativePath == widget.note.relativePath) return;
     // Named away from every pattern the folder asks for, a text file stays on
     // disk and leaves the list: renamed is the truth, and so is where it went.
     final offList =

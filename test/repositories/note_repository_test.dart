@@ -373,4 +373,108 @@ void main() {
       expect(noteFile('Réunion.md').readAsBytesSync(), latin1Bytes);
     });
   });
+
+  group('what a folder says about spaces in a name', () {
+    void folderSpeaks(Map<String, Object?> notes) =>
+        File('${tempDir.path}/Org/planetxt/conf.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(jsonEncode({'notes': notes}));
+    void write(String relPath, [String content = 'x']) => noteFile(relPath)
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+
+    test('a folder that says nothing crosses a stem as it always has',
+        () async {
+      write('project-plan.md');
+      write('winter_plans.md');
+
+      final notes = await repository.loadAll();
+      expect(notes.map((n) => n.displayName),
+          containsAll(['project plan', 'winter plans']));
+      // And the words to write a name with are the app's own habit.
+      final naming = await repository.refreshNaming();
+      expect(naming.fileBaseOf('winter plans'), 'winter_plans');
+    });
+
+    test('a folder read as written names its files as they stand, cache too',
+        () async {
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      write('Winter_Plan.md');
+
+      expect((await repository.loadAll()).single.displayName, 'Winter_Plan');
+
+      // A reader finding only the cache file, which holds no crossing of its
+      // own: were the names read from the cache alone, this note would be
+      // prettified back to *Winter Plan* by a folder that asked not to be.
+      final again = NoteRepository(StorageService());
+      expect((await again.loadAll()).single.displayName, 'Winter_Plan');
+    });
+
+    test('what the folder says is read before a name is written, not at some '
+        'later scan', () async {
+      // The folder gains its words after the notes were listed - a Settings
+      // edit on this device, or a sync carrying them from another.
+      write('winter_plans.md');
+      expect((await repository.loadAll()).single.displayName, 'winter plans');
+
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      final naming = await repository.refreshNaming();
+      expect(naming.fileBaseOf('winter plans'), 'winter plans');
+      expect(naming.nameOf('winter_plans'), 'winter_plans');
+    });
+
+    test('a folder asking for nothing at all is understood as asking for '
+        'nothing at all', () async {
+      // `{}` is the folder speaking: a half left out is a half with nothing to
+      // ask, not a half handed back to the app's habit.
+      folderSpeaks({
+        'spaceInNameSubstitution': <String, Object?>{}
+      });
+      final naming = await repository.refreshNaming();
+      expect(naming.nameOf('a-b_c'), 'a-b_c');
+      expect(naming.fileBaseOf('a b'), 'a b');
+    });
+
+    test('words that are no words leave the old crossing standing', () async {
+      // A half-written or broken config is the folder saying nothing, which is
+      // what every other reader of it makes of it too.
+      write('winter_plans.md');
+      File('${tempDir.path}/Org/planetxt/conf.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"notes": {"spaceInNameSubstitution": "_"}}');
+
+      final naming = await repository.refreshNaming();
+      expect((await repository.loadAll()).single.displayName, 'winter plans');
+      expect(naming.nameOf('winter_plans'), 'winter plans');
+      expect(naming.fileBaseOf('winter plans'), 'winter_plans');
+    });
+
+    test('a note read through such words keeps its own name when renamed',
+        () async {
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      write('winter plans.md', 'keep me');
+      final note = (await repository.loadAll()).single;
+
+      // The folder's words travel with the note: a rename that rebuilds it
+      // under a new path has still the same crossing to name it by.
+      final renamed = await repository.rename(note, 'spring plans.md');
+      expect(renamed.displayName, 'spring plans');
+      expect(renamed.naming.nameOf('a_b'), 'a_b');
+    });
+  });
 }
