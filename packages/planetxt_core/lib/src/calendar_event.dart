@@ -6,11 +6,17 @@ class CalendarEvent {
   final String description;
   final String date; // YYYYMMDD format
 
+  /// Which line of the day the event is written on, counting from zero, or -1
+  /// for an event no day holds: an imported one, or one being made. The day
+  /// view needs it to open the file where the event stands.
+  final int line;
+
   CalendarEvent({
     required this.title,
     required this.time,
     required this.description,
     required this.date,
+    this.line = -1,
   });
 
   /// Whether the event runs the whole day: `- @ <text>`, with no time.
@@ -76,6 +82,9 @@ class CalendarEvent {
       time: time ?? this.time,
       description: description ?? this.description,
       date: date ?? this.date,
+      // The same event, changed: the copy stands where the original was
+      // written, which is what its line says.
+      line: line,
     );
   }
 }

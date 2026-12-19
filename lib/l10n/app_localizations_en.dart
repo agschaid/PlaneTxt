@@ -1230,6 +1230,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dayNotes => 'Notes';
 
   @override
+  String get dayEditInFile => 'Edit in the file';
+
+  @override
   String get todoHide => 'Hide';
 
   @override
@@ -1581,9 +1584,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalOpenTooltip => 'Open in a terminal editor';
-
-  @override
-  String get terminalMenuWhole => 'The whole file';
 
   @override
   String get prefsSectionTerminal => 'A terminal editor';

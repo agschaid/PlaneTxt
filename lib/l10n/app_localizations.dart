@@ -2043,6 +2043,12 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get dayNotes;
 
+  /// Menu item that opens the day's file on the line a row shows, from a long press on the row or its right click
+  ///
+  /// In en, this message translates to:
+  /// **'Edit in the file'**
+  String get dayEditInFile;
+
   /// Menu item that puts a todo out of the day's sight, from a long press on a todo row
   ///
   /// In en, this message translates to:
@@ -2564,12 +2570,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open in a terminal editor'**
   String get terminalOpenTooltip;
-
-  /// Menu item that opens the file in the terminal editor at its top
-  ///
-  /// In en, this message translates to:
-  /// **'The whole file'**
-  String get terminalMenuWhole;
 
   /// Settings section holding the switch and the command of the terminal editor
   ///

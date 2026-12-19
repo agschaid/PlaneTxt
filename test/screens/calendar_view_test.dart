@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
@@ -330,6 +331,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(weekRow(tester),
         ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+  });
+
+  testWidgets('the day is opened by the edit button it has always had, '
+      'terminal editor or not', (tester) async {
+    // Asked for before the screen is built, as it is on a machine where the
+    // person wants the program of their own writing the day.
+    SharedPreferences.setMockInitialValues({
+      AppConstants.editInTerminalKey: true,
+    });
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
+    File('${tempDir.path}/Org/dailies/20271015.md')
+        .writeAsStringSync('# Todos\n- [ ] buy milk\n');
+    provider.setSelectedDate('20271015');
+    await tester.runAsync(() => provider.loadDailyFiles());
+
+    await tester.pumpWidget(calendarIn());
+    await tester.pumpAndSettle();
+
+    // The same button as ever, and nothing between it and the file: no menu of
+    // chapters to choose from on the way to a program that opens at a line.
+    expect(find.byTooltip('Edit daily notes'), findsOneWidget);
+    expect(find.byIcon(Icons.edit), findsOneWidget);
+    expect(find.byIcon(Icons.terminal), findsNothing);
   });
 }
 

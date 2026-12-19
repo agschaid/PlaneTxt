@@ -354,6 +354,36 @@ free text line
     });
   });
 
+  group('every line the day lists knows where it stands', () {
+    // A screen that lists a line has to be able to take the person back to it,
+    // which is the whole reason a parsed item carries its line at all.
+    test('an event carries the line it was read from', () {
+      final events = MarkdownParser.parseEvents(
+          '20261011', '# Events\r\n- @09:00 standup\r\n\r\n- @10:00 review');
+      expect(events.map((e) => e.line), [1, 3]);
+    });
+
+    test('a log and a note carry theirs, marked or not', () {
+      final text = MarkdownParser.parseFreeText(
+        '# Logs\nran 5 km\n\n# Notes\n- & idea\n',
+        logHeaderRegex: r'^#{1,2}\s+.*(Journal|Logs?)',
+      );
+      expect(text.logs.map((l) => l.line), [1]);
+      expect(text.notes.map((l) => l.line), [4]);
+    });
+
+    test('an event no day was read from says so', () {
+      expect(
+          CalendarEvent(
+                  title: 'imported',
+                  time: null,
+                  description: '',
+                  date: '20261011')
+              .line,
+          -1);
+    });
+  });
+
   group('event descriptions', () {
     test('are not repeated in the notes', () {
       const content = '''

@@ -26,6 +26,13 @@ class DailyContentView extends StatelessWidget {
   final void Function(TaskItem task)? onHideTask;
   final void Function(TaskItem task)? onPostponeTask;
 
+  /// Opens the day's file where one of its lines stands, at [line] counting
+  /// from zero: the way out of a screen that shows a file to the one that
+  /// edits it, asked of the line a person is looking at rather than of the
+  /// file as a whole. Left out where there is no file to open, or no way of
+  /// opening one from here.
+  final void Function(int line)? onEditLine;
+
   /// Tasks being saved, by line: shown in the state they are being saved
   /// with, not the one still on disk.
   final Map<int, bool> pendingTasks;
@@ -39,6 +46,7 @@ class DailyContentView extends StatelessWidget {
     this.onToggleTask,
     this.onHideTask,
     this.onPostponeTask,
+    this.onEditLine,
     this.pendingTasks = const {},
   });
 
@@ -53,6 +61,7 @@ class DailyContentView extends StatelessWidget {
         openOnDoubleTap(CalendarEventsSection(
           dailyFileProvider: dailyFileProvider,
           dateString: dateString,
+          onEditLine: onEditLine,
         )),
         const SizedBox(height: 12),
         TasksSection(
@@ -61,6 +70,7 @@ class DailyContentView extends StatelessWidget {
           onToggleTask: onToggleTask,
           onHideTask: onHideTask,
           onPostponeTask: onPostponeTask,
+          onEditLine: onEditLine,
           pendingTasks: pendingTasks,
         ),
         const SizedBox(height: 12),
@@ -70,12 +80,14 @@ class DailyContentView extends StatelessWidget {
               icon: Icons.history_edu,
               title: context.l10n.dayLogs,
               lines: dailyFileProvider.getLogs(dateString, rules),
+              onEditLine: onEditLine,
             ),
             const SizedBox(height: 12),
             _TextSection(
               icon: Icons.notes,
               title: context.l10n.dayNotes,
               lines: dailyFileProvider.getNotes(dateString, rules),
+              onEditLine: onEditLine,
             ),
           ],
         )),
@@ -84,14 +96,95 @@ class DailyContentView extends StatelessWidget {
   }
 }
 
+/// Where a row's menu is opened from: the row's own box on the screen, so the
+/// menu stands over the line it is about rather than over the day, whose box
+/// holds every row of it.
+///
+/// Null when the row has not been laid out yet, which is a frame's business
+/// and not the person's: the ask is simply dropped.
+RelativeRect? _rectOfRow(BuildContext context) {
+  final row = context.findRenderObject();
+  if (row is! RenderBox || !row.hasSize) return null;
+  final screen = Overlay.of(context).context.findRenderObject();
+  return RelativeRect.fromRect(
+    row.localToGlobal(Offset.zero) & row.size,
+    Offset.zero &
+        (screen is RenderBox && screen.hasSize ? screen.size : row.size),
+  );
+}
+
+/// The one thing a row that only shows a line is ever asked for: the file,
+/// with the line in front of the person.
+const String _editChoice = 'edit';
+
+/// The menu of a row that shows a line and does nothing else with it, opened
+/// where the row stands.
+///
+/// The long press is what a touch screen knows; the same ask on a machine with
+/// a mouse is its right button, which is why a row that answers to one
+/// answers to the other too.
+Future<void> _openEditMenu(BuildContext context, VoidCallback onEdit) async {
+  final position = _rectOfRow(context);
+  if (position == null) return;
+  final chosen = await showMenu<String>(
+    context: context,
+    position: position,
+    items: [
+      PopupMenuItem(
+        value: _editChoice,
+        child: ListTile(
+          leading: const Icon(Icons.edit_outlined),
+          title: Text(context.l10n.dayEditInFile),
+        ),
+      ),
+    ],
+  );
+  if (chosen == _editChoice && context.mounted) onEdit();
+}
+
+/// A row of the day that can be asked about the line it shows.
+///
+/// With nothing to ask it ([onEdit] left out), it is the [child] and nothing
+/// more: a long press that answers with an empty menu teaches the wrong thing
+/// about every other row of the day.
+class _AskedRow extends StatelessWidget {
+  final VoidCallback? onEdit;
+  final Widget child;
+
+  const _AskedRow({required this.onEdit, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final ask = onEdit;
+    if (ask == null) return child;
+    return Builder(
+      // The menu opens where the row stands, so it is opened from a context
+      // holding the row's own box rather than the one above it, which holds
+      // every row of the day.
+      builder: (row) => InkWell(
+        onLongPress: () => _openEditMenu(row, ask),
+        // The same ask, in the hand a mouse is in.
+        onSecondaryTap: () => _openEditMenu(row, ask),
+        borderRadius: BorderRadius.circular(4),
+        child: child,
+      ),
+    );
+  }
+}
+
 class CalendarEventsSection extends StatelessWidget {
   final DailyFileProvider dailyFileProvider;
   final String dateString;
+
+  /// Opens the day's file on an event's line.
+  /// See [DailyContentView.onEditLine].
+  final void Function(int line)? onEditLine;
 
   const CalendarEventsSection({
     super.key,
     required this.dailyFileProvider,
     required this.dateString,
+    this.onEditLine,
   });
 
   @override
@@ -100,10 +193,17 @@ class CalendarEventsSection extends StatelessWidget {
 
     if (events.isEmpty) return const SizedBox.shrink();
 
+    final ask = onEditLine;
     return _SectionContainer(
       icon: Icons.schedule,
       title: context.l10n.dayEvents,
-      children: events.map((event) => _EventRow(event: event)).toList(),
+      children: events.map((event) => _AskedRow(
+            // An event the day was not read from - an imported one - has no
+            // line in a file to be taken to.
+            onEdit:
+                ask == null || event.line < 0 ? null : () => ask(event.line),
+            child: _EventRow(event: event),
+          )).toList(),
     );
   }
 }
@@ -171,6 +271,10 @@ class TasksSection extends StatelessWidget {
   /// is read, not worked on.
   final void Function(TaskItem task)? onHideTask;
   final void Function(TaskItem task)? onPostponeTask;
+
+  /// Opens the day's file on a todo's line.
+  /// See [DailyContentView.onEditLine].
+  final void Function(int line)? onEditLine;
   final Map<int, bool> pendingTasks;
 
   const TasksSection({
@@ -180,6 +284,7 @@ class TasksSection extends StatelessWidget {
     this.onToggleTask,
     this.onHideTask,
     this.onPostponeTask,
+    this.onEditLine,
     this.pendingTasks = const {},
   });
 
@@ -188,6 +293,7 @@ class TasksSection extends StatelessWidget {
     final tasks = dailyFileProvider.getTasks(dateString);
     if (tasks.isEmpty) return const SizedBox.shrink();
 
+    final ask = onEditLine;
     return _SectionContainer(
       icon: Icons.task_alt,
       title: context.l10n.dayTasks,
@@ -203,6 +309,7 @@ class TasksSection extends StatelessWidget {
           onHide: onHideTask == null ? null : () => onHideTask!(task),
           onPostpone:
               onPostponeTask == null ? null : () => onPostponeTask!(task),
+          onEdit: ask == null || task.line < 0 ? null : () => ask(task.line),
         );
       }).toList(),
     );
@@ -226,6 +333,11 @@ class _TaskRow extends StatelessWidget {
   final VoidCallback? onHide;
   final VoidCallback? onPostpone;
 
+  /// The file, opened where this todo stands: the way out of a screen that
+  /// shows the day. Offered whatever the day has decided about the todo - a
+  /// settled line is still a line worth reading where it is written.
+  final VoidCallback? onEdit;
+
   const _TaskRow({
     required this.text,
     this.description = '',
@@ -234,6 +346,7 @@ class _TaskRow extends StatelessWidget {
     this.onToggle,
     this.onHide,
     this.onPostpone,
+    this.onEdit,
   });
 
   static const String _hideChoice = 'hide';
@@ -241,14 +354,14 @@ class _TaskRow extends StatelessWidget {
 
   /// The menu of one todo, opened where the row stands.
   ///
-  /// A todo the day is done with gets its menu too, with both entries greyed
-  /// and the reason said: a long press that answers nothing looks like a row
-  /// that was missed, and one that acted on a finished todo would hide or
-  /// move what the day has closed.
+  /// A todo the day is done with gets its menu too, with the two of the day
+  /// greyed and the reason said: a long press that answers nothing looks like a
+  /// row that was missed, and one that acted on a finished todo would hide or
+  /// move what the day has closed. The door to the file is not greyed with
+  /// them: reading a line where it stands asks nothing of the day.
   Future<void> _openMenu(BuildContext context) async {
-    final row = context.findRenderObject();
-    if (row is! RenderBox || !row.hasSize) return;
-    final screen = Overlay.of(context).context.findRenderObject();
+    final position = _rectOfRow(context);
+    if (position == null) return;
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     // A greyed line says itself that it is no choice: a menu item's own
@@ -256,27 +369,35 @@ class _TaskRow extends StatelessWidget {
     final dim = done ? colors.onSurface.withValues(alpha: .38) : null;
 
     PopupMenuItem<String> entry(
-            String value, IconData icon, String label) =>
+      String value,
+      IconData icon,
+      String label, {
+      required bool enabled,
+      Color? colour,
+    }) =>
         PopupMenuItem(
           value: value,
-          enabled: !done,
+          enabled: enabled,
           child: ListTile(
-            leading: Icon(icon, color: dim),
-            title: Text(label, style: dim == null ? null : TextStyle(color: dim)),
+            leading: Icon(icon, color: colour),
+            title: Text(
+              label,
+              style: colour == null ? null : TextStyle(color: colour),
+            ),
           ),
         );
 
-    final at = row.localToGlobal(Offset.zero);
     final chosen = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(
-        at & row.size,
-        Offset.zero &
-            (screen is RenderBox && screen.hasSize ? screen.size : row.size),
-      ),
+      position: position,
       items: [
-        entry(_hideChoice, Icons.visibility_off_outlined, l10n.todoHide),
-        entry(_postponeChoice, Icons.more_time, l10n.todoPostpone),
+        entry(_hideChoice, Icons.visibility_off_outlined, l10n.todoHide,
+            enabled: !done, colour: dim),
+        entry(_postponeChoice, Icons.more_time, l10n.todoPostpone,
+            enabled: !done, colour: dim),
+        if (onEdit != null)
+          entry(_editChoice, Icons.edit_outlined, l10n.dayEditInFile,
+              enabled: true),
         if (done) ...[
           const PopupMenuDivider(),
           PopupMenuItem(
@@ -298,13 +419,15 @@ class _TaskRow extends StatelessWidget {
         onHide?.call();
       case _postponeChoice:
         onPostpone?.call();
+      case _editChoice:
+        onEdit?.call();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final canAsk = onHide != null || onPostpone != null;
+    final canAsk = onHide != null || onPostpone != null || onEdit != null;
     return Semantics(
       checked: done,
       // The menu opens where the row stands, so it is opened from a context
@@ -315,6 +438,8 @@ class _TaskRow extends StatelessWidget {
         builder: (row) => InkWell(
           onTap: onToggle,
           onLongPress: canAsk ? () => _openMenu(row) : null,
+          // The same ask, in the hand a mouse is in.
+          onSecondaryTap: canAsk ? () => _openMenu(row) : null,
           borderRadius: BorderRadius.circular(4),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -376,44 +501,58 @@ class _TextSection extends StatelessWidget {
   final String title;
   final List<DayLine> lines;
 
+  /// Opens the day's file on a line of this section.
+  /// See [DailyContentView.onEditLine].
+  final void Function(int line)? onEditLine;
+
   const _TextSection({
     required this.icon,
     required this.title,
     required this.lines,
+    this.onEditLine,
   });
 
   @override
   Widget build(BuildContext context) {
     if (lines.isEmpty) return const SizedBox.shrink();
 
+    final ask = onEditLine;
     return _SectionContainer(
       icon: icon,
       title: title,
       children: lines
-          .map((line) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AutoDirection(
-                  text: line.text,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _BulletDot(color: Theme.of(context).colorScheme.primary),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InlineMarkdown(
-                                data: line.text,
-                                style:
-                                    Theme.of(context).textTheme.bodyMedium),
-                            if (line.description.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              _Description(data: line.description),
+          .map((line) => _AskedRow(
+                onEdit: ask == null || line.line < 0
+                    ? null
+                    : () => ask(line.line),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 4, horizontal: 4),
+                  child: AutoDirection(
+                    text: line.text,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _BulletDot(
+                            color: Theme.of(context).colorScheme.primary),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              InlineMarkdown(
+                                  data: line.text,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium),
+                              if (line.description.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                _Description(data: line.description),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ))

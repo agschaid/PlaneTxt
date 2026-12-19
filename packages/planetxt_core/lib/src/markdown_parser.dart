@@ -201,6 +201,7 @@ class MarkdownParser {
         // Only a line that says what it is is an item with a block of its own;
         // a line the day keeps for itself holds nothing.
         description: saysWhatItIs ? _descriptionOf(seen, lines, i) : '',
+        line: i,
       ));
     }
     return (notes: notes, logs: logs);
@@ -251,6 +252,7 @@ class MarkdownParser {
                   int.parse(timed.group(2)!)),
           description: _descriptionOf(seen, lines, i),
           date: date,
+          line: i,
         ));
       } catch (e) {
         CoreLog.e('MarkdownParser: error parsing event on line ${i + 1}',
@@ -628,7 +630,14 @@ enum _LineKind { blank, header, todo, event, log, note, text }
 
 /// A line of the day that is free text: a log or a note, with whatever was
 /// indented under it as its [description].
-typedef DayLine = ({String text, String description});
+typedef DayLine = ({
+  String text,
+  String description,
+
+  /// Which line of the content the line was read from, counting from zero, so
+  /// that a screen showing it can open the file again where it stands.
+  int line,
+});
 
 /// The free text of a day: its logs and its notes.
 typedef FreeText = ({List<DayLine> notes, List<DayLine> logs});

@@ -17,7 +17,6 @@ import 'package:planetxt/widgets/daily_content_view.dart';
 import 'package:planetxt/widgets/daily_editor_fullscreen.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
 import 'package:planetxt/widgets/refill_dialog.dart';
-import 'package:planetxt/widgets/chapter_strip.dart';
 import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
@@ -214,32 +213,16 @@ class _CalendarViewState extends State<CalendarView> {
               icon: const Icon(Icons.add),
               tooltip: l10n.calendarQuickAddTooltip,
             ),
-            // The chapters of the day, and the top of the file, where the
-            // machine's own program is what opens a day: the same way in as the
-            // button this replaces, at a line the person chose rather than the
-            // first. A menu on every tap rather than a long press nobody finds,
-            // the top of the file being its first item and nothing lost by
-            // showing the rest.
-            Selector<ThemeProvider, bool>(
-              selector: (_, theme) =>
-                  theme.editInTerminal && terminalEditorPossible,
-              builder: (context, inTerminal, _) => inTerminal
-                  ? PopupMenuButton<int?>(
-                      tooltip: l10n.terminalOpenTooltip,
-                      icon: const Icon(Icons.terminal),
-                      onSelected: (line) => _openDailyEditor(
-                          context, dailyFileProvider, dateString,
-                          line: line),
-                      itemBuilder: (_) =>
-                          _terminalJumps(dailyFileProvider, dateString),
-                    )
-                  : IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _openDailyEditor(
-                          context, dailyFileProvider, dateString),
-                      icon: const Icon(Icons.edit),
-                      tooltip: l10n.calendarEditTooltip,
-                    ),
+            // The day's file, opened at its first line: the ordinary edit
+            // button, whatever program ends up holding the pen. Where each
+            // thought of the day stands is asked of the thought itself, in the
+            // menu of its row, rather than of a list of chapters here.
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _openDailyEditor(
+                  context, dailyFileProvider, dateString, line: 1),
+              icon: const Icon(Icons.edit),
+              tooltip: l10n.calendarEditTooltip,
             ),
             PopupMenuButton<VoidCallback>(
               tooltip: l10n.calendarMoreTooltip,
@@ -289,6 +272,10 @@ class _CalendarViewState extends State<CalendarView> {
                   _hideTask(dailyFileProvider, dateString, task),
               onPostponeTask: (task) =>
                   _postponeTask(dailyFileProvider, dateString, task),
+              // A row asks for its own line, which is the one thing the screen
+              // cannot guess: the row holds what the reader found where.
+              onEditLine: (line) => _openDailyEditor(
+                  context, dailyFileProvider, dateString, line: line + 1),
               pendingTasks: _pendingTasks[dateString] ?? const {},
             ),
           ),
@@ -618,33 +605,6 @@ class _CalendarViewState extends State<CalendarView> {
     );
   }
 
-  /// The day's chapters and the top of its file, as the items of the menu that
-  /// opens a day in the machine's own program: [null] for the top, a line of
-  /// the file for a chapter's header. A chapter the day holds no header for is
-  /// not offered; the day is what it is, and the menu asks of it.
-  List<PopupMenuEntry<int?>> _terminalJumps(
-      DailyFileProvider dailyFileProvider, String dateString) {
-    final l10n = context.l10n;
-    final theme = context.read<ThemeProvider>();
-    final content =
-        dailyFileProvider.getDailyFileFromCache(dateString)?.content ??
-            theme.dailyTemplate;
-    final shape = theme.dayShape;
-    return [
-      for (final chapter in DayChapter.values)
-        if (shape.lineOf(chapter, content) != null)
-          PopupMenuItem(
-            value: shape.lineOf(chapter, content),
-            child: Text(chapterTitle(chapter, l10n)),
-          ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: null,
-        child: Text(l10n.terminalMenuWhole),
-      ),
-    ];
-  }
-
   Future<void> _openDailyEditor(BuildContext context,
       DailyFileProvider dailyFileProvider, String dateString,
       {int? line}) async {
@@ -694,6 +654,10 @@ class _CalendarViewState extends State<CalendarView> {
             date: dateString,
             initialContent: initialContent,
             diskContent: diskContent,
+            // The line the person was looking at, which the app's editor shows
+            // them rather than leaving them to find: the terminal is told the
+            // same number and does the same with it.
+            revealLine: line == null ? null : line - 1,
             onSave: save,
             onAutoSave: save,
             onOpenInTerminal: realPath == null

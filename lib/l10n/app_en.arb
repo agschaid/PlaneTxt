@@ -1745,6 +1745,10 @@
   "@dayNotes": {
     "description": "Title of the day's free notes section"
   },
+  "dayEditInFile": "Edit in the file",
+  "@dayEditInFile": {
+    "description": "Menu item that opens the day's file on the line a row shows, from a long press on the row or its right click"
+  },
   "todoHide": "Hide",
   "@todoHide": {
     "description": "Menu item that puts a todo out of the day's sight, from a long press on a todo row"
@@ -2191,8 +2195,6 @@
   "@terminalNotHere": {"description": "Shown by a build of the app with no way to start a program, which a phone or a web page is"},
   "terminalOpenTooltip": "Open in a terminal editor",
   "@terminalOpenTooltip": {"description": "Tooltip of the action that hands the file to the program named in the settings"},
-  "terminalMenuWhole": "The whole file",
-  "@terminalMenuWhole": {"description": "Menu item that opens the file in the terminal editor at its top"},
   "prefsSectionTerminal": "A terminal editor",
   "@prefsSectionTerminal": {"description": "Settings section holding the switch and the command of the terminal editor"},
   "terminalEnableTitle": "Edit text in a terminal editor",

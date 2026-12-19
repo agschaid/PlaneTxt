@@ -1,0 +1,3 @@
+# A package's own builds: `flutter test` here puts its caches under build/,
+# and the root .gitignore only rules over /build/ at the top of the tree.
+/build/

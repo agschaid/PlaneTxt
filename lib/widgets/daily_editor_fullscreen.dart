@@ -16,6 +16,9 @@ class DailyEditorFullscreen extends StatefulWidget {
   /// The spike's way out of the app's own editor; see [MarkdownEditor].
   final VoidCallback? onOpenInTerminal;
 
+  /// Which line of the day to open the file at; see [MarkdownEditor.revealLine].
+  final int? revealLine;
+
   const DailyEditorFullscreen({
     super.key,
     required this.date,
@@ -25,6 +28,7 @@ class DailyEditorFullscreen extends StatefulWidget {
     this.onAutoSave,
     this.onSaveCopy,
     this.onOpenInTerminal,
+    this.revealLine,
   });
 
   @override
@@ -48,6 +52,7 @@ class DailyEditorFullscreenState extends State<DailyEditorFullscreen> {
       onAutoSave: widget.onAutoSave,
       onSaveCopy: widget.onSaveCopy,
       onOpenInTerminal: widget.onOpenInTerminal,
+      revealLine: widget.revealLine,
       dayShape: dayShape,
       title: l10n.editorDailyTitle(_formatDate(widget.date)),
       hintText: l10n.editorDailyHint,

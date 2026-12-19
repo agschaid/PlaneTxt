@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/constants/app_constants.dart';
@@ -16,6 +17,7 @@ void main() {
   late List<({String text, bool done})> toggles;
   late List<String> hides;
   late List<String> postpones;
+  late List<int> edits;
   late int editorOpenings;
 
   const date = '20261011';
@@ -42,6 +44,7 @@ void main() {
     toggles = [];
     hides = [];
     postpones = [];
+    edits = [];
     editorOpenings = 0;
   });
 
@@ -50,8 +53,9 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  /// The day, with or without the menu a long press opens on a todo row: a
-  /// week that is only read passes neither callback.
+  /// The day, with or without the asks its rows answer to: the two of the day
+  /// (hide, postpone) and the way out to the file. A week that is only read
+  /// passes none of them, and its rows press in silence.
   Future<void> pumpDay(WidgetTester tester,
       {FreeTextRules? rules, bool menu = true}) async {
     await tester.runAsync(() => provider.ensureDailyFileLoaded(date));
@@ -67,6 +71,7 @@ void main() {
                 toggles.add((text: task.text, done: done)),
             onHideTask: menu ? (task) => hides.add(task.text) : null,
             onPostponeTask: menu ? (task) => postpones.add(task.text) : null,
+            onEditLine: menu ? edits.add : null,
           ),
         ),
       ),
@@ -392,6 +397,83 @@ void main() {
       await tester.tap(find.text('Call the plumber'));
       await tester.pump();
       expect(toggles, [(text: 'Call the plumber', done: true)]);
+    });
+  });
+  group('a row asks for the file, at the line it stands on', () {
+    testWidgets('a todo is asked for beside the two of the day',
+        (tester) async {
+      await pumpDay(tester);
+
+      await tester.longPress(find.text('buy milk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit in the file'), findsOneWidget);
+
+      await tester.tap(find.text('Edit in the file'));
+      await tester.pumpAndSettle();
+
+      // `- [ ] buy milk` is the file's second line, counting from zero - the
+      // line the program is pointed at, and nothing else was asked of the row.
+      expect(edits, [1]);
+      expect(hides, isEmpty);
+      expect(postpones, isEmpty);
+      expect(toggles, isEmpty);
+    });
+
+    testWidgets('a todo the day is done with is asked for too',
+        (tester) async {
+      await pumpDay(tester);
+
+      await tester.longPress(find.text('call mom'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit in the file'));
+      await tester.pumpAndSettle();
+
+      // Greyed are the two verbs of the day; reading a line where it is
+      // written asks nothing of the day, so the way to it stays open.
+      expect(edits, [2]);
+    });
+
+    testWidgets('an event, a log and a note each ask for their own line',
+        (tester) async {
+      File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync(
+          '# Events\n- @09:00 standup\n\n# Todos\n- [ ] buy milk\n\n'
+          '# Logs\nran 5 km\n\n# Notes\nidea\n');
+      await pumpDay(tester);
+
+      for (final (text, at) in [
+        ('standup', 1),
+        ('ran 5 km', 7),
+        ('idea', 10),
+      ]) {
+        await tester.longPress(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit in the file'));
+        await tester.pumpAndSettle();
+        expect(edits.last, at, reason: text);
+      }
+      expect(edits, [1, 7, 10]);
+    });
+
+    testWidgets('a right click asks what a long press asks', (tester) async {
+      await pumpDay(tester);
+
+      // A machine with a mouse has no long press to find.
+      await tester.tap(find.text('ran 5 km'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit in the file'), findsOneWidget);
+
+      await tester.tap(find.text('Edit in the file'));
+      await tester.pumpAndSettle();
+      expect(edits, [5]);
+    });
+
+    testWidgets('a day with nobody to open its file is pressed in silence',
+        (tester) async {
+      await pumpDay(tester, menu: false);
+
+      await tester.longPress(find.text('ran 5 km'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit in the file'), findsNothing);
     });
   });
 }
