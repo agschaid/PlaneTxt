@@ -55,6 +55,12 @@ class MarkdownEditor extends StatefulWidget {
   /// to spare them.
   final int? revealLine;
 
+  /// Hands the file to a program on a real terminal, from a fullscreen
+  /// editor's app bar. Set only by the spike beside it, and only where a
+  /// process can be started at all: what it proves out is an editor that
+  /// stands in place of this one, so the seam is here rather than elsewhere.
+  final VoidCallback? onOpenInTerminal;
+
   const MarkdownEditor({
     super.key,
     required this.initialContent,
@@ -66,6 +72,7 @@ class MarkdownEditor extends StatefulWidget {
     required this.hintText,
     this.dayShape,
     this.revealLine,
+    this.onOpenInTerminal,
     this.mode = EditorMode.embedded,
     this.showHeaderButton = true,
     this.showCodeButton = true,
@@ -203,16 +210,17 @@ class MarkdownEditorState extends State<MarkdownEditor>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      _flushAutoSave();
+      unawaited(_flushAutoSave());
     }
   }
 
   /// Run the pending autosave now instead of waiting for the debounce.
-  void _flushAutoSave() {
+  Future<void> _flushAutoSave() {
     if (_autoSaveTimer?.isActive ?? false) {
       _autoSaveTimer!.cancel();
-      unawaited(_autoSave());
+      return _autoSave();
     }
+    return Future.value();
   }
 
   /// Run [save] once any write still in flight has finished: overlapping
@@ -508,6 +516,21 @@ class MarkdownEditorState extends State<MarkdownEditor>
         appBar: AppBar(
           title: Text(widget.title),
           actions: [
+            if (widget.onOpenInTerminal != null)
+              IconButton(
+                onPressed: () async {
+                  // Nothing of ours may still be on its way to the file when
+                  // another program is handed it: what is pending goes first,
+                  // and this editor is replaced rather than left behind, so
+                  // the editor in the terminal is the only one writing.
+                  await _flushAutoSave();
+                  if (!mounted) return;
+                  widget.onOpenInTerminal!();
+                },
+                icon: const Icon(Icons.terminal),
+                // Debug-only wording: the spike is not translated.
+                tooltip: 'Open this file in a real editor (spike)',
+              ),
             if (_hasChanges)
               TextButton(
                 onPressed: _saveContent,

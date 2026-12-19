@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
@@ -10,13 +12,16 @@ import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/search_screen.dart';
 import 'package:planetxt/screens/week_review_screen.dart';
+import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
+import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/widgets/calendar_day_widget.dart';
 import 'package:planetxt/widgets/daily_content_view.dart';
 import 'package:planetxt/widgets/daily_editor_fullscreen.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
 import 'package:planetxt/widgets/refill_dialog.dart';
+import 'package:planetxt/widgets/terminal_spike/terminal_spike.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -615,7 +620,23 @@ class _CalendarViewState extends State<CalendarView> {
     Future<void> save(String content, ExpectedContent expected) =>
         dailyFileProvider.saveDailyFile(context, dateString, content,
             expected: expected);
-    Navigator.of(context).push(
+
+    // The spike's way out: a folder the app reaches through a real path is a
+    // folder an editor can be pointed at, and a store that keeps its files
+    // behind something else - Android's document tree, or the browser's - says
+    // so by not being one. Debug builds only, because it is a question being
+    // asked, not an answer being shipped.
+    final store = StorageService().store;
+    final realPath =
+        (kDebugMode && store is IoFileStore && fresh != null &&
+                terminalEditorAvailable) //
+            ? p.join(store.root.path, fresh.path)
+            : null;
+    // The navigator this editor is pushed onto, kept so the terminal can
+    // *replace* the editor rather than cover it: one program writing one file.
+    final nav = Navigator.of(context);
+
+    nav.push(
       MaterialPageRoute(
         // Rebuilt with the file's latest known content, so the editor can
         // reload after an external change.
@@ -628,6 +649,16 @@ class _CalendarViewState extends State<CalendarView> {
             diskContent: diskContent,
             onSave: save,
             onAutoSave: save,
+            onOpenInTerminal: realPath == null
+                ? null
+                : () => nav
+                    .pushReplacement(MaterialPageRoute(
+                        builder: (_) =>
+                            terminalEditorPage(path: realPath)))
+                    // The editor wrote the file on its way out: read it again
+                    // rather than wait for the folder's monitor to notice.
+                    .then((_) => dailyFileProvider
+                        .ensureDailyFileLoaded(dateString)),
             // Kept as a note: notes can be opened in the app, so the user
             // can merge the lost lines back.
             onSaveCopy: (content) => noteFileProvider.saveConflictCopy(
