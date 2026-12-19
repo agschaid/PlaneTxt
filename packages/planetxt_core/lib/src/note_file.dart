@@ -29,8 +29,11 @@ class NoteFile {
   String get fileName {
     final name = relativePath.split('/').last;
     // A plain file is named as its folder names it - `map.txt` and the
-    // extensionless mindmap dumps included, extension and all.
-    return plain ? name : name.replaceAll('.md', '');
+    // extensionless mindmap dumps included, extension and all. A note of the
+    // app's own is named by its stem, and only the `.md` at the end of the
+    // file is the extension: `2024.md.notes.md` is the note *2024.md.notes*,
+    // not one with a piece missing out of its middle.
+    return name.endsWith('.md') ? name.substring(0, name.length - 3) : name;
   }
 
   String get folderPath {

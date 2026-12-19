@@ -31,6 +31,15 @@ void main() {
       expect(mindmap.folderPath, 'mindmaps');
     });
 
+    test('only the `.md` at the end is the extension', () {
+      // A note may well be named for a file: the stem is everything up to the
+      // one extension the folder named the file by, not what is left after
+      // every piece of `.md` anywhere in the name is taken out.
+      final n = note('2024.md.notes.md');
+      expect(n.fileName, '2024.md.notes');
+      expect(n.displayName, '2024.md.notes');
+    });
+
     test('copyWith keeps the plain flag unless told otherwise', () {
       final n = note('a.txt', plain: true);
       expect(n.copyWith(content: 'y').plain, isTrue);
