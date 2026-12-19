@@ -70,6 +70,23 @@ void main() {
       expect(launch.environment['PLANETXT_LINE'], '0');
     });
 
+    test('a program is told not to ask about its terminal', () {
+      // Measured twice, and got wrong in between: an editor asks about its
+      // terminal during startup, before its command line has run, so no command
+      // - however it is written - can stop the asking, and a terminal drawn
+      // inside an app answers too late to be an answer. Which is why the
+      // answers are in the environment rather than left to be probed for.
+      final launch = TerminalLaunch('my-editor',
+          file: '${root.path}/note.md', swapDir: '${root.path}/swap');
+      expect(launch.environment['NVIM_NOTTYFAST'], '1',
+          reason: "neovim's documented switch for a terminal that answers late");
+      expect(launch.environment['COLORTERM'], 'truecolor',
+          reason: 'what the same startup queries exist to find out');
+      // The colour of the page is still said, because the editor needs it for
+      // its own colours: the app knows it and the program cannot see it.
+      expect(launch.environment['PLANETXT_BACKGROUND'], 'dark');
+    });
+
     test('a terminal is named, and the machine is passed through', () {
       // An editor that cannot see XDG_CONFIG_HOME is an editor without the
       // configuration its owner spent years on.

@@ -69,9 +69,13 @@ List<String> _files(Directory dir) => dir
   ..sort();
 
 /// Counts what the program has drawn, so waiting for it to settle is a matter
-/// of no more rather than of a guess at how long a screen takes.
+/// of no more rather than of a guess at how long a screen takes. And it counts
+/// the questions the program asked about the terminal, because the screen
+/// cannot tell "never asked" from "asked and answered too late" - which is the
+/// whole of what `NVIM_NOTTYFAST` is for.
 class _Output {
   int chunks = 0;
+  final asked = <String>[];
 
   void add(String _) => chunks++;
 
@@ -109,20 +113,26 @@ void main() {
     final launch = TerminalLaunch(AppConstants.defaultTerminalCommand,
         file: file.path, line: 2, swapDir: '${folder.path}/swap');
 
+    final output = _Output();
     final terminal = Terminal(maxLines: 2000);
     terminal.resize(80, 24, 8, 16);
-    // A modern vim asks the terminal what colour its background is, and says
-    // so loudly when nothing answers. In the app the terminal view answers this
-    // itself; headless there is no view, so the probe does the same and the
-    // screen below is the screen the app would have drawn.
-    terminal.onColorQuery = (code, _) => switch (code) {
+    // The answers to a colour query, in the shape the app's terminal view
+    // gives them - headless there is no view to answer, and the screen below is
+    // the screen the app would have drawn. What this is *not* is the fix for
+    // E1568: an answer here arrives once the program has asked, which is later
+    // than the startup wait of an editor that asked in its first milliseconds.
+    // The fix is in the environment the launch carries, and the count below is
+    // what says whether it worked.
+    terminal.onColorQuery = (code, _) {
+      output.asked.add('$code');
+      return switch (code) {
           10 || 13 || 15 || 19 => 0xc0c0c0,
           11 || 14 || 16 => 0x1e1e1e,
           12 || 18 => 0xaeafad,
           17 => 0x4b4b4b,
           _ => null,
         };
-    final output = _Output();
+    };
 
     final pty = PseudoTerminal.start(launch.program, launch.arguments,
         raw: true, environment: launch.environment);
@@ -140,9 +150,13 @@ void main() {
     // here: vim says nothing while in normal mode, so the ruler is the tell.)
     expect(opened, contains('a line the app wrote'), reason: opened);
     expect(opened, contains('20261219.md'), reason: opened);
-    // The complaint vim makes when nothing tells it the colour of the page -
-    // which the command is asked to say, from the environment.
-    expect(opened, isNot(contains('E1568')), reason: opened);
+    // The complaint an editor makes when it asked what colour the page is and
+    // nothing answered in time. The questions asked are named beside it: an
+    // empty list is the app having said everything first, which is the fix; a
+    // list of them with no complaint means the terminal answered in time,
+    // which is also a day, and says where the machine stands.
+    final why = 'the program asked about: ${output.asked}\n$opened';
+    expect(opened, isNot(contains('E1568')), reason: why);
     // The line it was asked to open on, as the ruler spells it.
     expect(opened, matches(RegExp(r'\b2,')),
         reason: 'PLANETXT_LINE said 2: $opened');

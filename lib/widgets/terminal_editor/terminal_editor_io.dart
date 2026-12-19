@@ -83,11 +83,16 @@ class TerminalLaunch {
   ///  - `PLANETXT_LINE` - the line to open on, `0` when nothing was asked for,
   ///    which every editor read as the top of the file;
   ///  - `PLANETXT_BACKGROUND` - `dark` or `light`, the colour of the page the
-  ///    terminal is drawn on. An editor whose background is never set asks the
-  ///    terminal for it and complains in the buffer when the answer is not
-  ///    there in time, so the app says what it already knows;
+  ///    terminal is drawn on, which an editor needs for the colours of its
+  ///    interface and its syntax;
   ///  - `PLANETXT_SWAPDIR` - a folder for the droppings a program leaves next
   ///    to an open file, which have no business in the folder of the days.
+  ///
+  /// Two other things are said here rather than left to be found out, and they
+  /// are in the environment and not in the command for one reason: a program
+  /// asks about its terminal during startup, before any command line has run,
+  /// and a terminal drawn inside an app answers too late for a question asked
+  /// that early. See [TerminalLaunch.notAsked].
   ///
   /// Nothing of the file's name is added to the command: where it goes is the
   /// command's business, and a person who wants two files in one window has
@@ -112,6 +117,7 @@ class TerminalLaunch {
         // the configuration its owner spent years on.
         ...Platform.environment,
         'TERM': 'xterm-256color',
+        ...notAsked,
         'PLANETXT_FILE': file,
         'PLANETXT_LINE': '${line ?? 0}',
         'PLANETXT_BACKGROUND': background,
@@ -122,6 +128,27 @@ class TerminalLaunch {
       },
     );
   }
+
+  /// What to say so that a program does not have to ask, measured from what
+  /// this app's terminal cannot do: answer a question asked in the first
+  /// milliseconds of its life.
+  ///
+  ///  - `NVIM_NOTTYFAST` is Neovim's own switch for a terminal that will not
+  ///    answer in time, and the only one: its startup queries happen before
+  ///    `--cmd`, so no command line, however written, can stop them. Leaving it
+  ///    alone means a complaint in the buffer where the day is - measured, and
+  ///    twice, since the first fix for it was to tell the editor the colour of
+  ///    the page, which sets the colour and stops nothing.
+  ///  - `COLORTERM` is the same problem's bill: that question is also how an
+  ///    editor learns the terminal paints in true colour, so the answer is
+  ///    given here rather than probed for. Which is true, not hopeful: this
+  ///    terminal parses the 24-bit sequences.
+  ///
+  /// A program that reads neither - and most do not - is none the wiser.
+  static const Map<String, String> notAsked = {
+    'NVIM_NOTTYFAST': '1',
+    'COLORTERM': 'truecolor',
+  };
 }
 
 /// The page holding [path] open in a program of the person's own.
