@@ -4,18 +4,21 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/notes_view.dart';
 import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
+import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory tempDir;
   late NoteFileProvider provider;
 
-  setUp(() {
+  setUp(() async {
     tempDir = Directory.systemTemp.createTempSync('planetxt_notes_view_');
     final root = Directory('${tempDir.path}/Org')..createSync();
     final notes = Directory('${root.path}/notes')..createSync();
@@ -25,6 +28,11 @@ void main() {
         .writeAsStringSync('ordre du jour');
     final private = Directory('${tempDir.path}/private')..createSync();
     StorageService().useStoreForTesting(IoFileStore(root), private);
+    // What a created note opens into is the editor, whose app bar asks the
+    // device which program writes a file - so the settings are there for the
+    // asking, as they are in the app.
+    SharedPreferences.setMockInitialValues({});
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
     provider = NoteFileProvider();
   });
 
@@ -35,8 +43,11 @@ void main() {
 
   Future<void> pumpNotes(WidgetTester tester) async {
     await tester.runAsync(() => provider.loadNoteFiles());
-    await tester.pumpWidget(ChangeNotifierProvider<NoteFileProvider>.value(
-      value: provider,
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<NoteFileProvider>.value(value: provider),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
       child: const MaterialApp(home: Scaffold(body: NotesView())),
     ));
   }
@@ -360,6 +371,50 @@ void main() {
       expect(notesFile('winter_plans.md').readAsStringSync(), 'keep me');
       expect(find.textContaining('renamed'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    /// The add dialog's two fields, named and filed in one go.
+    Future<void> add(WidgetTester tester, String name, String folder) async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(fields.at(0), name);
+      await tester.enterText(fields.at(1), folder);
+      await pressed(tester, find.widgetWithText(TextButton, 'Create'),
+          () => find.byType(AlertDialog).evaluate().isEmpty);
+      // A write leaves the provider watching its own back for two seconds, and
+      // the created note opens the editor: the frames run both out so no timer
+      // is left standing when the test ends.
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    testWidgets('what is typed into the add dialog is filed as the folder '
+        'spells it', (tester) async {
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      await pumpNotes(tester);
+
+      await add(tester, 'winter plans', 'My Projects');
+
+      // The folder over the note is spelled by the same words as the note:
+      // one rule for the whole path a person typed.
+      expect(notesFile('My Projects/winter plans.md').existsSync(), isTrue);
+    });
+
+    testWidgets('a folder that says nothing is filed with underscores, as ever',
+        (tester) async {
+      // The default is not changed by this setting existing: everything the
+      // add dialog did before it goes on doing, until the folder asks.
+      await pumpNotes(tester);
+
+      await add(tester, 'winter plans', 'My Projects');
+
+      expect(notesFile('My_Projects/winter_plans.md').existsSync(), isTrue);
     });
   });
 }
