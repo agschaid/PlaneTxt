@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 
 void main() {
   /// The quick add of an event, on a phone: what it writes ends up in [added].
@@ -78,5 +79,73 @@ void main() {
 
     expect(timeButton(), findsNothing);
     expect(find.text('All day'), findsNothing);
+  });
+
+  testWidgets('a log is written with the hour it was added at', (tester) async {
+    final added = <String>[];
+    await pumpQuickAdd(tester, added);
+
+    await tap(tester, find.text('Log'));
+    // Which hour is never asked for: the log is offered the hour, not a picker
+    // to choose one, because the person is writing down a thing that happened.
+    expect(timeButton(), findsNothing);
+    expect(find.text('All day'), findsNothing);
+
+    await tap(tester, find.text('Add Log'));
+
+    expect(added.single, matches(RegExp(r'^- @\d{2}:\d{2} quiet newt$')));
+  });
+
+  testWidgets('a log asked for without its hour says it is a log and no more',
+      (tester) async {
+    final added = <String>[];
+    await pumpQuickAdd(tester, added);
+
+    await tap(tester, find.text('Log'));
+    await tap(tester, find.text('With the hour it happened at'));
+    await tap(tester, find.text('Add Log'));
+
+    expect(added.single, '- ! quiet newt');
+  });
+
+  // The decision the shape takes, pinned where it is taken. A line of a day is
+  // read by its mark and not by the chapter it stands in, so the quick add's
+  // timed log is an event on the day's screen while staying in the logs chapter
+  // of the file: the file keeps a log, the screen shows an agenda. Both halves
+  // are wanted, so both are asserted here - if the reader ever changes which of
+  // the two wins, this says the shape was written with that in mind.
+  group('a logged thing that is an event', () {
+    const day = '''
+# Events
+- @10:00 stand-up
+
+# Logs
+- @14:32 plumber came and went
+- ! plumber came and went
+''';
+
+    test('the hour is read, and the chapter is not asked', () {
+      final events = MarkdownParser.parseEvents('20261218', day);
+
+      expect(events.map((event) => event.title),
+          containsAll(<String>['stand-up', 'plumber came and went']));
+      expect(
+          events
+              .firstWhere((event) => event.title == 'plumber came and went')
+              .time
+              ?.hour,
+          14,
+          reason: 'the log kept its hour when the day read it');
+    });
+
+    test('the one with an hour is on the agenda and the other is in the logs',
+        () {
+      final logs =
+          MarkdownParser.parseFreeText(day, logHeaderRegex: 'Logs').logs;
+
+      // The timed line is gone from the logs the day lists: it is an event now.
+      // The hour is not invented for the other, which stays where it was written.
+      expect(logs.map((log) => log.text), ['plumber came and went']);
+    });
   });
 }

@@ -278,6 +278,7 @@
   "quickAddAddingTo": "Ajout au {date}",
   "quickAddEvent": "Événement",
   "quickAddAllDay": "Toute la journée",
+  "quickAddLogWithHour": "Avec l’heure où c’est arrivé",
   "quickAddTodo": "Tâche",
   "quickAddLog": "Journal",
   "quickAddNote": "Note",

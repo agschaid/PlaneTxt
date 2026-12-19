@@ -23,10 +23,11 @@ String insertQuickAdd(
           content, line, theme.eventHeaderRegex),
       QuickAddType.todo => DailyContentHelper.insertAfterLastTodo(
           content, line, theme.todoHeaderRegex),
-      // Writes a line of the logs chapter rather than an explicit `- ! <text>`:
-      // a quick-add should go on writing what it has always written. The
-      // reader understands both, so this can change whenever the day view says
-      // a log's marker out loud too.
+      // The chapter is chosen here and what the line is stays on the line: a
+      // quick add writes `- @HH:MM <text>`, or `- ! <text>` when asked for no
+      // hour. Either way it lands in the logs chapter, which is where a thing
+      // that happened is kept; a line that says what it is does not need the
+      // chapter to be understood, which an unmarked one does.
       QuickAddType.log => DailyContentHelper.insertAtEndOfSection(
           content, line, theme.logHeaderRegex),
       QuickAddType.note =>
@@ -68,6 +69,11 @@ class _QuickAddModalState extends State<QuickAddModal> {
   /// Whether the event is to run the whole day, in which case the hour chosen
   /// below is no part of it.
   bool _allDay = false;
+
+  /// Whether a log is to carry the hour it was added at. On by default: a log
+  /// has always been stamped with the hour of the add, and the hour is what
+  /// lets the day list the thing at all - see [_addItem].
+  bool _logWithHour = true;
 
   @override
   void initState() {
@@ -226,6 +232,23 @@ class _QuickAddModalState extends State<QuickAddModal> {
                 const SizedBox(height: 12),
               ],
 
+              // The hour of a log (only for logs), and only whether it is wanted
+              // at all: which hour is never asked, it is the one on the clock
+              // when the line is written.
+              if (_selectedType == QuickAddType.log) ...[
+                CheckboxListTile(
+                  value: _logWithHour,
+                  onChanged: (value) =>
+                      setState(() => _logWithHour = value ?? true),
+                  title: Text(l10n.quickAddLogWithHour),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  // The dialog gives the row its own padding.
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // Add button
               SizedBox(
                 width: double.infinity,
@@ -299,9 +322,18 @@ class _QuickAddModalState extends State<QuickAddModal> {
           ? '- @ $title'
           : '- @${_formatTime24Hour(_selectedTime)} $title';
     } else if (_selectedType == QuickAddType.log) {
-      final now = TimeOfDay.now();
-      final timeStr = _formatTime24Hour(now);
-      content = '- $timeStr $title';
+      // A thing that happened, at the hour it happened at - the hour on the
+      // clock as the line is written, never a question asked of someone in the
+      // middle of writing something down. The `@` is what the reader of a day
+      // calls an hour, so the line joins the day's events while sitting in the
+      // logs chapter of the file: the file keeps a log, the screen shows an
+      // agenda, and both are true of the same line. A log without the hour says
+      // it is one with `!`, which is the mark for a thing that happened whose
+      // hour nobody wrote down; the day leaves it in the logs list, where an
+      // hour no one stamps is better not invented.
+      content = _logWithHour //
+          ? '- @${_formatTime24Hour(TimeOfDay.now())} $title'
+          : '- ! $title';
     } else {
       content = '- [ ] $title';
     }

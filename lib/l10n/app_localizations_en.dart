@@ -1067,6 +1067,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickAddAllDay => 'All day';
 
   @override
+  String get quickAddLogWithHour => 'With the hour it happened at';
+
+  @override
   String get quickAddTodo => 'Todo';
 
   @override

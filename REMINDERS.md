@@ -416,41 +416,6 @@ names two of three things is a promise about the wrong scope.
   * and whether tapping a row anywhere is the jump to its line in the editor,
     with the actions behind the menu icon alone.
 
-## A logged thing that is an event: quick add into the logs chapter
-
-Asked for on 2026-12-18. The quick add writes a log as `- ! text` - a thing that
-happened, at no hour, in the logs chapter. Wanted besides: the same quick add,
-with the hour it happened at on it, so a note taken at 14:32 reads
-
-```
-- @14:32 plumber came and went
-```
-
-and stays in the logs chapter rather than moving up to the events. A choice in
-the quick add dialog, then - the hour is `DateTime.now()` at the moment of the
-add, not a question asked of the person who is in the middle of writing something
-down.
-
-What to look at before writing it:
-
-  * the parser reads a line by its mark and not by the chapter it is standing in
-    (`the chapter a line sits in is invisible to the parser`, in
-    `markdown_parser_test.dart`), so `- @14:32` written under `# Logs` is an
-    *event* to `parseEvents` and will show in the day's events section while
-    sitting in the logs chapter of the file. That is either what is wanted - and
-    then the file is a log and the screen an agenda, which is a defensible pair -
-    or the hour has to be written as text the log keeps to itself, which the day
-    then shows and no reader understands. Decide which, out loud, first.
-  * `- @HH:MM` is a timestamp a log already carries in some folders' habit
-    (`- ! 14:32 text`?), so ask what the day *should* do with a log that knows
-    when: sorted with the events, or left where it was written.
-  * the same three destinations as every other quick add: the day's file, the
-    widget's copy of it, and the monitor's idea of the file's stamp.
-  * `- ! ` and `- @ ` are the marks another program may be writing already; a
-    quick add that invents a fourth shape of line is a shape the ICS importer,
-    the cli and the widget all have to be told about. Prefer a mark the parser
-    knows.
-
 ## A folded body is faded: already built, and where to tune it
 
 Wanted on 2026-12-18, and landed the same morning in `lib/widgets/body_markdown.dart`:

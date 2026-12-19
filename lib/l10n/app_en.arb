@@ -1528,6 +1528,11 @@
     "description":
         "Quick add checkbox: the event runs the whole day, at no hour"
   },
+  "quickAddLogWithHour": "With the hour it happened at",
+  "@quickAddLogWithHour": {
+    "description":
+        "Quick add checkbox: write the log with the hour it was added at, which is what lets the day list the thing it happened among its events"
+  },
   "quickAddTodo": "Todo",
   "@quickAddTodo": {
     "description": "Quick add choice: a todo"

@@ -1767,6 +1767,12 @@ abstract class AppLocalizations {
   /// **'All day'**
   String get quickAddAllDay;
 
+  /// Quick add checkbox: write the log with the hour it was added at, which is what lets the day list the thing it happened among its events
+  ///
+  /// In en, this message translates to:
+  /// **'With the hour it happened at'**
+  String get quickAddLogWithHour;
+
   /// Quick add choice: a todo
   ///
   /// In en, this message translates to:
