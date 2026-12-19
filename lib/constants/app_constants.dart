@@ -129,12 +129,33 @@ class AppConstants {
   /// and every program that takes a file name can be the editor.
   static const String terminalCommandKey = 'terminal_command';
 
-  /// What is run when nobody has said: plain vim, on the terminal's own
-  /// colours, with its swap file out of the folder of the days, and at the line
-  /// the app named. A raw string, because the dollars belong to the shell;
-  /// [PLANETXT_SWAPDIR] already ends in the slash vim's `directory^=` wants.
+  /// What is run when nobody has said: the machine's editor with its owner's
+  /// own configuration - colours, mappings, plugins and all - told the line to
+  /// open on, with its swap file out of the folder of the days.
+  ///
+  /// The two things the app knows are given with `--cmd` rather than `-c` so
+  /// that they are what the configuration overrides, not what overrides it: a
+  /// person whose own colourscheme says `background=light` is right, and one who
+  /// never mentioned it gets the colour of the page the terminal is drawn on.
+  /// Nothing here strips the configuration: an editor a person did not configure
+  /// is not the editor they came to this window for, whatever the app would
+  /// rather be drawing. A raw string, because the dollars belong to the shell.
   static const String defaultTerminalCommand =
-      r'vim -u NONE --cmd "set background=$PLANETXT_BACKGROUND directory^=$PLANETXT_SWAPDIR" "+$PLANETXT_LINE" "$PLANETXT_FILE"';
+      r'vim --cmd "set background=$PLANETXT_BACKGROUND directory^=$PLANETXT_SWAPDIR" "+$PLANETXT_LINE" "$PLANETXT_FILE"';
+
+  /// What the app suggested before, word for word, kept for one purpose: so
+  /// that a suggestion of ours sitting in the device's memory is not read back
+  /// as a choice someone made.
+  ///
+  /// The settings field writes what is in it when it is left, which is how an
+  /// untouched suggestion ends up stored. When a suggestion turns out to be
+  /// wrong - the first one opened the editor with `-u NONE`, which is to say
+  /// without its owner's colourscheme or mappings - the people who never edited
+  /// it have to be given the corrected one, or the correction looks like a fix
+  /// that does not work.
+  static const List<String> retiredTerminalCommands = [
+    r'vim -u NONE --cmd "set background=$PLANETXT_BACKGROUND directory^=$PLANETXT_SWAPDIR" "+$PLANETXT_LINE" "$PLANETXT_FILE"',
+  ];
 
   /// The terminal's letters. An empty family is the system's own monospace;
   /// a size left at [defaultTerminalFontSize] is the terminal's own.

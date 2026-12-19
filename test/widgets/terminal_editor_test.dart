@@ -103,6 +103,20 @@ void main() {
       expect(launch.arguments, ['-c', r'vim "$PLANETXT_FILE"']);
     });
 
+    test('the command the app suggests configures nothing about the editor',
+        () {
+      // The app's editor wears the app's theme, and it is tempting to want the
+      // same of the one on the terminal - which is exactly what `-u NONE` does,
+      // and exactly what takes away the colourscheme someone spent an evening on
+      // and the mappings they cannot type without. An editor they did not
+      // configure is not the editor they came here for.
+      final command = AppConstants.defaultTerminalCommand;
+      for (final stripping in ['-u NONE', '--clean', '--nose', '-es']) {
+        expect(command, isNot(contains(stripping)),
+            reason: '$stripping starts the editor without its owner');
+      }
+    });
+
     test('the command the app suggests names the file and the line', () {
       // Written by hand into a constant, and worth reading once here: a typo in
       // a dollar sign would open every file at its top and blame the editor.
@@ -145,6 +159,18 @@ void main() {
       final provider = await settings();
       await provider.setTerminalCommand('   ');
       expect(provider.terminalCommand, AppConstants.defaultTerminalCommand);
+    });
+
+    test('a command the app suggested, stored by leaving the field, is not '
+        'treated as a choice', () async {
+      // The field writes what it holds when it is left, so everybody who opened
+      // the settings has the then-current suggestion stored - including the one
+      // that opened the editor without its owner's configuration.
+      final again = await settings({
+        AppConstants.terminalCommandKey:
+            AppConstants.retiredTerminalCommands.single,
+      });
+      expect(again.terminalCommand, AppConstants.defaultTerminalCommand);
     });
 
     test('a command of someone\'s own is kept as they wrote it', () async {

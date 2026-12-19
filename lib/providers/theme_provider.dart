@@ -202,6 +202,23 @@ class ThemeProvider extends ChangeNotifier {
   /// environment rather than in its arguments - see `terminalLaunch`.
   String get terminalCommand => _terminalCommand;
 
+  /// The command line as the person's own, or the app's current suggestion.
+  ///
+  /// A stored copy of a command the app itself suggested is nobody's choice: the
+  /// field writes what it holds when it is left, so an untouched suggestion gets
+  /// stored, and a suggestion of ours has been corrected once already. Only a
+  /// word-for-word copy of an old one counts for nothing, which is what leaves a
+  /// command someone typed - even one that reads like ours - exactly as they left
+  /// it.
+  static String _commandStillTheirs(String? stored) {
+    final written = stored?.trim() ?? '';
+    if (written.isEmpty ||
+        AppConstants.retiredTerminalCommands.contains(written)) {
+      return AppConstants.defaultTerminalCommand;
+    }
+    return written;
+  }
+
   /// The terminal's letters: an empty family is the system's own monospace.
   String get terminalFontFamily => _terminalFontFamily;
   double get terminalFontSize => _terminalFontSize;
@@ -331,8 +348,8 @@ class ThemeProvider extends ChangeNotifier {
         prefs.getBool(AppConstants.notesOnlyInNotesChapterKey) ?? false;
     _editInTerminal =
         prefs.getBool(AppConstants.editInTerminalKey) ?? false;
-    _terminalCommand = prefs.getString(AppConstants.terminalCommandKey) ??
-        AppConstants.defaultTerminalCommand;
+    _terminalCommand = _commandStillTheirs(
+        prefs.getString(AppConstants.terminalCommandKey));
     _terminalFontFamily =
         prefs.getString(AppConstants.terminalFontFamilyKey) ?? '';
     _terminalFontSize = prefs.getDouble(AppConstants.terminalFontSizeKey) ??
