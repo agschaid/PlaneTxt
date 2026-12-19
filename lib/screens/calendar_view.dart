@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:path/path.dart' as p;
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/first_day_of_week.dart';
 import 'package:planetxt/l10n/l10n.dart';
@@ -13,14 +11,14 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/search_screen.dart';
 import 'package:planetxt/screens/week_review_screen.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
-import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/widgets/calendar_day_widget.dart';
 import 'package:planetxt/widgets/daily_content_view.dart';
 import 'package:planetxt/widgets/daily_editor_fullscreen.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
 import 'package:planetxt/widgets/refill_dialog.dart';
-import 'package:planetxt/widgets/terminal_spike/terminal_spike.dart';
+import 'package:planetxt/widgets/chapter_strip.dart';
+import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -216,12 +214,32 @@ class _CalendarViewState extends State<CalendarView> {
               icon: const Icon(Icons.add),
               tooltip: l10n.calendarQuickAddTooltip,
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () =>
-                  _openDailyEditor(context, dailyFileProvider, dateString),
-              icon: const Icon(Icons.edit),
-              tooltip: l10n.calendarEditTooltip,
+            // The chapters of the day, and the top of the file, where the
+            // machine's own program is what opens a day: the same way in as the
+            // button this replaces, at a line the person chose rather than the
+            // first. A menu on every tap rather than a long press nobody finds,
+            // the top of the file being its first item and nothing lost by
+            // showing the rest.
+            Selector<ThemeProvider, bool>(
+              selector: (_, theme) =>
+                  theme.editInTerminal && terminalEditorPossible,
+              builder: (context, inTerminal, _) => inTerminal
+                  ? PopupMenuButton<int?>(
+                      tooltip: l10n.terminalOpenTooltip,
+                      icon: const Icon(Icons.terminal),
+                      onSelected: (line) => _openDailyEditor(
+                          context, dailyFileProvider, dateString,
+                          line: line),
+                      itemBuilder: (_) =>
+                          _terminalJumps(dailyFileProvider, dateString),
+                    )
+                  : IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _openDailyEditor(
+                          context, dailyFileProvider, dateString),
+                      icon: const Icon(Icons.edit),
+                      tooltip: l10n.calendarEditTooltip,
+                    ),
             ),
             PopupMenuButton<VoidCallback>(
               tooltip: l10n.calendarMoreTooltip,
@@ -600,8 +618,36 @@ class _CalendarViewState extends State<CalendarView> {
     );
   }
 
+  /// The day's chapters and the top of its file, as the items of the menu that
+  /// opens a day in the machine's own program: [null] for the top, a line of
+  /// the file for a chapter's header. A chapter the day holds no header for is
+  /// not offered; the day is what it is, and the menu asks of it.
+  List<PopupMenuEntry<int?>> _terminalJumps(
+      DailyFileProvider dailyFileProvider, String dateString) {
+    final l10n = context.l10n;
+    final theme = context.read<ThemeProvider>();
+    final content =
+        dailyFileProvider.getDailyFileFromCache(dateString)?.content ??
+            theme.dailyTemplate;
+    final shape = theme.dayShape;
+    return [
+      for (final chapter in DayChapter.values)
+        if (shape.lineOf(chapter, content) != null)
+          PopupMenuItem(
+            value: shape.lineOf(chapter, content),
+            child: Text(chapterTitle(chapter, l10n)),
+          ),
+      const PopupMenuDivider(),
+      PopupMenuItem(
+        value: null,
+        child: Text(l10n.terminalMenuWhole),
+      ),
+    ];
+  }
+
   Future<void> _openDailyEditor(BuildContext context,
-      DailyFileProvider dailyFileProvider, String dateString) async {
+      DailyFileProvider dailyFileProvider, String dateString,
+      {int? line}) async {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     // Re-read from disk before editing: opening the editor from a stale
     // cache and autosaving would overwrite newer file content.
@@ -620,52 +666,22 @@ class _CalendarViewState extends State<CalendarView> {
         dailyFileProvider.saveDailyFile(context, dateString, content,
             expected: expected);
 
-    // Where a program could be pointed at this folder. A store that keeps its
-    // files behind something else - Android's document tree, or the browser's
-    // - says so by not being a path. Debug builds only, because the whole
-    // thing is a question being asked, not an answer being shipped.
-    final root = kDebugMode //
-        ? terminalRootOf(StorageService().store)
-        : null;
-    final terminalPossible = root != null && terminalEditorAvailable;
-    final realPath = (terminalPossible && fresh != null) //
-        ? p.join(root, fresh.path)
-        : null;
-    // The navigator this editor is pushed onto, kept so the terminal can
-    // *replace* the editor rather than cover it: one program writing one file.
-    final nav = Navigator.of(context);
-
-    if (terminalPossible && themeProvider.editDayInTerminal) {
-      // The switch asks for the machine's editor in place of this one, so this
-      // one is never opened: no text field, no autosave, nothing of ours left
-      // alive to race a write. A day never written gets its template on disk
-      // first, so the editor opens on the day's shape rather than on an empty
-      // buffer the app would otherwise have filled.
-      if (fresh == null) {
-        try {
-          await dailyFileProvider.saveDailyFile(
-              context, dateString, themeProvider.dailyTemplate);
-        } catch (e) {
-          if (context.mounted) _showReadError(context, e);
-          return;
-        }
-      }
-      final DailyFile? onDisk;
-      try {
-        onDisk = await dailyFileProvider.ensureDailyFileLoaded(dateString);
-      } catch (e) {
-        if (context.mounted) _showReadError(context, e);
-        return;
-      }
-      final path = onDisk == null ? null : p.join(root, onDisk.path);
-      if (path == null || !context.mounted) return;
-      await nav.push(
-          MaterialPageRoute(builder: (_) => terminalEditorPage(path: path)));
-      // It wrote the file on its way out: read it again rather than wait for
-      // the folder's monitor to notice.
-      await dailyFileProvider.ensureDailyFileLoaded(dateString);
+    // The machine's own program, when that is what the preference asks for and
+    // this machine can run one: it opens the day and the app's editor below
+    // never happens, which is the point - one writer of the file at a time.
+    if (await _openDayInTerminal(context, dailyFileProvider, dateString,
+        line: line)) {
       return;
     }
+
+    // A store that keeps its files behind a grant rather than a path - the
+    // Android document tree, a browser - has no path to hand over, and says so
+    // by answering nothing. Where there is one, the editor's own app bar keeps
+    // the way out: the terminal *replaces* the editor rather than covering it,
+    // so nothing of ours is left alive behind it.
+    final realPath = fresh == null ? null : terminalPathOf(fresh.path);
+    if (!context.mounted) return;
+    final nav = Navigator.of(context);
 
     nav.push(
       MaterialPageRoute(
@@ -701,6 +717,45 @@ class _CalendarViewState extends State<CalendarView> {
         ),
       ),
     );
+  }
+
+  /// The day of [dateString] handed to a program of the machine's own, and
+  /// whether that happened: false means the caller should open the app's
+  /// editor, which is what it would have done anyway.
+  ///
+  /// A day never written has no file to hand over, so its template goes to disk
+  /// first and the program opens on the shape of a day rather than on an empty
+  /// buffer the app would have filled. Nothing is written until it is known
+  /// that a program is both wanted and possible, which is why the question is
+  /// asked before anything else here is.
+  ///
+  /// Once the program is done the day is read again at once rather than left to
+  /// the folder's monitor: the person is back in front of it and expects to see
+  /// what they wrote.
+  Future<bool> _openDayInTerminal(BuildContext context,
+      DailyFileProvider dailyFileProvider, String dateString,
+      {int? line}) async {
+    final themeProvider = context.read<ThemeProvider>();
+    if (!themeProvider.editInTerminal || !terminalEditorPossible) return false;
+
+    var file = dailyFileProvider.getDailyFileFromCache(dateString);
+    try {
+      if (file == null) {
+        await dailyFileProvider.saveDailyFile(
+            context, dateString, themeProvider.dailyTemplate);
+        file = await dailyFileProvider.ensureDailyFileLoaded(dateString);
+      }
+    } catch (e) {
+      if (context.mounted) _showReadError(context, e);
+      return true;
+    }
+    final path = file == null ? null : terminalPathOf(file.path);
+    if (path == null || !context.mounted) return true;
+
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => terminalEditorPage(path: path, line: line)));
+    await dailyFileProvider.ensureDailyFileLoaded(dateString);
+    return true;
   }
 
   String _formatDate(DateTime date) {

@@ -119,10 +119,28 @@ class AppConstants {
   static const String notesOnlyInNotesChapterKey =
       'notes_only_in_notes_chapter';
 
-  /// The spike's switch: editing a day hands the file to the machine's own
-  /// editor on a terminal, instead of opening the app's. Desktop builds only,
-  /// and debug ones, which is why nothing but [AppConstants] knows this name.
-  static const String editDayInTerminalKey = 'edit_day_in_terminal';
+  /// Whether a text file is handed to the machine's own program on a terminal
+  /// drawn inside the app, in place of the app's editor. Where a path and a
+  /// terminal exist at all: see `terminalEditorAvailable`.
+  static const String editInTerminalKey = 'edit_in_terminal';
+
+  /// The command line that opens a file, run by a shell with [PLANETXT_FILE]
+  /// and [PLANETXT_LINE] in its environment, so the command is an ordinary one
+  /// and every program that takes a file name can be the editor.
+  static const String terminalCommandKey = 'terminal_command';
+
+  /// What is run when nobody has said: plain vim, on the terminal's own
+  /// colours, with its swap file out of the folder of the days, and at the line
+  /// the app named. A raw string, because the dollars belong to the shell;
+  /// [PLANETXT_SWAPDIR] already ends in the slash vim's `directory^=` wants.
+  static const String defaultTerminalCommand =
+      r'vim -u NONE --cmd "set background=$PLANETXT_BACKGROUND directory^=$PLANETXT_SWAPDIR" "+$PLANETXT_LINE" "$PLANETXT_FILE"';
+
+  /// The terminal's letters. An empty family is the system's own monospace;
+  /// a size left at [defaultTerminalFontSize] is the terminal's own.
+  static const String terminalFontFamilyKey = 'terminal_font_family';
+  static const String terminalFontSizeKey = 'terminal_font_size';
+  static const double defaultTerminalFontSize = 14;
 
   // Widget data keys
   static const String widgetDailyContentKey = 'widget_daily_content';

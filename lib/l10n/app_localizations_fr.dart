@@ -1573,4 +1573,74 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backlogEditorSaved => 'Lignes enregistrées';
+
+  @override
+  String get terminalEditorSubtitle =>
+      'Le programme écrit le fichier quand on le lui dit, et l’application le relit.';
+
+  @override
+  String get terminalQuitTooltip =>
+      'Demander au programme de se fermer ; il refuse tant que quelque chose n’est pas écrit, ce qui est sa règle et non celle de l’application';
+
+  @override
+  String get terminalClose => 'Fermer';
+
+  @override
+  String get terminalNoCommand =>
+      'Aucune commande à lancer. Nommez-en une dans les réglages.';
+
+  @override
+  String terminalDidNotStart(String command, String error) {
+    return '$command n’a pas pu démarrer : $error';
+  }
+
+  @override
+  String get terminalEndedEarly =>
+      'La commande s’est terminée dès qu’elle avait commencé. Ce qu’elle a dit est à l’écran.';
+
+  @override
+  String get terminalNotHere =>
+      'Cette version de l’application ne peut pas ouvrir de programme.';
+
+  @override
+  String get terminalOpenTooltip => 'Ouvrir dans un éditeur de terminal';
+
+  @override
+  String get terminalMenuWhole => 'Tout le fichier';
+
+  @override
+  String get prefsSectionTerminal => 'Un éditeur de terminal';
+
+  @override
+  String get terminalEnableTitle =>
+      'Écrire le texte dans un éditeur de terminal';
+
+  @override
+  String get terminalEnableSubtitle =>
+      'Un jour, une note ou le tas ouvert dans le programme que vous nommez, sur un terminal dessiné dans l’application. Le programme écrit le fichier quand on le lui dit, et l’application le relit. Là où l’éditeur de l’application répare les titres d’un jour, celui-ci écrit ce qu’on lui donne.';
+
+  @override
+  String get terminalCommandTitle => 'La commande qui ouvre un fichier';
+
+  @override
+  String get terminalCommandExplanation =>
+      'Elle s’exécute dans un shell, écrivez-la comme vous la taperiez. PLANETXT_FILE est le fichier et PLANETXT_LINE la ligne où ouvrir, 0 quand rien n’est demandé ; PLANETXT_BACKGROUND est sombre ou clair, la couleur de la page, et PLANETXT_SWAPDIR un dossier pour ce qu’un programme laisse à côté d’un fichier ouvert.';
+
+  @override
+  String get terminalFontTitle => 'Les lettres du terminal';
+
+  @override
+  String get terminalFontFamilyHint =>
+      'Famille de police, vide pour le monospace du système';
+
+  @override
+  String get terminalFontSizeLabel => 'Taille des lettres';
+
+  @override
+  String get terminalFontNote =>
+      'Un fichier déjà ouvert garde les lettres avec lesquelles il s’est ouvert.';
+
+  @override
+  String get terminalCommandReset =>
+      'Revenir à la commande que l’application suggère';
 }

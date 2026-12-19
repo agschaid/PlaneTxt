@@ -2516,6 +2516,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backlog saved'**
   String get backlogEditorSaved;
+
+  /// Subtitle of the app bar of a file opened on a terminal, saying who writes the file
+  ///
+  /// In en, this message translates to:
+  /// **'The program writes the file when you tell it to, and the app reads it back.'**
+  String get terminalEditorSubtitle;
+
+  /// Tooltip of the action that tells the program on the terminal to close itself
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the program to close; it refuses while something is unsaved, which is its rule and not this app\'s'**
+  String get terminalQuitTooltip;
+
+  /// Action that leaves the terminal page once the program on it has gone
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get terminalClose;
+
+  /// Shown when the terminal command was left empty
+  ///
+  /// In en, this message translates to:
+  /// **'There is no command to run. Name one in the settings.'**
+  String get terminalNoCommand;
+
+  /// Shown when the configured command could not be started at all
+  ///
+  /// In en, this message translates to:
+  /// **'{command} did not start: {error}'**
+  String terminalDidNotStart(String command, String error);
+
+  /// Shown when the command died at once, usually because the program it names is not installed
+  ///
+  /// In en, this message translates to:
+  /// **'The command ended as soon as it had started. What it said is on the screen.'**
+  String get terminalEndedEarly;
+
+  /// Shown by a build of the app with no way to start a program, which a phone or a web page is
+  ///
+  /// In en, this message translates to:
+  /// **'This build of the app cannot open a program.'**
+  String get terminalNotHere;
+
+  /// Tooltip of the action that hands the file to the program named in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Open in a terminal editor'**
+  String get terminalOpenTooltip;
+
+  /// Menu item that opens the file in the terminal editor at its top
+  ///
+  /// In en, this message translates to:
+  /// **'The whole file'**
+  String get terminalMenuWhole;
+
+  /// Settings section holding the switch and the command of the terminal editor
+  ///
+  /// In en, this message translates to:
+  /// **'A terminal editor'**
+  String get prefsSectionTerminal;
+
+  /// Settings switch title: files open in the machine's own program rather than in the app's editor
+  ///
+  /// In en, this message translates to:
+  /// **'Edit text in a terminal editor'**
+  String get terminalEnableTitle;
+
+  /// Subtitle of the switch that hands files to the machine's own program
+  ///
+  /// In en, this message translates to:
+  /// **'A day, a note or the pile open in the program you name, on a terminal drawn inside the app. The program writes the file when told to, and the app reads it back. Where the app\'s editor repairs a day\'s headers, this one writes what it is given.'**
+  String get terminalEnableSubtitle;
+
+  /// Title of the field naming the program a file is opened with
+  ///
+  /// In en, this message translates to:
+  /// **'The command that opens a file'**
+  String get terminalCommandTitle;
+
+  /// Explanation under the field naming the program a file is opened with; the names are environment variables and stay as they are
+  ///
+  /// In en, this message translates to:
+  /// **'It runs in a shell, so write it as you would type it. PLANETXT_FILE is the file and PLANETXT_LINE the line to open on, 0 when nothing was asked for; PLANETXT_BACKGROUND is dark or light, the colour of the page, and PLANETXT_SWAPDIR a folder for the droppings a program leaves beside an open file.'**
+  String get terminalCommandExplanation;
+
+  /// Title of the settings for the font the terminal editor draws its grid with
+  ///
+  /// In en, this message translates to:
+  /// **'The terminal\'s letters'**
+  String get terminalFontTitle;
+
+  /// Hint of the field naming the terminal editor's font family
+  ///
+  /// In en, this message translates to:
+  /// **'Font family, empty for the system\'s monospace'**
+  String get terminalFontFamilyHint;
+
+  /// Label of the slider for the terminal editor's font size
+  ///
+  /// In en, this message translates to:
+  /// **'Size of the letters'**
+  String get terminalFontSizeLabel;
+
+  /// Said under the font settings: they take effect on the next file opened
+  ///
+  /// In en, this message translates to:
+  /// **'A file already open keeps the letters it opened with.'**
+  String get terminalFontNote;
+
+  /// Tooltip of the button in the command field that puts the app's own command back
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the command the app suggests'**
+  String get terminalCommandReset;
 }
 
 class _AppLocalizationsDelegate

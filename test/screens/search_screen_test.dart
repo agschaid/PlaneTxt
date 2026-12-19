@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/search_screen.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
+import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory tempDir;
@@ -17,7 +20,7 @@ void main() {
   late NoteFileProvider notes;
   late BacklogProvider backlog;
 
-  setUp(() {
+  setUp(() async {
     tempDir = Directory.systemTemp.createTempSync('planetxt_search_');
     final root = Directory('${tempDir.path}/Org')..createSync();
     Directory('${root.path}/dailies').createSync();
@@ -29,6 +32,10 @@ void main() {
         .writeAsStringSync('first\nbook the tickets\n');
     final private = Directory('${tempDir.path}/private')..createSync();
     StorageService().useStoreForTesting(IoFileStore(root), private);
+    // The settings the search's doors read - among them which program opens a
+    // file - are read from the device, as they are in the app.
+    SharedPreferences.setMockInitialValues({});
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
     dailies = DailyFileProvider();
     notes = NoteFileProvider();
     backlog = BacklogProvider();
@@ -53,6 +60,7 @@ void main() {
         ChangeNotifierProvider.value(value: dailies),
         ChangeNotifierProvider.value(value: notes),
         ChangeNotifierProvider.value(value: backlog),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
       child: MaterialApp(
         home: Builder(
@@ -90,6 +98,7 @@ void main() {
         ChangeNotifierProvider.value(value: dailies),
         ChangeNotifierProvider.value(value: notes),
         ChangeNotifierProvider.value(value: backlog),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
       child: MaterialApp(
         home: Builder(

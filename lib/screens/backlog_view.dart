@@ -8,6 +8,7 @@ import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt/widgets/body_markdown.dart';
+import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
@@ -262,6 +263,20 @@ Future<void> openBacklogFile(
   // Asked of the file as it is now, after that read, and not of the index the
   // row was built from.
   final reveal = line == null ? null : _whereLineNowStands(provider, line);
+
+  // The pile open in the machine's own program, where the preference asks for
+  // one and this file has a path to hand over with. The line a row was opened
+  // on goes with it: a program is told which line to start on, and counts from
+  // one where this app's readers count from nought.
+  final path = terminalPathOf(provider.path);
+  final programLine = reveal == null ? null : reveal + 1;
+  if (path != null && context.read<ThemeProvider>().editInTerminal) {
+    await navigator.push(MaterialPageRoute(
+        builder: (_) => terminalEditorPage(path: path, line: programLine)));
+    await provider.refresh();
+    return;
+  }
+
   navigator.push(MaterialPageRoute(
     // Rebuilt with the file's latest content, so the editor can reload
     // after a change this app did not make.
@@ -273,6 +288,17 @@ Future<void> openBacklogFile(
         onSave: (c, expected) => provider.save(c, expected: expected),
         onAutoSave: (c, expected) => provider.save(c, expected: expected),
         onSaveCopy: provider.saveConflictCopy,
+        onOpenInTerminal: path == null
+            ? null
+            : () async {
+                // The text field flushes what it holds before the program is
+                // started, and this editor goes with it: see the seam in
+                // [MarkdownEditor].
+                await navigator.pushReplacement(MaterialPageRoute(
+                    builder: (_) => terminalEditorPage(
+                        path: path, line: programLine)));
+                await provider.refresh();
+              },
       ),
     ),
   ));

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:planetxt/constants/app_constants.dart';
@@ -12,6 +11,7 @@ import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
+import 'package:planetxt/screens/preferences/terminal_section.dart';
 import 'package:planetxt/screens/preferences/theme_file_section.dart';
 import 'package:planetxt/screens/preferences/week_start_section.dart';
 import 'package:planetxt/services/theme_file_service.dart';
@@ -261,13 +261,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             const NotesChapterTile(),
           ]),
           const Divider(),
-          // The terminal spike, in the debug corner of the preferences: it
-          // offers something only some builds can keep, and says nothing where
-          // it cannot. Untranslated like the tiles beside it.
-          if (kDebugMode && TerminalEditorTile.isPossible) ...[
-            _buildSection(context, title: 'A real editor', children: [
-              const TerminalEditorTile(),
-            ]),
+          // A section that speaks only where a file can be handed to a program
+          // of the machine's own: a folder reached by a path, and a terminal to
+          // run one in. Elsewhere it says nothing at all.
+          if (TerminalEditorSection.isPossible) ...[
+            _buildSection(
+                context,
+                title: l10n.prefsSectionTerminal,
+                children: const [TerminalEditorSection()]),
             const Divider(),
           ],
           if (Platform.isAndroid) ...[

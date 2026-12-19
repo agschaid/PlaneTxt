@@ -10,6 +10,10 @@ class NoteEditor extends StatefulWidget {
   final EditorSave? onAutoSave;
   final Future<void> Function(String content)? onSaveCopy;
 
+  /// The machine's own program, where there is one: see
+  /// [MarkdownEditor.onOpenInTerminal].
+  final VoidCallback? onOpenInTerminal;
+
   const NoteEditor({
     super.key,
     required this.note,
@@ -17,6 +21,7 @@ class NoteEditor extends StatefulWidget {
     required this.onSave,
     this.onAutoSave,
     this.onSaveCopy,
+    this.onOpenInTerminal,
   });
 
   @override
@@ -32,6 +37,7 @@ class NoteEditorState extends State<NoteEditor> {
       onSave: widget.onSave,
       onAutoSave: widget.onAutoSave,
       onSaveCopy: widget.onSaveCopy,
+      onOpenInTerminal: widget.onOpenInTerminal,
       title: widget.note.displayName,
       hintText: context.l10n.editorNoteHint,
       mode: EditorMode.fullscreen,

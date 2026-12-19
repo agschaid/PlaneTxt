@@ -1551,4 +1551,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backlogEditorSaved => 'Backlog saved';
+
+  @override
+  String get terminalEditorSubtitle =>
+      'The program writes the file when you tell it to, and the app reads it back.';
+
+  @override
+  String get terminalQuitTooltip =>
+      'Ask the program to close; it refuses while something is unsaved, which is its rule and not this app\'s';
+
+  @override
+  String get terminalClose => 'Close';
+
+  @override
+  String get terminalNoCommand =>
+      'There is no command to run. Name one in the settings.';
+
+  @override
+  String terminalDidNotStart(String command, String error) {
+    return '$command did not start: $error';
+  }
+
+  @override
+  String get terminalEndedEarly =>
+      'The command ended as soon as it had started. What it said is on the screen.';
+
+  @override
+  String get terminalNotHere => 'This build of the app cannot open a program.';
+
+  @override
+  String get terminalOpenTooltip => 'Open in a terminal editor';
+
+  @override
+  String get terminalMenuWhole => 'The whole file';
+
+  @override
+  String get prefsSectionTerminal => 'A terminal editor';
+
+  @override
+  String get terminalEnableTitle => 'Edit text in a terminal editor';
+
+  @override
+  String get terminalEnableSubtitle =>
+      'A day, a note or the pile open in the program you name, on a terminal drawn inside the app. The program writes the file when told to, and the app reads it back. Where the app\'s editor repairs a day\'s headers, this one writes what it is given.';
+
+  @override
+  String get terminalCommandTitle => 'The command that opens a file';
+
+  @override
+  String get terminalCommandExplanation =>
+      'It runs in a shell, so write it as you would type it. PLANETXT_FILE is the file and PLANETXT_LINE the line to open on, 0 when nothing was asked for; PLANETXT_BACKGROUND is dark or light, the colour of the page, and PLANETXT_SWAPDIR a folder for the droppings a program leaves beside an open file.';
+
+  @override
+  String get terminalFontTitle => 'The terminal\'s letters';
+
+  @override
+  String get terminalFontFamilyHint =>
+      'Font family, empty for the system\'s monospace';
+
+  @override
+  String get terminalFontSizeLabel => 'Size of the letters';
+
+  @override
+  String get terminalFontNote =>
+      'A file already open keeps the letters it opened with.';
+
+  @override
+  String get terminalCommandReset => 'Back to the command the app suggests';
 }

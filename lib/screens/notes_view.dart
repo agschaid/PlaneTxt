@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
+import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/note_names.dart';
 import 'package:planetxt/widgets/note_editor.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
+import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
@@ -300,6 +303,7 @@ Future<void> shareNote(BuildContext context, NoteFile note) async {
 /// Open [note] in the editor - or, for a read-only plain text file, in
 /// [PlainNoteView] - from what is on disk. [context] must stay
 /// mounted while the note is read (a screen, not a dialog).
+///
 Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   // Captured up front: the editor saves once more while it is being
   // disposed, when the route's own context can no longer look it up.
@@ -343,6 +347,21 @@ Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   Future<void> save(String content, ExpectedContent expected) =>
       provider.saveNoteFile(opened.relativePath, content,
           expected: expected);
+
+  // Where the preference asks for the machine's own program and this file has a
+  // path to hand over with, the note opens there and the app's editor below
+  // never happens: one writer of one file at a time, which is also what keeps a
+  // program's write from being answered by a conflict. Where only the path
+  // exists, the app's editor opens with a way out in its app bar.
+  final nav = Navigator.of(context);
+  final notePath = terminalPathOf(StorageService.notePath(opened.relativePath));
+  if (notePath != null && context.read<ThemeProvider>().editInTerminal) {
+    await nav.push(MaterialPageRoute(
+        builder: (_) => terminalEditorPage(path: notePath)));
+    await provider.reloadNote(opened.relativePath);
+    return;
+  }
+
   Navigator.of(context).push(
     MaterialPageRoute(
       // Rebuilt with the note's latest known content, so the editor can
@@ -359,6 +378,19 @@ Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
             baseName: opened.fileName,
             content: content,
           ),
+          onOpenInTerminal: notePath == null
+              ? null
+              : () async {
+                  // The text field flushes what it holds before the program is
+                  // started, and this editor goes with it: see the seam in
+                  // [MarkdownEditor].
+                  await nav.pushReplacement(MaterialPageRoute(
+                      builder: (_) =>
+                          terminalEditorPage(path: notePath)));
+                  // The program wrote the file on its way out, if it wrote it:
+                  // read it again rather than wait for the folder's monitor.
+                  await provider.reloadNote(opened.relativePath);
+                },
         ),
       ),
     ),

@@ -21,6 +21,10 @@ class BacklogEditor extends StatelessWidget {
   /// them rather than at its top. See [MarkdownEditor.revealLine].
   final int? revealLine;
 
+  /// The machine's own program, where there is one: see
+  /// [MarkdownEditor.onOpenInTerminal].
+  final VoidCallback? onOpenInTerminal;
+
   const BacklogEditor({
     super.key,
     required this.content,
@@ -28,6 +32,7 @@ class BacklogEditor extends StatelessWidget {
     this.onAutoSave,
     this.onSaveCopy,
     this.revealLine,
+    this.onOpenInTerminal,
   });
 
   @override
@@ -39,6 +44,7 @@ class BacklogEditor extends StatelessWidget {
       onAutoSave: onAutoSave,
       onSaveCopy: onSaveCopy,
       revealLine: revealLine,
+      onOpenInTerminal: onOpenInTerminal,
       title: context.l10n.mainNavBacklog,
       hintText: context.l10n.backlogEditorHint,
       mode: EditorMode.fullscreen,

@@ -46,9 +46,15 @@ class ThemeProvider extends ChangeNotifier {
   String _notesHeaderRegex = AppConstants.defaultNotesHeaderRegex;
   bool _notesOnlyInNotesChapter = false;
 
-  /// The terminal spike's switch: a day opened in the machine's own editor
-  /// rather than in the app's. See its setter for what it is worth.
-  bool _editDayInTerminal = false;
+  /// A text file opened in the machine's own program rather than in the app's
+  /// editor, wherever that is possible. See its setter for what it is worth.
+  bool _editInTerminal = false;
+
+  /// The command line that opens a file, and the letters it is drawn in. Both
+  /// are read when an editor is opened, so a change reaches the next one.
+  String _terminalCommand = AppConstants.defaultTerminalCommand;
+  String _terminalFontFamily = '';
+  double _terminalFontSize = AppConstants.defaultTerminalFontSize;
 
   // The folder's own words - `conf.json` and `templates/daily.md` within
   // its config folder, `.planetxt` or plain `planetxt` at its root, read
@@ -185,9 +191,20 @@ class ThemeProvider extends ChangeNotifier {
           FolderDefaults.notesOnlyInNotesChapter
       : _notesOnlyInNotesChapter;
 
-  /// Whether editing a day hands the file to the machine's own editor on a
-  /// terminal drawn inside the app, in place of the app's editor.
-  bool get editDayInTerminal => _editDayInTerminal;
+  /// Whether editing a day, a note or the pile open hands the file to the
+  /// machine's own program on a terminal drawn inside the app, in place of the
+  /// app's editor. The switch is one for all three: the same program is a good
+  /// editor of a day, of a note and of the backlog, and a person who wants one
+  /// of them in the app's editor wants all of them there.
+  bool get editInTerminal => _editInTerminal;
+
+  /// The command line run to open a file, with the file and the line in its
+  /// environment rather than in its arguments - see `terminalLaunch`.
+  String get terminalCommand => _terminalCommand;
+
+  /// The terminal's letters: an empty family is the system's own monospace.
+  String get terminalFontFamily => _terminalFontFamily;
+  double get terminalFontSize => _terminalFontSize;
 
   bool get isInitialized => true;
 
@@ -312,8 +329,14 @@ class ThemeProvider extends ChangeNotifier {
         AppConstants.defaultNotesHeaderRegex;
     _notesOnlyInNotesChapter =
         prefs.getBool(AppConstants.notesOnlyInNotesChapterKey) ?? false;
-    _editDayInTerminal =
-        prefs.getBool(AppConstants.editDayInTerminalKey) ?? false;
+    _editInTerminal =
+        prefs.getBool(AppConstants.editInTerminalKey) ?? false;
+    _terminalCommand = prefs.getString(AppConstants.terminalCommandKey) ??
+        AppConstants.defaultTerminalCommand;
+    _terminalFontFamily =
+        prefs.getString(AppConstants.terminalFontFamilyKey) ?? '';
+    _terminalFontSize = prefs.getDouble(AppConstants.terminalFontSizeKey) ??
+        AppConstants.defaultTerminalFontSize;
 
     unawaited(_runInitSideEffects(prefs));
     Log.i('🚀 ThemeProvider: Initialization completed');
@@ -830,16 +853,39 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The spike's switch: editing a day hands the file to the machine's own
-  /// editor on a terminal, in place of the app's editor.
-  ///
-  /// It stays a preference rather than becoming a word the folder says about
-  /// itself, because it is not true of the files: it is true of this machine,
-  /// which has an editor and a terminal, where the next one may not.
-  Future<void> setEditDayInTerminal(bool value) async {
-    _editDayInTerminal = value;
+  Future<void> setEditInTerminal(bool value) async {
+    _editInTerminal = value;
     await SharedPrefsService.instance
-        .setBool(AppConstants.editDayInTerminalKey, value);
+        .setBool(AppConstants.editInTerminalKey, value);
+    notifyListeners();
+  }
+
+  /// Names the program a file is opened with. An empty command is kept as the
+  /// default rather than remembered as a way of opening nothing: a person who
+  /// clears the field is clearing a mistake, not asking for a broken app.
+  Future<void> setTerminalCommand(String value) async {
+    final command = value.trim();
+    _terminalCommand =
+        command.isEmpty ? AppConstants.defaultTerminalCommand : command;
+    await SharedPrefsService.instance
+        .setString(AppConstants.terminalCommandKey, _terminalCommand);
+    notifyListeners();
+  }
+
+  Future<void> setTerminalFontFamily(String value) async {
+    _terminalFontFamily = value.trim();
+    await SharedPrefsService.instance
+        .setString(AppConstants.terminalFontFamilyKey, _terminalFontFamily);
+    notifyListeners();
+  }
+
+  /// The size of the terminal's letters. The editor is told at the moment it
+  /// opens, so a change reaches the next one rather than disturbing a file
+  /// half-edited at another size.
+  Future<void> setTerminalFontSize(double value) async {
+    _terminalFontSize = value;
+    await SharedPrefsService.instance
+        .setDouble(AppConstants.terminalFontSizeKey, value);
     notifyListeners();
   }
 

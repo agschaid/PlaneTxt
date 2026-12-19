@@ -55,10 +55,14 @@ class MarkdownEditor extends StatefulWidget {
   /// to spare them.
   final int? revealLine;
 
-  /// Hands the file to a program on a real terminal, from a fullscreen
-  /// editor's app bar. Set only by the spike beside it, and only where a
-  /// process can be started at all: what it proves out is an editor that
-  /// stands in place of this one, so the seam is here rather than elsewhere.
+  /// Hands the file to a program on a terminal drawn inside the app, from a
+  /// fullscreen editor's app bar: the way out for someone who opened a file in
+  /// the app's editor and would rather be in the one they know. Set only where
+  /// a program can be started and this file has a path to be handed over with,
+  /// which a phone and a browser cannot answer to.
+  ///
+  /// What is pending is written before the program is started, and this editor
+  /// is replaced rather than left behind: one writer of one file at a time.
   final VoidCallback? onOpenInTerminal;
 
   const MarkdownEditor({
@@ -528,8 +532,7 @@ class MarkdownEditorState extends State<MarkdownEditor>
                   widget.onOpenInTerminal!();
                 },
                 icon: const Icon(Icons.terminal),
-                // Debug-only wording: the spike is not translated.
-                tooltip: 'Open this file in a real editor (spike)',
+                tooltip: l10n.terminalOpenTooltip,
               ),
             if (_hasChanges)
               TextButton(

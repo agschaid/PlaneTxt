@@ -3,48 +3,10 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/widget_debug_screen.dart';
 import 'package:planetxt/services/notification_service.dart';
 import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/services/storage_service.dart';
-import 'package:planetxt/widgets/terminal_spike/terminal_spike.dart';
-import 'package:provider/provider.dart';
-
-/// The spike's switch: a day opened in the machine's own editor, on a terminal
-/// drawn inside the app, rather than in the app's editor.
-///
-/// It shows where both halves exist - a folder a program can be pointed at,
-/// and a machine with an editor to point - which is why it says nothing about
-/// the folder behind an Android document tree, where no path exists to hand
-/// over. Debug builds ask for it; see the gate beside it in the preferences.
-class TerminalEditorTile extends StatelessWidget {
-  /// Whether a switch here would be a promise this build can keep.
-  static bool get isPossible =>
-      terminalEditorAvailable &&
-      terminalRootOf(StorageService().store) != null;
-
-  const TerminalEditorTile({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    // Named the way the editor itself will be found, so the program on offer
-    // is recognisable. Debug-only wording: the spike is not translated.
-    final program = Platform.environment['VISUAL'] ??
-        Platform.environment['EDITOR'] ??
-        'vim';
-    return Consumer<ThemeProvider>(
-      builder: (context, theme, _) => SwitchListTile(
-        secondary: const Icon(Icons.terminal),
-        title: const Text('Edit days in a real editor'),
-        subtitle: Text('$program takes the place of the app\'s editor and '
-            'writes the day when told; the app reads it back.'),
-        value: theme.editDayInTerminal,
-        onChanged: theme.setEditDayInTerminal,
-      ),
-    );
-  }
-}
 
 class WidgetHealthTile extends StatelessWidget {
   const WidgetHealthTile({super.key});

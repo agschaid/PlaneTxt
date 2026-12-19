@@ -42,8 +42,15 @@ void main() {
   /// tab that has read the file says what is in it on its first frame.
   Future<void> pumpBacklog(WidgetTester tester) async {
     await tester.runAsync(() => provider.refresh());
-    await tester.pumpWidget(ChangeNotifierProvider<BacklogProvider>.value(
-      value: provider,
+    // The settings underneath the tab, as in the app: among them, which
+    // program opens the file when the pile's door is opened.
+    SharedPreferences.setMockInitialValues({});
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<BacklogProvider>.value(value: provider),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
       child: const MaterialApp(home: Scaffold(body: BacklogView())),
     ));
     await tester.pumpAndSettle();

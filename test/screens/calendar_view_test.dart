@@ -19,12 +19,16 @@ void main() {
   late Directory tempDir;
   late DailyFileProvider provider;
 
-  setUp(() {
+  setUp(() async {
     tempDir = Directory.systemTemp.createTempSync('planetxt_calendar_');
     final root = Directory('${tempDir.path}/Org')..createSync();
     Directory('${root.path}/dailies').createSync();
     final private = Directory('${tempDir.path}/private')..createSync();
     StorageService().useStoreForTesting(IoFileStore(root), private);
+    // The day's screen reads the settings - among them which program opens a
+    // file - from the device, as it does in the app.
+    SharedPreferences.setMockInitialValues({});
+    SharedPrefsService.useForTesting(await SharedPreferences.getInstance());
     provider = DailyFileProvider();
   });
 
@@ -33,8 +37,14 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  Widget calendar() => ChangeNotifierProvider<DailyFileProvider>.value(
-        value: provider,
+  // The providers the screen is opened under in the app: the days, and the
+  // settings beside them, which say what the day's chapters are and what
+  // program opens a file.
+  Widget calendar() => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<DailyFileProvider>.value(value: provider),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ],
         child: const MaterialApp(home: Scaffold(body: CalendarView())),
       );
 
@@ -275,9 +285,11 @@ void main() {
   /// week's first day is answered: the plain `MaterialApp` the tests above use
   /// carries no calendar data of a language at all, and so is no place to ask
   /// which column a month begins in.
-  Widget calendarIn({int? firstDayOfWeek}) =>
-      ChangeNotifierProvider<DailyFileProvider>.value(
-        value: provider,
+  Widget calendarIn({int? firstDayOfWeek}) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<DailyFileProvider>.value(value: provider),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ],
         child: MaterialApp(
           localizationsDelegates: [
             WeekStartLocalizationsDelegate(firstDayOfWeek: firstDayOfWeek),

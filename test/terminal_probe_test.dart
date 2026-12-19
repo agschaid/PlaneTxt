@@ -1,32 +1,29 @@
-/// The half of the terminal spike that needs no screen: a real editor on a
-/// real pseudo-terminal, drawn by the terminal core the spike renders with,
-/// and the file it leaves behind on disk.
+/// The half of the terminal editor that needs no window: a real program on a
+/// real pseudo-terminal, drawn by the terminal core the app renders with, and
+/// the file it leaves behind on disk.
 ///
-/// The spike itself is a person typing in a window, which no test can judge;
-/// this is everything beneath that - that a program starts on a pseudo-terminal
-/// from Dart, that its escape sequences arrive as a screen, that keys written
-/// to that screen reach the program and its file, and that it puts its droppings
-/// where the spike tells it to.
-///
-/// It drives the editor as the app will, with this machine's configuration,
-/// because a probe that ran a stripped editor would prove less than nothing.
+/// What is driven here is the app's own way of starting a program - the command
+/// line the preferences suggest, run by a shell, with the file and the line in
+/// the environment `TerminalLaunch` builds - because a probe that ran a
+/// stripped editor with hand-written arguments would prove less than nothing
+/// about what the app does.
 ///
 /// It steps aside where it cannot run: no pseudo-terminal on this machine (a
-/// sandbox may refuse `/dev/ptmx`), not Linux, no editor installed. A spike is
+/// sandbox may refuse `/dev/ptmx`), not Linux, no editor installed. A feature is
 /// allowed to be unprovable in some places; a failing test is not.
 library;
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:planetxt/widgets/terminal_spike/terminal_spike_io.dart';
+import 'package:planetxt/constants/app_constants.dart';
+import 'package:planetxt/widgets/terminal_editor/terminal_editor_io.dart';
 import 'package:pty2/pty2.dart';
 import 'package:xterm2/core.dart';
 
 /// The editor this probe drives, or null where there is none to drive.
-String? get _editor => ['vim', 'nvim']
-    .map(_which)
-    .firstWhere((path) => path != null, orElse: () => null);
+String? get _editor =>
+    ['vim', 'nvim'].map(_which).firstWhere((path) => path != null, orElse: () => null);
 
 String? _which(String program) {
   for (final dir in (Platform.environment['PATH'] ?? '').split(':')) {
@@ -71,7 +68,7 @@ List<String> _files(Directory dir) => dir
     .toList()
   ..sort();
 
-/// Counts what the editor has drawn, so waiting for it to settle is a matter
+/// Counts what the program has drawn, so waiting for it to settle is a matter
 /// of no more rather than of a guess at how long a screen takes.
 class _Output {
   int chunks = 0;
@@ -98,25 +95,26 @@ void main() {
   ];
 
   test(
-      'an editor on a pseudo-terminal draws a screen, and keys reach the '
-          'file', () async {
+      'the command the app suggests opens a file on a pseudo-terminal, and '
+          'keys reach it', () async {
     const typed = 'typed from the terminal';
     final folder = Directory('/tmp/opencode/terminal-probe')
       ..createSync(recursive: true);
     final file = File('${folder.path}/20261219.md')
-      ..writeAsStringSync('# 📝 Logs\n- a line the app wrote\n');
-    // Somewhere else for the swap file, which is the spike's own rule and so
-    // tested with it: the folder of the day is checked below while the editor
-    // still has the file open, because a clean exit tidies up either way.
-    final arguments =
-        editorArguments(editor!, file.path, swapDir: '${folder.path}/swap');
+      ..writeAsStringSync('# 📝 Logs\n- a line the app wrote\n- another one\n');
+    // Somewhere else for the swap file, named the way the app names it: in the
+    // environment, for the command to pick up. The folder of the day is checked
+    // below while the editor still holds the file open, because a clean exit
+    // tidies up either way.
+    final launch = TerminalLaunch(AppConstants.defaultTerminalCommand,
+        file: file.path, line: 2, swapDir: '${folder.path}/swap');
 
     final terminal = Terminal(maxLines: 2000);
     terminal.resize(80, 24, 8, 16);
     // A modern vim asks the terminal what colour its background is, and says
-    // so loudly when nothing answers. In the app the terminal view answers
-    // this itself; headless there is no view, so the probe does the same and
-    // the screen below is the screen the app would have drawn.
+    // so loudly when nothing answers. In the app the terminal view answers this
+    // itself; headless there is no view, so the probe does the same and the
+    // screen below is the screen the app would have drawn.
     terminal.onColorQuery = (code, _) => switch (code) {
           10 || 13 || 15 || 19 => 0xc0c0c0,
           11 || 14 || 16 => 0x1e1e1e,
@@ -126,17 +124,8 @@ void main() {
         };
     final output = _Output();
 
-    final pty = PseudoTerminal.start(
-      editor,
-      arguments,
-      raw: true,
-      environment: const {
-        'TERM': 'xterm-256color',
-        'LANG': 'C.UTF-8',
-        'HOME': '/tmp/opencode/home',
-        'PATH': '/usr/bin:/bin',
-      },
-    );
+    final pty = PseudoTerminal.start(launch.program, launch.arguments,
+        raw: true, environment: launch.environment);
     addTearDown(pty.kill);
     pty.out.listen((chunk) {
       output.add(chunk);
@@ -151,6 +140,12 @@ void main() {
     // here: vim says nothing while in normal mode, so the ruler is the tell.)
     expect(opened, contains('a line the app wrote'), reason: opened);
     expect(opened, contains('20261219.md'), reason: opened);
+    // The complaint vim makes when nothing tells it the colour of the page -
+    // which the command is asked to say, from the environment.
+    expect(opened, isNot(contains('E1568')), reason: opened);
+    // The line it was asked to open on, as the ruler spells it.
+    expect(opened, matches(RegExp(r'\b2,')),
+        reason: 'PLANETXT_LINE said 2: $opened');
     expect(_files(folder), ['20261219.md'],
         reason: 'the swap file belongs to the editor, not to the day');
 
