@@ -46,6 +46,10 @@ class ThemeProvider extends ChangeNotifier {
   String _notesHeaderRegex = AppConstants.defaultNotesHeaderRegex;
   bool _notesOnlyInNotesChapter = false;
 
+  /// The terminal spike's switch: a day opened in the machine's own editor
+  /// rather than in the app's. See its setter for what it is worth.
+  bool _editDayInTerminal = false;
+
   // The folder's own words - `conf.json` and `templates/daily.md` within
   // its config folder, `.planetxt` or plain `planetxt` at its root, read
   // when storage opens and rewritten with every settings edit. Where the
@@ -181,6 +185,10 @@ class ThemeProvider extends ChangeNotifier {
           FolderDefaults.notesOnlyInNotesChapter
       : _notesOnlyInNotesChapter;
 
+  /// Whether editing a day hands the file to the machine's own editor on a
+  /// terminal drawn inside the app, in place of the app's editor.
+  bool get editDayInTerminal => _editDayInTerminal;
+
   bool get isInitialized => true;
 
   // The shape a day is meant to have, built from the five settings that say
@@ -304,6 +312,8 @@ class ThemeProvider extends ChangeNotifier {
         AppConstants.defaultNotesHeaderRegex;
     _notesOnlyInNotesChapter =
         prefs.getBool(AppConstants.notesOnlyInNotesChapterKey) ?? false;
+    _editDayInTerminal =
+        prefs.getBool(AppConstants.editDayInTerminalKey) ?? false;
 
     unawaited(_runInitSideEffects(prefs));
     Log.i('🚀 ThemeProvider: Initialization completed');
@@ -817,6 +827,19 @@ class ThemeProvider extends ChangeNotifier {
     await _folderTell((folder) => folder.copyWith(
         notesOnlyInNotesChapter:
             value == FolderDefaults.notesOnlyInNotesChapter ? null : value));
+    notifyListeners();
+  }
+
+  /// The spike's switch: editing a day hands the file to the machine's own
+  /// editor on a terminal, in place of the app's editor.
+  ///
+  /// It stays a preference rather than becoming a word the folder says about
+  /// itself, because it is not true of the files: it is true of this machine,
+  /// which has an editor and a terminal, where the next one may not.
+  Future<void> setEditDayInTerminal(bool value) async {
+    _editDayInTerminal = value;
+    await SharedPrefsService.instance
+        .setBool(AppConstants.editDayInTerminalKey, value);
     notifyListeners();
   }
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:planetxt/constants/app_constants.dart';
@@ -260,6 +261,15 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             const NotesChapterTile(),
           ]),
           const Divider(),
+          // The terminal spike, in the debug corner of the preferences: it
+          // offers something only some builds can keep, and says nothing where
+          // it cannot. Untranslated like the tiles beside it.
+          if (kDebugMode && TerminalEditorTile.isPossible) ...[
+            _buildSection(context, title: 'A real editor', children: [
+              const TerminalEditorTile(),
+            ]),
+            const Divider(),
+          ],
           if (Platform.isAndroid) ...[
             _buildSection(context,
                 title: l10n.prefsSectionWidgetHealth,

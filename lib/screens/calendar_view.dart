@@ -12,7 +12,6 @@ import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/search_screen.dart';
 import 'package:planetxt/screens/week_review_screen.dart';
-import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/logger.dart';
@@ -621,20 +620,52 @@ class _CalendarViewState extends State<CalendarView> {
         dailyFileProvider.saveDailyFile(context, dateString, content,
             expected: expected);
 
-    // The spike's way out: a folder the app reaches through a real path is a
-    // folder an editor can be pointed at, and a store that keeps its files
-    // behind something else - Android's document tree, or the browser's - says
-    // so by not being one. Debug builds only, because it is a question being
-    // asked, not an answer being shipped.
-    final store = StorageService().store;
-    final realPath =
-        (kDebugMode && store is IoFileStore && fresh != null &&
-                terminalEditorAvailable) //
-            ? p.join(store.root.path, fresh.path)
-            : null;
+    // Where a program could be pointed at this folder. A store that keeps its
+    // files behind something else - Android's document tree, or the browser's
+    // - says so by not being a path. Debug builds only, because the whole
+    // thing is a question being asked, not an answer being shipped.
+    final root = kDebugMode //
+        ? terminalRootOf(StorageService().store)
+        : null;
+    final terminalPossible = root != null && terminalEditorAvailable;
+    final realPath = (terminalPossible && fresh != null) //
+        ? p.join(root, fresh.path)
+        : null;
     // The navigator this editor is pushed onto, kept so the terminal can
     // *replace* the editor rather than cover it: one program writing one file.
     final nav = Navigator.of(context);
+
+    if (terminalPossible && themeProvider.editDayInTerminal) {
+      // The switch asks for the machine's editor in place of this one, so this
+      // one is never opened: no text field, no autosave, nothing of ours left
+      // alive to race a write. A day never written gets its template on disk
+      // first, so the editor opens on the day's shape rather than on an empty
+      // buffer the app would otherwise have filled.
+      if (fresh == null) {
+        try {
+          await dailyFileProvider.saveDailyFile(
+              context, dateString, themeProvider.dailyTemplate);
+        } catch (e) {
+          if (context.mounted) _showReadError(context, e);
+          return;
+        }
+      }
+      final DailyFile? onDisk;
+      try {
+        onDisk = await dailyFileProvider.ensureDailyFileLoaded(dateString);
+      } catch (e) {
+        if (context.mounted) _showReadError(context, e);
+        return;
+      }
+      final path = onDisk == null ? null : p.join(root, onDisk.path);
+      if (path == null || !context.mounted) return;
+      await nav.push(
+          MaterialPageRoute(builder: (_) => terminalEditorPage(path: path)));
+      // It wrote the file on its way out: read it again rather than wait for
+      // the folder's monitor to notice.
+      await dailyFileProvider.ensureDailyFileLoaded(dateString);
+      return;
+    }
 
     nav.push(
       MaterialPageRoute(

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:planetxt/services/file_store/file_store.dart';
+import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:pty2/pty2.dart';
 import 'package:xterm2/xterm.dart';
 
@@ -10,6 +12,16 @@ import 'package:xterm2/xterm.dart';
 /// iPhone has no answer either, and is named beside Android so that adding a
 /// platform here is a decision rather than an accident.
 bool get terminalEditorAvailable => !Platform.isAndroid && !Platform.isIOS;
+
+/// The folder of [store] as a path a program can be pointed at, or null where
+/// there is none: Android's document tree is reached through a grant rather
+/// than a path, and a file behind a URI is not a file an editor can open.
+///
+/// Nothing is answerable about a folder the app has not opened yet (`null`),
+/// and this says nothing about whether an editor exists to be pointed: that is
+/// [terminalEditorAvailable], and a caller needs both.
+String? terminalRootOf(FileStore? store) =>
+    store is IoFileStore ? store.root.path : null;
 
 /// The page holding [path] open in the person's own editor.
 Widget terminalEditorPage({required String path}) =>

@@ -119,6 +119,11 @@ class AppConstants {
   static const String notesOnlyInNotesChapterKey =
       'notes_only_in_notes_chapter';
 
+  /// The spike's switch: editing a day hands the file to the machine's own
+  /// editor on a terminal, instead of opening the app's. Desktop builds only,
+  /// and debug ones, which is why nothing but [AppConstants] knows this name.
+  static const String editDayInTerminalKey = 'edit_day_in_terminal';
+
   // Widget data keys
   static const String widgetDailyContentKey = 'widget_daily_content';
   static const String widgetDateKey = 'widget_date';
