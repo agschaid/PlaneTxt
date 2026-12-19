@@ -529,3 +529,144 @@ The test worth having is agreement: the same stdin through the script and throug
 `planetxt-cli`, on the same copy of a folder, byte for byte. Two readers of one
 format that disagree is the failure this whole file has been about, and here there
 would be no shared core left to settle it.
+
+## Note creation that works the way `:e` does
+
+Asked for on 2026-12-19, not started.
+
+neoVim creates a file with one gesture: type where it should go, press Enter,
+and you are in it. Here it is a form: the notes' `+` opens `_AddNoteDialog`
+(`notes_view.dart:440`), two fields for name and folder, and a *Create* button
+that waits to be pressed; a name already taken is a red error under the field.
+
+The jot: one prompt, Enter, and the note exists and is open.
+
+  * typed text is a *path* (`ideas/2026/winter`), folders grown along it,
+    `sanitizeNoteFolder` still the one gate - check what `NoteRepository.create`
+    does about missing parents before promising it;
+  * a name that is taken opens that note rather than answering in red, which is
+    what typing the same note twice means;
+  * the notes' search field (`notes_view.dart:59`) answering Enter with *create
+    this* is the interesting version and the risky one: a person mid-search
+    presses Enter to see whether anything matches. Either say what tells the two
+    apart, or keep a separate prompt.
+
+## Keyboard-driven handling on desktop
+
+Asked for on 2026-12-19, not started.
+
+Nothing in `lib/` listens for a key: no `Shortcuts`, no `Callbacks<…>`, no
+`LogicalKeyboardKey`. Every affordance is a tap. The right click landed on
+2026-12-19, so the pointer's half is there; the keys' half is not.
+
+In the order things get in the way:
+
+  * `autofocus: true` appears once in the app, on the search screen's field
+    (`search_screen.dart:43`). Opening the notes, the day's quick-add or the
+    pile's capture and reaching for the mouse to put a cursor anywhere is the
+    most ordinary form of this.
+  * Enter presses the dialog's filled button, Escape its cancel - the backlog's
+    field does the first by hand (`onSubmitted`), nothing else does either.
+  * a day's rows: opened by a double tap, toggled by a tap, asked about by a
+    long press or a right click, none of it reachable by key.
+  * traversal: every tab is mounted at once (`main_screen.dart:416`), so a Tab
+    key walks a tree that is mostly hidden. Say which tab is in the chain.
+  * then a palette or a mnemonic layer, whose verbs mostly exist already on the
+    providers (`hideTodo`, `postponeTodo`, `insertQuickAdd`); what it must add is
+    *which* row, which is what a pointer is holding when it taps.
+
+## Quick-add for the backlog
+
+Asked for on 2026-12-19, not started.
+
+The pile has a capture button (`backlog_view.dart:142`): one field, the text
+appended to the end of the file as it stands (`BacklogProvider.append`,
+`backlog_provider.dart:185`), the dialogue closed with the answer. The second
+line means the button again.
+
+Borrow what the day's quick-add (`quick_add_modal.dart`) is: it stays open, so a
+person with three things to note says three things; it stamps the hour where the
+line needs one; it says what went in.
+
+  * Enter adds, and something else breaks a line - which is a format question,
+    not only a keystroke: five loose lines in the pile are five ideas, one line
+    with an indented body is one, and `BacklogLine` reads the second.
+  * marks (`- [ ]`, `- !`, `- &`) may be chosen beside the text, and then must be
+    written as marks: `append` adds no prefix at all, so what is typed is what
+    the parser reads back.
+  * reachable without opening the pile's tab - which is the next entry.
+
+## Start-ups that arrive somewhere specific
+
+Asked for on 2026-12-19, not started.
+
+Launching lands on the calendar whatever was meant. The ask is to start *at* a
+thing, as a verb rather than a screen:
+
+  * the day's quick-add, open and focused;
+  * the notes, cursor already in the search field;
+  * the pile's quick-add, open and focused.
+
+Half of it exists. A share already opens `QuickAddModal` at start-up with the
+shared text in it (`intent_handler_service.dart:168`), and `MainScreen` can
+already move tabs (`_navigateToDate`, over an `IndexedStack` that is mounted
+from the start): the target is built, the asking is new.
+
+  * hold the request until storage is open, and spend it once. An intent already
+    waits for `_performIncrementalRefresh()` (`main_screen.dart:88`) for this
+    reason; a start-up request polled or retried on resume is how a quick-add
+    dialogue turns up a second time when the window is refocused.
+  * Android: launcher shortcuts with an `android:shortcutId`, read at start-up by
+    the channel that already answers `getSharedText`; the manifest already
+    answers `SEND` and `VIEW`.
+  * Desktop: arguments (`--quick-add`, `--search`, `--backlog-add`), read in
+    `main.dart` before the first frame, which makes a `.desktop` entry or a
+    window-manager keybinding an icon per verb. Decide what a second launch while
+    a window is open does: a second process is a second writer of the same days,
+    so it should ask the first window to do the verb.
+  * One named thing held on a provider - `enum StartUpRequest { quickAdd,
+    noteSearch, backlogAdd }` - rather than a per-platform string read in three
+    places; the fourth verb should be a value, not a mechanism.
+
+## Three more meanings for a todo: doing, important, blocked
+
+Asked for on 2026-12-19, not started.
+
+A todo is one of two things. `- [ ]` and `- [x]` are the whole vocabulary, and
+the parser's own regexes admit only a space or an `x` in the box
+(`markdown_parser.dart`: `todoLine`, `doneTodoLine`), so a line whose box holds
+anything else is not a todo at all - it shows nowhere. What is wanted is three
+further meanings a line can carry: **doing right now**, **very important**, and
+**blocked / waiting for something**.
+
+The format decides everything else, so it is the thing to settle first:
+
+  * **a state in the box** (`[>]` doing, `[!]` important, `[-]` blocked - the
+    vim-ish reading): one mark per line, cheap to type, and it means the parser
+    and every writer must agree the day before the UI can show it.
+    `DailyContentHelper.setTodoDone` writes `[ ]`/`[x]` today; it must not erase a
+    state it does not understand.
+  * **a marker in the text** (`- [ ] ! call the bank`, or a `#blocked` tag): the
+    box keeps meaning done and nothing existing changes, and the parser reads a
+    prefix rather than a box - but then the marker is part of the todo's text for
+    the cli, the home-screen widget and the week review unless each is told.
+  * **one status or three flags**: *doing*, *important* and *blocked* are not one
+    axis - a line can be important and blocked at once, and probably cannot be
+    doing two things. Answering this wrong is the difference between an enum and
+    a set, and it is a format question, not a UI one.
+  * **where it shows**: the day's row (a colour, a glyph, an icon where the
+    checkbox is), the week review's done/undone split, the home-screen widget's
+    few lines, and the pile's rows - whose menu already carries four things
+    (mark as todo, schedule, find, remove), so a fifth verb there is a real
+    crowding question, asked of the one place these lines live before a day
+    holds them.
+  * **what the app does with it**: a *doing* thing at the top of the day, a
+    *blocked* one out of the way of the plain todos, an *important* one counted
+    by the widget - the meanings earn their place in what changes about the
+    screen, and a mark that changes nothing is a mark that will not be typed
+    twice.
+
+Whatever is chosen wants a word in the core's format documentation and in the
+cli, which reads the same lines by the same core and lists a day by its parts:
+the days are written by more than the app, and a shape only the app knows is a
+shape a shell cannot write.
