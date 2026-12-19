@@ -3,13 +3,17 @@
 /// and the file it leaves behind on disk.
 ///
 /// The spike itself is a person typing in a window, which no test can judge;
-/// this is everything beneath that - that a program can be started on a
-/// pseudo-terminal from Dart, that its escape sequences arrive as a screen,
-/// and that keys written to the terminal reach the program and its file.
+/// this is everything beneath that - that a program starts on a pseudo-terminal
+/// from Dart, that its escape sequences arrive as a screen, that keys written
+/// to that screen reach the program and its file, and that it puts its droppings
+/// where the spike tells it to.
 ///
-/// It steps aside wherever it cannot run: no pseudo-terminals on this machine
-/// (a sandbox may refuse `/dev/ptmx`), not Linux, no editor installed. A spike
-/// is allowed to be unprovable in some places; a failing test is not.
+/// It drives the editor as the app will, with this machine's configuration,
+/// because a probe that ran a stripped editor would prove less than nothing.
+///
+/// It steps aside where it cannot run: no pseudo-terminal on this machine (a
+/// sandbox may refuse `/dev/ptmx`), not Linux, no editor installed. A spike is
+/// allowed to be unprovable in some places; a failing test is not.
 library;
 
 import 'dart:io';
@@ -20,8 +24,9 @@ import 'package:pty2/pty2.dart';
 import 'package:xterm2/core.dart';
 
 /// The editor this probe drives, or null where there is none to drive.
-String? get _editor =>
-    ['vim', 'nvim'].map(_which).firstWhere((p) => p != null, orElse: () => null);
+String? get _editor => ['vim', 'nvim']
+    .map(_which)
+    .firstWhere((path) => path != null, orElse: () => null);
 
 String? _which(String program) {
   for (final dir in (Platform.environment['PATH'] ?? '').split(':')) {
@@ -56,6 +61,16 @@ String _screen(Terminal terminal) {
   return lines.join('\n');
 }
 
+/// The names of the files of [dir], which is how "nothing else was left here"
+/// gets said: a folder of the days holds the days, and no one wants a `.swp`
+/// among them.
+List<String> _files(Directory dir) => dir
+    .listSync()
+    .whereType<File>()
+    .map((file) => file.uri.pathSegments.last)
+    .toList()
+  ..sort();
+
 /// Counts what the editor has drawn, so waiting for it to settle is a matter
 /// of no more rather than of a guess at how long a screen takes.
 class _Output {
@@ -85,15 +100,30 @@ void main() {
   test(
       'an editor on a pseudo-terminal draws a screen, and keys reach the '
           'file', () async {
-    final dir = Directory('/tmp/opencode/terminal-probe')
+    const typed = 'typed from the terminal';
+    final folder = Directory('/tmp/opencode/terminal-probe')
       ..createSync(recursive: true);
-    final file = File('${dir.path}/20261219.md')
+    final file = File('${folder.path}/20261219.md')
       ..writeAsStringSync('# 📝 Logs\n- a line the app wrote\n');
-    // The spike's own rule, tested with it: no swap file in the folder.
-    final arguments = editorArguments(editor!, file.path, swapDir: dir.path);
+    // Somewhere else for the swap file, which is the spike's own rule and so
+    // tested with it: the folder of the day is checked below while the editor
+    // still has the file open, because a clean exit tidies up either way.
+    final arguments =
+        editorArguments(editor!, file.path, swapDir: '${folder.path}/swap');
 
     final terminal = Terminal(maxLines: 2000);
     terminal.resize(80, 24, 8, 16);
+    // A modern vim asks the terminal what colour its background is, and says
+    // so loudly when nothing answers. In the app the terminal view answers
+    // this itself; headless there is no view, so the probe does the same and
+    // the screen below is the screen the app would have drawn.
+    terminal.onColorQuery = (code, _) => switch (code) {
+          10 || 13 || 15 || 19 => 0xc0c0c0,
+          11 || 14 || 16 => 0x1e1e1e,
+          12 || 18 => 0xaeafad,
+          17 => 0x4b4b4b,
+          _ => null,
+        };
     final output = _Output();
 
     final pty = PseudoTerminal.start(
@@ -114,24 +144,27 @@ void main() {
     });
 
     await output.settled();
-    final screen = _screen(terminal);
+    final opened = _screen(terminal);
 
-    // The file's own words, and the editor's own notice of what mode it is in:
-    // proof that the escape sequences were understood, not merely stored.
-    expect(screen, contains('a line the app wrote'), reason: screen);
-    expect(screen, contains('NORMAL'), reason: screen);
+    // The file's own words on the grid: proof that the escape sequences were
+    // understood, not merely stored. (What mode the editor is in is no use
+    // here: vim says nothing while in normal mode, so the ruler is the tell.)
+    expect(opened, contains('a line the app wrote'), reason: opened);
+    expect(opened, contains('20261219.md'), reason: opened);
+    expect(_files(folder), ['20261219.md'],
+        reason: 'the swap file belongs to the editor, not to the day');
 
-    // And the way back: keys in, a written file out, which is all the app
-    // asks of the editor it holds on screen.
-    pty.write('oappended from the terminal\r');
+    // And the way back: a keystroke becomes a screen, and a written file.
+    pty.write('i$typed\r');
     await output.settled();
+    final whileTyping = _screen(terminal);
+    expect(whileTyping, contains(typed), reason: whileTyping);
+
     pty.write('\x1b:wq\r');
     await pty.exitCode.timeout(const Duration(seconds: 25));
 
-    expect(file.readAsStringSync(), contains('appended from the terminal'));
-    // Vim leaves its swap file where it was told to, and nowhere else.
-    expect(dir.listSync().whereType<File>().map((f) => f.path.split('/').last),
-        containsAll(['20261219.md']));
+    expect(file.readAsStringSync(), contains(typed));
+    expect(_files(folder), ['20261219.md']);
   },
       skip: whatIsMissing.isEmpty ? false : whatIsMissing.join(', '),
       timeout: const Timeout(Duration(seconds: 120)));
