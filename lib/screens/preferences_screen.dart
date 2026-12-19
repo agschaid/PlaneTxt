@@ -261,10 +261,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             const NotesChapterTile(),
           ]),
           const Divider(),
-          // A section that speaks only where a file can be handed to a program
-          // of the machine's own: a folder reached by a path, and a terminal to
-          // run one in. Elsewhere it says nothing at all.
-          if (TerminalEditorSection.isPossible) ...[
+          // Where a program can be run at all. Not where one could be handed
+          // this folder just now - see [TerminalEditorSection.isShown] for why
+          // that question is not asked on this page.
+          if (TerminalEditorSection.isShown) ...[
             _buildSection(
                 context,
                 title: l10n.prefsSectionTerminal,

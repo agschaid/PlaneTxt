@@ -8,14 +8,26 @@ import 'package:provider/provider.dart';
 /// The settings of the terminal editor: whether a file is opened there at all,
 /// what program is run when it is, and what letters it is drawn in.
 ///
-/// The section shows itself only where both halves exist - a folder that is a
-/// folder, and a machine with a terminal to run a program in - which is why a
-/// phone sees no mention of it. The command is one for every kind of file: the
-/// same program is a good editor of a day and of a note, and someone who wants
-/// a different one for each has a shell to say it with.
+/// The command is one for every kind of file: the same program is a good editor
+/// of a day and of a note, and someone who wants a different one for each has a
+/// shell to say it with.
 class TerminalEditorSection extends StatelessWidget {
-  /// Whether there is anywhere for these settings to be true.
-  static bool get isPossible => terminalEditorPossible;
+  /// Whether these settings can mean anything on this kind of machine, which is
+  /// the only question about showing them that is safe to ask here.
+  ///
+  /// What is *not* asked is whether a folder is open to hand a file over. The
+  /// page holding this section is a tab in an `IndexedStack`, so it is built at
+  /// startup, and storage opens after the first frame: asked, the question would
+  /// answer nothing, nothing would tell this page that a folder had arrived, and
+  /// the section would be missing for the rest of the session although a day
+  /// opens in the terminal perfectly well - measured, and reported as there being
+  /// no setting at all. A folder of a desktop is a folder by the time anyone gets
+  /// to use the switch, and the question is asked again, correctly, at the one
+  /// moment it decides anything: when a file is opened.
+  ///
+  /// A phone and a browser still see no mention of any of it, because that answer
+  /// cannot go stale: it is the build, not the moment.
+  static bool get isShown => terminalEditorAvailable;
 
   const TerminalEditorSection({super.key});
 
