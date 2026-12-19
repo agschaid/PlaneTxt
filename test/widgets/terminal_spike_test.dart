@@ -10,7 +10,9 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/services/file_store/file_store.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
-import 'package:planetxt/widgets/terminal_spike/terminal_spike.dart';
+// The io side directly: this is about what a real machine does, and the stub
+// beside it has nothing to answer.
+import 'package:planetxt/widgets/terminal_spike/terminal_spike_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A folder reached through a grant rather than a path, which is what Android
@@ -31,6 +33,30 @@ void main() {
 
     test('a folder the app has not opened answers nothing', () {
       expect(terminalRootOf(null), isNull);
+    });
+  });
+
+  group('what the editor is told', () {
+    test('the colour of the page is said, not left to be asked', () {
+      // A vim whose 'background' was never set queries the terminal for it and
+      // writes E1568 into the buffer when the answer is not there in time, so
+      // the app says what its own page is coloured as.
+      expect(
+          editorArguments('vim', '/dailies/20261219.md', background: 'dark'),
+          containsAllInOrder(['--cmd', 'set background=dark']));
+    });
+
+    test('nothing is said when the colour is not known', () {
+      final arguments = editorArguments('vim', '/dailies/20261219.md');
+      expect(arguments, isNot(contains('set background=dark')));
+      expect(arguments.last, '/dailies/20261219.md');
+    });
+
+    test('an editor that is not vim gets the file and nothing else', () {
+      // The one convention every editor on a Unix knows; the rest of these
+      // arguments are conversations with vim.
+      expect(editorArguments('emacs', '/dailies/20261219.md'),
+        ['/dailies/20261219.md']);
     });
   });
 
