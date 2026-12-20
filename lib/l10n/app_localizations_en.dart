@@ -593,7 +593,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageBacklogDefaultButton => 'Use the days\' folder';
 
   @override
-  String get notesSearchHint => 'Search notes...';
+  String get notesSearchHint => 'Search, or type a name and press Enter';
 
   @override
   String get notesAddButton => 'Add Note';
@@ -609,6 +609,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesNoneFoundHint => 'Try a different search term';
+
+  @override
+  String notesPromptCreate(String path) {
+    return 'Create $path';
+  }
+
+  @override
+  String notesPromptOpen(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String notesPromptCreated(String path) {
+    return 'Created $path';
+  }
+
+  @override
+  String notesPromptNotEmpty(String name) {
+    return '\"$name\" has something in it, so it stays';
+  }
 
   @override
   String notesCopiedToClipboard(String name) {
@@ -641,6 +661,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String notesDeleteConfirm(String name) {
     return 'Are you sure you want to delete \"$name\"?';
+  }
+
+  @override
+  String notesDeleteFailed(String error) {
+    return 'Could not delete: $error';
   }
 
   @override

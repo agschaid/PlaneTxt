@@ -10,6 +10,7 @@ import 'package:planetxt/services/intent_handler_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
 import 'package:planetxt/utils/note_names.dart';
+import 'package:planetxt/utils/search.dart';
 import 'package:planetxt/widgets/note_editor.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
 import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
@@ -27,6 +28,11 @@ class _NotesViewState extends State<NotesView> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
+  /// A prompt already at work: Enter pressed twice, or a row tapped while its
+  /// own write is on its way, must not make two files or answer itself with a
+  /// name already taken.
+  bool _promptRunning = false;
+
   /// Folders shown unfolded; every folder starts folded.
   final Set<String> _openFolders = {};
 
@@ -42,7 +48,15 @@ class _NotesViewState extends State<NotesView> {
     return Consumer<NoteFileProvider>(
       builder: (context, noteFileProvider, child) {
         final filteredNotes = _filterNotes(noteFileProvider.noteFiles);
-        final entries = _listEntries(filteredNotes);
+        // The prompt's row leads the list rather than trailing it: it is what
+        // Enter in the field above will do, and a person weighing that against a
+        // row already showing should not have to scroll to find out which of the
+        // two the key is armed with.
+        final prompt = _promptFor(noteFileProvider);
+        final entries = [
+          if (prompt != null) prompt,
+          ..._listEntries(filteredNotes),
+        ];
 
         // The list and its button share a box rather than a column: an
         // in-flow button costs the list a strip of its own height at the
@@ -81,12 +95,17 @@ class _NotesViewState extends State<NotesView> {
                         _searchQuery = value;
                       });
                     },
+                    // The field is a prompt as well as a filter, and this is the
+                    // one gesture that says so: Enter does what the row leading
+                    // the list says, which is open the note this text *is* or
+                    // write the one it names. See [_promptFor].
+                    onSubmitted: (_) => _runPrompt(),
                   ),
                 ),
 
                 // Notes list
                 Expanded(
-                  child: filteredNotes.isEmpty
+                  child: entries.isEmpty
                       ? _buildEmptyState()
                       : ListView.builder(
                               // The bottom is the button's height and its two
@@ -96,6 +115,12 @@ class _NotesViewState extends State<NotesView> {
                           itemCount: entries.length,
                           itemBuilder: (context, index) {
                             final entry = entries[index];
+                            if (entry is _Prompt) {
+                              return _PromptRow(
+                                prompt: entry,
+                                onTap: _runPrompt,
+                              );
+                            }
                             if (entry is _FolderEntry) {
                               return _FolderHeader(
                                 folder: entry.folder,
@@ -207,10 +232,12 @@ class _NotesViewState extends State<NotesView> {
     if (_searchQuery.isEmpty) return notes;
 
     return notes.where((note) {
-      return note.displayName
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()) ||
-          note.content.toLowerCase().contains(_searchQuery.toLowerCase());
+      // The words a note is called - its name and its file's stem, which is
+      // what the search screen hits by too - or a line of its text. Asking the
+      // stem as well is what keeps this field from offering to create a note
+      // that another of its screens can find.
+      return noteIsCalledBy(note, _searchQuery) ||
+          foldForSearch(note.content).contains(foldForSearch(_searchQuery));
     }).toList();
   }
 
@@ -223,6 +250,132 @@ class _NotesViewState extends State<NotesView> {
   }
 
   Future<void> _openNote(NoteFile note) => openNoteEditor(context, note);
+
+  /// What the field's Enter would do, which the row leading the list says in
+  /// words: [PromptPath] opens when a note *is* what was typed, and writes when
+  /// the text only names a note that is not there yet. `null` - and so no row -
+  /// when the field is empty, or holds a leaf nothing can be named from.
+  ///
+  /// The path is spelled with what the last scan heard the folder say: a
+  /// preview belongs beside notes of that same scan; the act itself reads the
+  /// words again, as anything about to write must.
+  _Prompt? _promptFor(NoteFileProvider provider) {
+    final text = _searchQuery.trim();
+    if (text.isEmpty) return null;
+    final path = promptPath(text, provider.naming);
+    final matches = notesNamedExactly(provider.noteFiles,
+        words: _promptWords(text, path),
+        path: path != null && path.namesFolder ? path.relativePath : null);
+    if (matches.isNotEmpty) return _Prompt.open(matches.first);
+    return path == null ? null : _Prompt.create(path);
+  }
+
+  /// The words a typed line asks a note to answer to: the leaf as it was typed,
+  /// and as the folder's words would write it. Both, because a folder that reads
+  /// an underscore shows *winter plans* and holds `winter_plans`, and the word a
+  /// person has in their head is whichever one a shell or a sync tool last
+  /// showed them.
+  List<String> _promptWords(String text, PromptPath? path) => [
+        text.split(RegExp(r'[/\\]')).last.trim(),
+        if (path != null) path.name,
+      ];
+
+  /// The prompt: Enter in the field, or a tap of the row that says what Enter
+  /// means. One gesture, the note opened that answers to the words, the note
+  /// written first that does not - neoVim's `:e` with its file name taken from
+  /// a search box instead of a command line.
+  Future<void> _runPrompt() async {
+    if (_promptRunning) return;
+    final text = _searchQuery.trim();
+    if (text.isEmpty) return;
+    _promptRunning = true;
+    // The snack bar and its words are taken from here, before anything is
+    // awaited: by the time the note is written and read again this screen may
+    // be behind an editor, and [context] with it.
+    final provider = context.read<NoteFileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    try {
+      final path = promptPath(text, await provider.noteNaming());
+      final matches = notesNamedExactly(provider.noteFiles,
+          words: _promptWords(text, path),
+          path: path != null && path.namesFolder ? path.relativePath : null);
+      if (matches.isNotEmpty) {
+        _clearSearch();
+        await _openNote(matches.first);
+        return;
+      }
+      // A leaf that names nothing - symbols, an extension of another program's
+      // - leaves a search and nothing else to do with it.
+      if (path == null) return;
+
+      final NoteFile created;
+      try {
+        created = await provider.createNoteFile(path.relativePath);
+      } on FileAlreadyExistsException {
+        // The list did not know it and the folder does: another device, or a
+        // sync tool that filled the pile while the app slept. What is there
+        // stays; the note the list cannot show is no note to open.
+        messenger.showSnackBar(
+            SnackBar(content: Text(l10n.notesAlreadyExists)));
+        return;
+      }
+      _clearSearch();
+      // Said when the note is closed again, which is the moment a person knows
+      // whether the file they made was wanted: where it went is worth reading
+      // once the writing is done, and the Undo is no use behind an editor.
+      await _openNote(created);
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.notesPromptCreated(created.relativePath)),
+        action: SnackBarAction(
+          label: l10n.commonUndo,
+          onPressed: () => _undoCreatedNote(created),
+        ),
+      ));
+    } finally {
+      _promptRunning = false;
+    }
+  }
+
+  /// The Undo of a prompt's create. An empty note comes back out of the folder,
+  /// which is the mistaken Enter unmade; a note with anything in it is a note
+  /// that was wanted, and stays whatever the snack bar offering to remove it
+  /// said. Folders grown along the way are left standing: an empty folder is
+  /// nothing's mistake to undo, and deleting a directory on a dare is not this
+  /// app's habit.
+  Future<void> _undoCreatedNote(NoteFile created) async {
+    final provider = context.read<NoteFileProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final NoteFile? fresh;
+    try {
+      fresh = await provider.reloadNote(created.relativePath);
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.notesUnreadable(created.displayName))));
+      return;
+    }
+    if (fresh == null) return; // gone already, which is the answer asked for
+    if (fresh.content.trim().isNotEmpty) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(l10n.notesPromptNotEmpty(fresh.displayName))));
+      return;
+    }
+    try {
+      await provider.deleteNoteFile(fresh);
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.notesDeleteFailed(e.toString()))));
+    }
+  }
+
+  /// The field emptied, which is what Enter means: a search left is a list
+  /// showing one note, and a note just written or read is worth finding in the
+  /// list as it stands, where the newest of it sorts to the top.
+  void _clearSearch() {
+    _searchController.clear();
+    if (mounted) setState(() => _searchQuery = '');
+  }
 
   Future<void> _shareNote(NoteFile note) => shareNote(context, note);
 
@@ -304,6 +457,10 @@ Future<void> shareNote(BuildContext context, NoteFile note) async {
 /// [PlainNoteView] - from what is on disk. [context] must stay
 /// mounted while the note is read (a screen, not a dialog).
 ///
+/// The future is the closing as much as the opening: it is done when the note
+/// put down again, which is what a caller wanting to say something about the note
+/// once it has been read - the prompt's *created, undo?* - has to wait for.
+///
 Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   // Captured up front: the editor saves once more while it is being
   // disposed, when the route's own context can no longer look it up.
@@ -335,7 +492,7 @@ Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
   if (opened.plain) {
     // A text file the folder asked for: read as it stands, never edited,
     // so no editor - and no markdown rendering - opens on it.
-    Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (context) => PlainNoteView(
         note: opened,
         onShare: () => shareNote(context, opened),
@@ -362,7 +519,7 @@ Future<void> openNoteEditor(BuildContext context, NoteFile note) async {
     return;
   }
 
-  Navigator.of(context).push(
+  await nav.push(
     MaterialPageRoute(
       // Rebuilt with the note's latest known content, so the editor can
       // reload after an external change.
@@ -437,6 +594,62 @@ class _FolderHeader extends StatelessWidget {
   }
 }
 
+/// What Enter in the notes' search field would do, and so what the row leading
+/// the list says: [opens] the note that already answers to the words, or writes
+/// the one at [path] that does not.
+///
+/// The answer is on screen in words because one keystroke is being asked to open
+/// a note and to make a file, and a person who presses Enter to see whether
+/// anything matches is entitled to know which of the two they are pressing.
+class _Prompt {
+  final NoteFile? opens;
+  final PromptPath? path;
+
+  const _Prompt.open(NoteFile this.opens) : path = null;
+  const _Prompt.create(PromptPath this.path) : opens = null;
+}
+
+/// The row that says it. Tapping it is the same act as Enter, which is the
+/// point: the finger and the mouse get the prompt too, and neither of them has
+/// a key to press.
+class _PromptRow extends StatelessWidget {
+  final _Prompt prompt;
+  final VoidCallback onTap;
+
+  const _PromptRow({required this.prompt, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final opens = prompt.opens;
+    // A path on both sides of the verb, because a path is what was typed: the
+    // row says *create ideas/winter.md* rather than promising a word and
+    // delivering one spelled as the folder's words happen to spell it.
+    final label = opens != null
+        ? l10n.notesPromptOpen(_listedName(opens))
+        : l10n.notesPromptCreate(prompt.path!.relativePath);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(
+        opens != null ? Icons.open_in_new : Icons.note_add_outlined,
+        color: theme.colorScheme.primary,
+      ),
+      title: Text(label,
+          style: theme.textTheme.titleSmall
+              ?.copyWith(color: theme.colorScheme.primary)),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A note as the prompt names it: its path with the `.md` the app adds anyway
+/// taken back off, and the extension a read-only text file is looked up by left
+/// on.
+String _listedName(NoteFile note) => note.plain
+    ? note.relativePath
+    : withoutMarkdownExtension(note.relativePath);
+
 class _AddNoteDialog extends StatefulWidget {
   @override
   State<_AddNoteDialog> createState() => _AddNoteDialogState();
@@ -504,7 +717,11 @@ class _AddNoteDialogState extends State<_AddNoteDialog> {
     // a folder that keeps its spaces on disk - and the folder typed with it,
     // being created by the same act - come out with them.
     final naming = await provider.noteNaming();
-    final name = sanitizeNoteName(_nameController.text, naming);
+    // A `.md` typed into a name field is the extension the app adds anyway: the
+    // note asked for is *todo*, not the *todomd* a name-cleaning that drops dots
+    // would make of it. The same gate the prompt's leaf goes through.
+    final name = sanitizeNoteName(
+        withoutMarkdownExtension(_nameController.text.trim()), naming);
     if (name.isEmpty) return;
 
     final folder = sanitizeNoteFolder(_folderController.text, naming);

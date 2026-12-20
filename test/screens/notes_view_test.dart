@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,7 +11,9 @@ import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
+import 'package:planetxt/widgets/note_editor.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
+import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -86,6 +89,26 @@ void main() {
     }
   }
 
+  /// [note] opened as a tap opens it, on a real clock: the opener reads the file
+  /// from disk, which the fake one never lets finish. The opening is left in
+  /// flight, since [openNoteEditor]'s future is the note's *closing* and a test
+  /// that only wants the note open has no business waiting for somebody else to
+  /// put it down; the turns are given until the route is up instead.
+  Future<void> openOnRealClock(WidgetTester tester, NoteFile note) async {
+    final context = tester.element(find.byType(NotesView));
+    for (var turn = 0; turn < 40; turn++) {
+      await tester.runAsync(() async {
+        if (turn == 0) unawaited(openNoteEditor(context, note));
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      });
+      await tester.pump(const Duration(milliseconds: 10));
+      if (find.byType(NoteEditor).evaluate().isNotEmpty ||
+          find.byType(PlainNoteView).evaluate().isNotEmpty) {
+        return;
+      }
+    }
+  }
+
   testWidgets('folders start folded and unfold on a tap', (tester) async {
     await pumpNotes(tester);
 
@@ -150,11 +173,12 @@ void main() {
 
     // The opener re-reads the file from disk - real IO - so the whole
     // open runs outside the test's fake clock, as a tap would on a
-    // device.
-    final context = tester.element(find.byType(NotesView));
+    // device. [openNoteEditor]'s future is the note's *closing* now, which a
+    // test that only wants it open leaves in flight: the real clock gets turns
+    // until the route is up instead.
     final note = provider.noteFiles
         .singleWhere((n) => n.relativePath == 'old notes.txt');
-    await tester.runAsync(() => openNoteEditor(context, note));
+    await openOnRealClock(tester, note);
     await tester.pumpAndSettle();
 
     expect(find.byType(PlainNoteView), findsOneWidget);
@@ -447,6 +471,233 @@ void main() {
       await add(tester, 'winter plans', 'My Projects');
 
       expect(notesFile('My_Projects/winter_plans.md').existsSync(), isTrue);
+    });
+  });
+  group('a field that opens a note or writes one', () {
+    // What Notational Velocity and `:e` both got right: the field that finds a
+    // note is the field that names one. What is typed is a path, Enter is the
+    // whole gesture, and the note that answers to the words is opened while the
+    // one that does not is written along them and opened.
+    void folderSpeaks(Map<String, Object?> notes) =>
+        File('${tempDir.path}/Org/planetxt/conf.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(jsonEncode({'notes': notes}));
+
+    /// Turns of the real clock until [asked] is true of the folder or the screen:
+    /// the prompt writes a file and then opens it, and the fake clock of a widget
+    /// test never lets either of those finish - as [pressed] and [openOnRealClock]
+    /// know on the other half of this file.
+    Future<void> turnsUntil(WidgetTester tester, bool Function() asked) async {
+      for (var turn = 0; turn < 80; turn++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 10));
+        if (asked()) return;
+      }
+      fail('the test waited for something that never happened');
+    }
+
+    /// What the field's Enter would do, as the row leading the list says it.
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pumpAndSettle();
+    }
+
+    /// Enter, pressed in the field above the list.
+    Future<void> pressEnter(WidgetTester tester) async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+
+    /// Out of the editor and back to the list, which is where a note made by the
+    /// prompt hears what became of it. Popped from the editor's own side of the
+    /// navigator, and the frames run past the two seconds a write leaves the
+    /// provider watching its own back for, so no timer is left standing.
+    Future<void> closeEditor(WidgetTester tester) async {
+      // Waiting for the editor rather than only popping it: a test that waited
+      // for the *file* to appear is a step ahead of the route being up, the
+      // write having finished before the note was read back.
+      await turnsUntil(tester, () =>
+          find.byType(NoteEditor).evaluate().isNotEmpty ||
+          find.byType(PlainNoteView).evaluate().isNotEmpty);
+      final onScreen = find.byType(NoteEditor).evaluate().isNotEmpty
+          ? find.byType(NoteEditor)
+          : find.byType(PlainNoteView);
+      Navigator.of(tester.element(onScreen)).pop();
+      await tester.pump();
+      await turnsUntil(tester,
+          () => find.byType(NoteEditor).evaluate().isEmpty &&
+              find.byType(PlainNoteView).evaluate().isEmpty);
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    /// The snack bar's Undo, pressed, and the write it asks for waited for.
+    Future<void> pressUndo(WidgetTester tester, bool Function() asked) async {
+      await tester.tap(find.text('Undo'));
+      await turnsUntil(tester, asked);
+    }
+
+    testWidgets('the row says which note Enter will open, or which it writes',
+        (tester) async {
+      await pumpNotes(tester);
+
+      // Nothing typed, nothing offered: the field is the search it was.
+      expect(find.textContaining('Create'), findsNothing);
+
+      await type(tester, 'idées/2026/hiver');
+
+      // A path, spelled out as it will be written: the folders the slashes name
+      // and the `.md` the note gets anyway, so what Enter is armed with stands
+      // on the screen rather than behind the key.
+      expect(find.text('Create idées/2026/hiver.md'), findsOneWidget);
+      expect(find.textContaining('Open'), findsNothing);
+    });
+
+    testWidgets('Enter writes the path, folders grown along it, and opens it',
+        (tester) async {
+      await pumpNotes(tester);
+      await type(tester, 'ideas/2026/winter');
+
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => find.byType(NoteEditor).evaluate().isNotEmpty);
+
+      expect(notesFile('ideas/2026/winter.md').existsSync(), isTrue);
+      // The note is where the person is: one gesture from the field to a cursor
+      // in the file, which is the whole point of the thing.
+      expect(find.byType(NoteEditor), findsOneWidget);
+
+      await closeEditor(tester);
+      // Where it went is worth saying once the reading is done, since the
+      // crossing may have spelled it otherwise than it was typed.
+      expect(find.text('Created ideas/2026/winter.md'), findsOneWidget);
+    });
+
+    testWidgets('Enter opens the note that answers to the words, and writes '
+        'nothing', (tester) async {
+      notesFile('winter_plans.md').writeAsStringSync('keep me');
+      await pumpNotes(tester);
+
+      // The word on the disk and the word the list shows are both asked, so
+      // whichever one a person has in their head opens the note.
+      await type(tester, 'winter_plans');
+      expect(find.text('Open winter_plans'), findsOneWidget);
+
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => find.byType(NoteEditor).evaluate().isNotEmpty);
+
+      expect(notesFile('winter_plans.md').readAsStringSync(), 'keep me');
+      await closeEditor(tester);
+      // The search's own filter asks the same two words, or the list would say
+      // nothing about a note its Enter is on the point of opening.
+      expect(find.text('winter plans'), findsOneWidget);
+      expect(find.textContaining('Created'), findsNothing);
+    });
+
+    testWidgets('a name typed with its extension is not made into a word',
+        (tester) async {
+      await pumpNotes(tester);
+      await type(tester, 'todo.md');
+
+      // `sanitizeNoteName` drops dots, which would make the note *todomd*: a
+      // `.md` typed at the end is the extension being named, not letters of a
+      // name - and a prompt is exactly where a person types one.
+      expect(find.text('Create todo.md'), findsOneWidget);
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => notesFile('todo.md').existsSync());
+      expect(notesFile('todomd.md').existsSync(), isFalse);
+      await closeEditor(tester);
+    });
+
+    testWidgets('a file the app does not write is opened, never created',
+        (tester) async {
+      plantPlainNote();
+      await pumpNotes(tester);
+
+      // A text file the folder only reads is named whole, extension and all; and
+      // nothing about this prompt writes one, since a note called
+      // `old notestxt.md` would promise the file its name was typed for.
+      await type(tester, 'old notes.txt');
+      expect(find.text('Open old notes.txt'), findsOneWidget);
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => find.byType(PlainNoteView).evaluate().isNotEmpty);
+      expect(notesFile('old notestxt.md').existsSync(), isFalse);
+      await closeEditor(tester);
+    });
+
+    testWidgets('a folder typed with the name says where the note goes',
+        (tester) async {
+      await pumpNotes(tester);
+
+      // `Courses` is at the top of the pile and `Travail/Courses` is a place: a
+      // path with a folder in it asks that place, so this is a second note
+      // rather than a jump to the first.
+      await type(tester, 'Travail/Courses');
+      expect(find.text('Create Travail/Courses.md'), findsOneWidget);
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => notesFile('Travail/Courses.md').existsSync());
+      expect(notesFile('Courses.md').readAsStringSync(), '- [ ] lait');
+      await closeEditor(tester);
+    });
+
+    testWidgets('the prompt spells a space as the folder says, and the folder '
+        'typed with it too', (tester) async {
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': <String>[],
+          'writing': ' '
+        }
+      });
+      await pumpNotes(tester);
+
+      await type(tester, 'My Projects/winter plans');
+      expect(find.text('Create My Projects/winter plans.md'), findsOneWidget);
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => notesFile('My Projects/winter plans.md').existsSync());
+      await closeEditor(tester);
+    });
+
+    testWidgets('an Enter taken for a search comes back out of the folder',
+        (tester) async {
+      await pumpNotes(tester);
+      await type(tester, 'ideas/2026/winter');
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => notesFile('ideas/2026/winter.md').existsSync());
+      await closeEditor(tester);
+
+      await pressUndo(
+          tester, () => !notesFile('ideas/2026/winter.md').existsSync());
+
+      // The mistaken note is gone; the folders it needed are nobody's mistake to
+      // undo, and an empty folder is not a thing to delete on a dare.
+      expect(find.text('winter'), findsNothing);
+    });
+
+    testWidgets('a note written into is not taken back', (tester) async {
+      await pumpNotes(tester);
+      await type(tester, 'winter');
+      await pressEnter(tester);
+      await turnsUntil(
+          tester, () => find.byType(NoteEditor).evaluate().isNotEmpty);
+
+      // Words first, then the change of mind: an empty file unmade is a mistake
+      // undone, a file with a sentence in it is a note that was wanted.
+      await tester.enterText(find.byType(TextField).last, 'bought the tickets');
+      await turnsUntil(
+          tester, () => notesFile('winter.md').readAsStringSync().isNotEmpty);
+      await closeEditor(tester);
+      expect(find.text('Created winter.md'), findsOneWidget);
+
+      await pressUndo(tester,
+          () => find.textContaining('has something in it').evaluate().isNotEmpty);
+
+      expect(notesFile('winter.md').readAsStringSync(), 'bought the tickets');
     });
   });
 }

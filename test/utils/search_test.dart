@@ -133,4 +133,84 @@ void main() {
     expect(searchAll('  ', dailies: [day('20261010', 'x')], notes: []),
         isEmpty);
   });
+  group('the note a prompt *is*', () {
+    // A search asks whether a note *contains* the word; a prompt has to ask
+    // whether one *is* it, because the answer decides between opening a note and
+    // writing a file beside it.
+    final notes = [
+      NoteFile(
+        path: 'notes/ideas/winter_plans.md',
+        relativePath: 'ideas/winter_plans.md',
+        content: '',
+        lastModified: DateTime(2026),
+      ),
+      NoteFile(
+        path: 'notes/Map.txt',
+        relativePath: 'Map.txt',
+        content: '',
+        lastModified: DateTime(2026),
+        plain: true,
+      ),
+    ];
+    List<String> named(Iterable<String> words, {String? path}) =>
+        notesNamedExactly(notes, words: words, path: path)
+            .map((note) => note.relativePath)
+            .toList();
+
+    test('the shown word and the word on the disk both name it', () {
+      expect(named(['winter plans']), ['ideas/winter_plans.md']);
+      expect(named(['winter_plans']), ['ideas/winter_plans.md']);
+      // Capitals and accents go the way the rest of the app's matching goes:
+      // twice the same note typed is the note opened, not a second spelling of
+      // it written down beside it.
+      expect(named(['WINTER PLANS']), ['ideas/winter_plans.md']);
+    });
+
+    test('a word inside the name is not the name', () {
+      // The difference from a search, which is the whole point: `winter` is a
+      // note nobody has called that, so a prompt asked it has a note to write.
+      expect(named(['winter']), isEmpty);
+      expect(named(['plan']), isEmpty);
+      expect(named(['']), isEmpty);
+    });
+
+    test('a text file answers to the name its own program looks it up by', () {
+      expect(named(['Map.txt']), ['Map.txt']);
+      expect(named(['map.txt']), ['Map.txt']);
+    });
+
+    test('a folder typed with the name says which place', () {
+      final words = ['winter plans', 'winter_plans'];
+      expect(named(words, path: 'ideas/winter_plans.md'),
+          ['ideas/winter_plans.md']);
+      // The same word at the top of the pile is a note that is not there yet.
+      expect(named(words, path: 'winter_plans.md'), isEmpty);
+      expect(named(words, path: 'Ideas/Winter Plans.md'), isEmpty);
+    });
+
+    test('two files reading as one word are both answers, in the list\'s order',
+        () {
+      // `reading` being what it is, `winter plans.md` and `winter_plans.md` both
+      // show as *winter plans*: the caller takes the first rather than guess,
+      // and writing a third is no answer at all.
+      final pair = [
+        NoteFile(
+          path: 'notes/winter plans.md',
+          relativePath: 'winter plans.md',
+          content: '',
+          lastModified: DateTime(2026),
+        ),
+        NoteFile(
+          path: 'notes/winter_plans.md',
+          relativePath: 'winter_plans.md',
+          content: '',
+          lastModified: DateTime(2026),
+        ),
+      ];
+      expect(
+          notesNamedExactly(pair, words: ['winter plans'])
+              .map((note) => note.relativePath),
+          ['winter plans.md', 'winter_plans.md']);
+    });
+  });
 }

@@ -481,27 +481,6 @@ The test worth having is agreement: the same stdin through the script and throug
 format that disagree is the failure this whole file has been about, and here there
 would be no shared core left to settle it.
 
-## Note creation that works the way `:e` does
-
-Asked for on 2026-12-19, not started.
-
-neoVim creates a file with one gesture: type where it should go, press Enter,
-and you are in it. Here it is a form: the notes' `+` opens `_AddNoteDialog`
-(`notes_view.dart:440`), two fields for name and folder, and a *Create* button
-that waits to be pressed; a name already taken is a red error under the field.
-
-The jot: one prompt, Enter, and the note exists and is open.
-
-  * typed text is a *path* (`ideas/2026/winter`), folders grown along it,
-    `sanitizeNoteFolder` still the one gate - check what `NoteRepository.create`
-    does about missing parents before promising it;
-  * a name that is taken opens that note rather than answering in red, which is
-    what typing the same note twice means;
-  * the notes' search field (`notes_view.dart:59`) answering Enter with *create
-    this* is the interesting version and the risky one: a person mid-search
-    presses Enter to see whether anything matches. Either say what tells the two
-    apart, or keep a separate prompt.
-
 ## Keyboard-driven handling on desktop
 
 Asked for on 2026-12-19, not started.

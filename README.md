@@ -26,7 +26,7 @@ PlaneTxt (formerly Planova) is the successor of MOrg: it replaces the calendar.t
 - **Quick add**: add an event, a todo or a log to a day without opening the editor, an event of the whole day included. A log carries the hour it was added at - not a question about which hour, the one on the clock as the line is written - so the day lists the thing it happened among its events, while the file keeps it in the Logs chapter, where a thing that happened is kept. The hour can be left off, and the line is a plain `- !` log.
 - **Search**: find any day or note from the calendar, ignoring case and accents.
 - **Week review**: what got done, what is still open, what keeps being carried over, and the week's events.
-- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete. The folder config can also admit plain text files (`*.txt`, `mindmaps/`): they list, search and open read-only and are never written in, and the three actions that touch the file rather than its text - archive, rename, delete - work on them as on any note.
+- **Notes**: a searchable list of notes grouped in folders you can fold, with share, archive, rename and delete. The field above the list is a prompt as well as a filter: type a path, press Enter, and the note that answers to it opens while the one that does not is written along that path and opened - `ideas/2026/winter` grows `ideas/2026` and puts *winter* in it. The folder config can also admit plain text files (`*.txt`, `mindmaps/`): they list, search and open read-only and are never written in, and the three actions that touch the file rather than its text - archive, rename, delete - work on them as on any note.
 - **Markdown editor**: formatting toolbar, auto-indent and todo handling. Pressing Enter after an event continues it, its `@` marker included. Enter keeps the indentation of the line it was typed on, and a space typed on the carried marker of a todo turns that marker into a body's indentation - a description under a todo is two keystrokes, and the indentation is the real Markdown one the day renders dedented. A blank line inside a body stays inside it - the delete key is what ends one.
 - **Edit in a terminal editor** (desktop): Settings can hand a day, a note or the pile open to a program of your own - vim, emacs, micro, `less`, anything that opens a file - on a real terminal drawn inside the app's window. The command is one line run by a shell, with `PLANETXT_FILE` (the file) and `PLANETXT_LINE` (the line to open on, `0` at the top) in its environment, so what you write is what you would type in a terminal of your own; `PLANETXT_BACKGROUND` and `PLANETXT_SWAPDIR` carry the colour of the app's page and a folder for a swap file, so the editor's droppings never land in the folder of the days. The app also tells a program what its terminal is instead of letting it find out by asking - an editor asks during startup, before any command line has run, and a terminal drawn inside an app answers too late for a question asked that early, which is how a day ends up with a colour error written into it. What the app suggests loads your editor's own configuration - colourscheme, mappings, plugins included - and the two things the app knows are offered as defaults your configuration overrides, not rules it obeys. The program writes the file when you tell it to and the app reads it back; the app's own editor is never open at the same time, because one file wants one writer. Until the switch is on, the same terminal is one icon away, in the app's editor's app bar. Every row of a day - an event, a todo, a log, a note - asks for the file on *its* line: a long press, or a right click, opens "Edit in the file" there, so the program starts on the line you were looking at rather than at the top of the file. The terminal's font family and size are settings. It is off by default, it is shown only where a folder is a folder and a terminal exists - not on a phone, not in a browser - and where the app's editor repairs a day's chapter headers, this one writes what it is given.
 - **Right-to-left text**: a line in Persian, Arabic or Hebrew reads right to left, even mixed with English words. The editor follows the language most of the text is written in.
@@ -144,6 +144,26 @@ not be inverses and two names may cross to one file; the app answers as it
 always has, that a note named that already exists. Rename's field holds the
 note's name rather than the stem on disk, so what a person edits is the word the
 list shows them.
+
+The field above the notes list is a prompt as well as a filter, one gesture for
+finding a note and for making one. What is typed filters the list as it always
+did, and the row that leads the list says in words what Enter would do. A note
+that *is* what was typed - the name the folder shows or the stem on disk, either
+read ignoring case and accents - opens on Enter and nothing is written. Anything
+else names a note that is not there yet: Enter writes it where the words say,
+`ideas/2026/winter` being the note *winter* in `ideas/2026`, the folders grown
+along the path, and you are in the file. The row spells the whole path out before
+the key is pressed, so which of the two Enter is armed with is on the screen
+rather than behind it, and tapping the row is the same act as pressing it. A
+`.md` typed at the end is the extension rather than letters of a name, so
+`todo.md` asks for the note *todo*; a leaf that names nothing - only symbols, or
+another program's extension - leaves a search and nothing else to do with it. A
+read-only text file answers to its whole name, extension included, and is opened
+rather than created: the app writes Markdown notes. A note the prompt wrote is
+said once you have read it, `Created ideas/2026/winter.md`, with **Undo** beside
+it: while the note is still empty it comes back out of the folder, which is the
+mistaken Enter unmade, and a note with something written in it stays whatever the
+snack bar offered.
 
 A daily file looks like this:
 

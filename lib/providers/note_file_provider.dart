@@ -286,6 +286,12 @@ class NoteFileProvider extends ChangeNotifier {
   /// ones that spell it.
   Future<NoteNaming> noteNaming() => _noteRepository.refreshNaming();
 
+  /// What the last scan heard the folder say, for showing a name rather than
+  /// writing one: [noteFiles'] own [NoteFile.naming] came from the same scan, so
+  /// a preview built from it agrees with the rows beside it and costs no read.
+  /// Whoever writes asks [noteNaming] instead.
+  NoteNaming get naming => _noteRepository.naming;
+
   /// Move [note] to the archives folder. Returns where it went, for
   /// [unarchiveNoteFile].
   Future<String> archiveNoteFile(NoteFile note) async {

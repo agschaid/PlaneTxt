@@ -1053,10 +1053,10 @@ abstract class AppLocalizations {
   /// **'Use the days\' folder'**
   String get storageBacklogDefaultButton;
 
-  /// Hint of the search field above the notes list
+  /// Hint of the field above the notes list, which filters the list and, on Enter, opens the note its words name or writes one
   ///
   /// In en, this message translates to:
-  /// **'Search notes...'**
+  /// **'Search, or type a name and press Enter'**
   String get notesSearchHint;
 
   /// Button below the notes list that creates a note
@@ -1088,6 +1088,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try a different search term'**
   String get notesNoneFoundHint;
+
+  /// Row leading the notes list: what Enter in the field above will do when no note is called what was typed. It writes the note and opens it, growing the folders along the path.
+  ///
+  /// In en, this message translates to:
+  /// **'Create {path}'**
+  String notesPromptCreate(String path);
+
+  /// Row leading the notes list: what Enter in the field above will do when the words typed are exactly one note's name, so nothing is written
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}'**
+  String notesPromptOpen(String name);
+
+  /// Snack bar once a note made from the search field has been read and closed again; its Undo takes back a note nothing was written into
+  ///
+  /// In en, this message translates to:
+  /// **'Created {path}'**
+  String notesPromptCreated(String path);
+
+  /// The Undo of a note made from the search field, refused: words were written into it on the way, so removing it would remove those
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" has something in it, so it stays'**
+  String notesPromptNotEmpty(String name);
 
   /// Snack bar after a note was shared by copying it (outside Android)
   ///
@@ -1130,6 +1154,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Are you sure you want to delete \"{name}\"?'**
   String notesDeleteConfirm(String name);
+
+  /// Snack bar when a note could not be deleted - the Undo of a note made from the search field, refused by the disk
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete: {error}'**
+  String notesDeleteFailed(String error);
 
   /// Snack bar when a note's file could not be read before opening it
   ///

@@ -861,9 +861,9 @@
   "@storageBacklogDefaultButton": {
     "description": "Button of the backlog file dialog going back to the default file"
   },
-  "notesSearchHint": "Search notes...",
+  "notesSearchHint": "Search, or type a name and press Enter",
   "@notesSearchHint": {
-    "description": "Hint of the search field above the notes list"
+    "description": "Hint of the field above the notes list, which filters the list and, on Enter, opens the note its words name or writes one"
   },
   "notesAddButton": "Add Note",
   "@notesAddButton": {
@@ -884,6 +884,46 @@
   "notesNoneFoundHint": "Try a different search term",
   "@notesNoneFoundHint": {
     "description": "Hint below 'No notes found'"
+  },
+  "notesPromptCreate": "Create {path}",
+  "@notesPromptCreate": {
+    "description": "Row leading the notes list: what Enter in the field above will do when no note is called what was typed. It writes the note and opens it, growing the folders along the path.",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "ideas/2026/winter.md"
+      }
+    }
+  },
+  "notesPromptOpen": "Open {name}",
+  "@notesPromptOpen": {
+    "description": "Row leading the notes list: what Enter in the field above will do when the words typed are exactly one note's name, so nothing is written",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "ideas/winter"
+      }
+    }
+  },
+  "notesPromptCreated": "Created {path}",
+  "@notesPromptCreated": {
+    "description": "Snack bar once a note made from the search field has been read and closed again; its Undo takes back a note nothing was written into",
+    "placeholders": {
+      "path": {
+        "type": "String",
+        "example": "ideas/2026/winter.md"
+      }
+    }
+  },
+  "notesPromptNotEmpty": "\"{name}\" has something in it, so it stays",
+  "@notesPromptNotEmpty": {
+    "description": "The Undo of a note made from the search field, refused: words were written into it on the way, so removing it would remove those",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "winter plans"
+      }
+    }
   },
   "notesCopiedToClipboard": "\"{name}\" copied to the clipboard",
   "@notesCopiedToClipboard": {
@@ -950,6 +990,15 @@
       "name": {
         "type": "String",
         "example": "Groceries"
+      }
+    }
+  },
+  "notesDeleteFailed": "Could not delete: {error}",
+  "@notesDeleteFailed": {
+    "description": "Snack bar when a note could not be deleted - the Undo of a note made from the search field, refused by the disk",
+    "placeholders": {
+      "error": {
+        "type": "String"
       }
     }
   },

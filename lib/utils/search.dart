@@ -105,8 +105,7 @@ List<SearchHit> searchAll(
     // underscore shows one word and holds the other, and whichever was typed
     // is a person looking for this note. Under the plainest crossing the two
     // are the same word and the second ask costs a comparison.
-    final named = foldForSearch(note.displayName).contains(folded) ||
-        foldForSearch(note.fileName).contains(folded);
+    final named = noteIsCalledBy(note, query);
     if (named) {
       byName.add(SearchHit.note(note, found.lines));
     } else if (found.lines.isNotEmpty) {
@@ -114,4 +113,46 @@ List<SearchHit> searchAll(
     }
   }
   return [...days, ...pile, ...byName, ...byText];
+}
+
+/// Whether [query] names [note] - its name as the folder shows it, or the stem
+/// of the file that holds it, either ignoring case and accents.
+///
+/// Both words because a folder that crosses a space to an underscore shows one
+/// and holds the other, and whichever was typed is a person looking for this
+/// note. The notes list filters by this, the search screen hits by this, and
+/// prompt's exact match asks the same two words, so one screen cannot open a
+/// note another says nothing about.
+bool noteIsCalledBy(NoteFile note, String query) {
+  final folded = foldForSearch(query);
+  return foldForSearch(note.displayName).contains(folded) ||
+      foldForSearch(note.fileName).contains(folded);
+}
+
+/// The notes that *are* one of [words] rather than merely containing one - the
+/// question a prompt asks before it decides between opening a note and writing
+/// one. [words] holds the leaf as it was typed and as the folder's words would
+/// write it, which are the same word more often than not.
+///
+/// Give [path] when a folder was typed with the name: `ideas/winter` says that
+/// place, so only a note standing there answers, while a bare `winter` says the
+/// note wherever it happens to stand and is answered from any folder.
+///
+/// More than one answer is possible where a crossing lets two files read as the
+/// same word - `winter plans.md` and `winter_plans.md` both show as *winter
+/// plans* under the plainest `reading` - and the caller takes the first, the
+/// the one the list shows first. Two files cannot both be written anew, and
+/// guessing which of the two was meant is what a row to tap is for.
+List<NoteFile> notesNamedExactly(List<NoteFile> notes,
+    {required Iterable<String> words, String? path}) {
+  final wanted =
+      words.map(foldForSearch).where((word) => word.isNotEmpty).toSet();
+  if (wanted.isEmpty) return const [];
+  final wantedPath = path == null ? null : foldForSearch(path);
+  return notes
+      .where((note) => wantedPath != null
+          ? foldForSearch(note.relativePath) == wantedPath
+          : wanted.contains(foldForSearch(note.displayName)) ||
+              wanted.contains(foldForSearch(note.fileName)))
+      .toList();
 }
