@@ -1,5 +1,6 @@
 import 'calendar_event.dart';
 import 'log.dart';
+import 'todo_mark.dart';
 
 /// Single source of truth for the regular expressions used to recognise
 /// task and event lines in daily markdown. Keeping these as `static final`
@@ -16,9 +17,16 @@ class MarkdownParser {
   static final RegExp doneTodoLine = RegExp(r'^\s*[-*+]\s*\[\s*[xX]\s*\]');
 
   /// Matches a todo line that has text. Group 1 is the checkbox content
-  /// (`x`, `X` or whitespace), group 2 is the task text.
+  /// (`x`, `X` or whitespace), group 2 the group of signs written after the
+  /// box - see `TodoMark` - and group 3 the task text.
+  ///
+  /// The group has to stand after a space and have something to say: a line
+  /// whose whole text is signs (`- [ ] !`) is a todo that says `!`, and
+  /// `!important` is a task about an exclamation rather than an important one.
+  /// A group written against the box (`- [ ]!x`) is still read, because the
+  /// signs soak up the missing space rather than making the line vanish.
   static final RegExp _todoLineWithText =
-      RegExp(r'^\s*[-*+]\s*\[\s*([xX\s])\s*\]\s+(.+)$');
+      RegExp(r'^\s*[-*+]\s*\[\s*([xX\s])\s*\]\s*([?!_]*)\s+(.+)$');
 
   /// Matches an event line: bullet followed by `@HH:MM` (24h).
   /// Group 1 is hours (1-2 digits), group 2 is minutes (2 digits).
@@ -122,8 +130,9 @@ class MarkdownParser {
       final m = _todoLineWithText.firstMatch(lines[i]);
       if (m == null) continue;
       tasks.add(TaskItem(
-        text: m.group(2)!.trim(),
+        text: m.group(3)!.trim(),
         isCompleted: m.group(1)!.toLowerCase() == 'x',
+        marks: TodoMark.parse(m.group(2)!),
         line: i,
         description: _descriptionOf(seen, lines, i),
       ));
@@ -657,6 +666,10 @@ class TaskItem {
   final String text;
   final bool isCompleted;
 
+  /// What the line says about itself besides being done or not, as the group
+  /// of signs written after its checkbox. See [TodoMark].
+  final Set<TodoMark> marks;
+
   /// Index of the task's line in the parsed content, -1 if unknown.
   final int line;
 
@@ -667,7 +680,25 @@ class TaskItem {
   const TaskItem({
     required this.text,
     required this.isCompleted,
+    this.marks = const {},
     this.line = -1,
     this.description = '',
   });
+
+  /// Whether the line is marked important.
+  bool get isImportant => marks.contains(TodoMark.important);
+
+  /// Where the line stands - parked, in hand, or nowhere in particular. A
+  /// line claiming both is read as waiting. See [TodoMark.posture].
+  TodoMark? get posture => TodoMark.posture(marks);
+
+  /// The line's own words and its state, in the order a day writes them:
+  /// the checkbox, the group of signs when there are any, then the text.
+  /// Writers that rebuild a line from a parsed todo use this rather than
+  /// spelling `- [ ]` themselves, which is how a mark survives being moved.
+  String get asTodoLine => [
+        '- [${isCompleted ? 'x' : ' '}]',
+        if (marks.isNotEmpty) TodoMark.write(marks),
+        text,
+      ].join(' ');
 }

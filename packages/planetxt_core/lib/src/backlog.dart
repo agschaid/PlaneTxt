@@ -224,6 +224,7 @@ class Backlog {
     return TaskItem(
       text: items.first.text,
       isCompleted: items.first.isCompleted,
+      marks: items.first.marks,
       line: line.line,
       description: items.first.description,
     );

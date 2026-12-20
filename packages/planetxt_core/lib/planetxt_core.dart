@@ -22,4 +22,5 @@ export 'src/note_file.dart';
 export 'src/note_naming.dart';
 export 'src/storage_path.dart';
 export 'src/text_include.dart';
+export 'src/todo_mark.dart';
 export 'src/version.dart';

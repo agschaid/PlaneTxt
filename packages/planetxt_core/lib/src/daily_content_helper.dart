@@ -2,6 +2,7 @@ import 'calendar_event.dart';
 import 'log.dart';
 import 'markdown_parser.dart';
 import 'moved_todo.dart';
+import 'todo_mark.dart';
 
 /// Bounds of a markdown section: the index of its `## Header` line and the
 /// index just past the section's last line.
@@ -458,6 +459,12 @@ class DailyContentHelper {
 
   static final RegExp _checkbox = RegExp(r'^(\s*[-*+]\s*\[)\s*[xX\s]\s*(\])');
 
+  /// The group of signs a todo carries, in the one place the parser reads
+  /// them too: between the checkbox and the words. Group 1 is everything up
+  /// to and including the box, group 3 the words. See [TodoMark].
+  static final RegExp _signs =
+      RegExp(r'^(\s*[-*+]\s*\[\s*[xX\s]\s*\])\s*([?!_]*)\s+(.+)$');
+
   /// The line of the todo [task] was parsed from, so a write asked to change
   /// one todo changes that one and not whichever line it happens to find:
   /// [TaskItem.line] when that line still holds this todo's text - whatever
@@ -626,6 +633,35 @@ class DailyContentHelper {
         return lines.join('\n');
       });
 
+  /// Writes [content] with the group of signs of the todo [task] was parsed
+  /// from replaced by [marks], found the way [setTodoDone] finds it, and
+  /// nothing else of the day changed.
+  ///
+  /// The whole group is written rather than one sign toggled in place: the
+  /// signs keep the single order the app writes them in, and a line written by
+  /// hand as `?_` comes out saying what this tap meant rather than keeping a
+  /// sign nobody could now account for. An empty [marks] takes the group off
+  /// the line, which is what the last toggle of a todo asks for.
+  static String setTodoMarks(
+    String content,
+    TaskItem task,
+    Set<TodoMark> marks,
+  ) =>
+      _keepingLineEndings(content, (c) {
+        final lines = c.split('\n');
+        final index = _todoIndex(lines, task);
+        if (index < 0) return c;
+        final m = _signs.firstMatch(lines[index]);
+        if (m == null) return c;
+        final group = TodoMark.write(marks);
+        lines[index] = [
+          m[1]!,
+          if (group.isNotEmpty) group,
+          m[3]!,
+        ].join(' ');
+        return lines.join('\n');
+      });
+
   /// Whether [content] still holds an undone todo [task] was parsed from, the
   /// way the writes above find it. Whoever is about to move a todo from one
   /// day to another asks this of the day the todo belongs to first: the
@@ -712,12 +748,13 @@ class DailyContentHelper {
     ];
   }
 
-  /// [task] as the lines of a day: its `- [ ]` line with whatever it holds
-  /// indented under it, so a todo written elsewhere keeps its description. A
+  /// [task] as the lines of a day: its checkbox, its group of signs and its
+  /// words, with whatever it holds indented under it, so a todo written
+  /// elsewhere keeps both its description and what it said about itself. A
   /// todo that arrives already ticked keeps that too: a day is told what the
   /// todo is, not asked to decide whether it is done.
   static String todoBlock(TaskItem task) => [
-        '- [${task.isCompleted ? 'x' : ' '}] ${task.text}',
+        task.asTodoLine,
         ..._descriptionLines(task.description, 4),
       ].join('\n');
 
