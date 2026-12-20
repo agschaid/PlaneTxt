@@ -528,7 +528,9 @@ line needs one; it says what went in.
 
 ## Start-ups that arrive somewhere specific
 
-Asked for on 2026-12-19, not started.
+Asked for on 2026-12-19. The asking is still all to do; **the rail it rides on is
+built**, by the tile entry below, and is here the thing to reuse rather than to
+build again.
 
 Launching lands on the calendar whatever was meant. The ask is to start *at* a
 thing, as a verb rather than a screen:
@@ -537,33 +539,41 @@ thing, as a verb rather than a screen:
   * the notes, cursor already in the search field;
   * the pile's quick-add, open and focused.
 
-Half of it exists. A share already opens `QuickAddModal` at start-up with the
-shared text in it (`intent_handler_service.dart:168`), and `MainScreen` can
-already move tabs (`_navigateToDate`, over an `IndexedStack` that is mounted
-from the start): the target is built, the asking is new.
+Half of it existed then, and the other half is now: a share already opens
+`QuickAddModal` at start-up with the shared text in it
+(`intent_handler_service.dart:168`), `MainScreen` can already move tabs
+(`_navigateToDate`, over an `IndexedStack` that is mounted from the start), and
+`StartUpProvider` (`start_up_provider.dart`) is the one named thing, held until
+storage is open and spent once by `MainScreen._spend`. So a new verb is one value
+of `StartUpRequest` and one case in `_spend`: the asking travels on a rail that has
+a tile's tap on the other end of it and is tested.
 
-  * hold the request until storage is open, and spend it once. An intent already
-    waits for `_performIncrementalRefresh()` (`main_screen.dart:88`) for this
-    reason; a start-up request polled or retried on resume is how a quick-add
-    dialogue turns up a second time when the window is refocused.
+  * hold the request until storage is open, and spend it once - *built*: whoever
+    asks does not say what to do about it, and whoever can act spends it. An intent
+    already waits for `_performIncrementalRefresh()` (`main_screen.dart:90`) for
+    this reason; a start-up request polled or retried on resume is how a quick-add
+    dialogue turns up a second time when the window is refocused, which is why
+    `take()` clears what it returns and why Android spends the extra as it answers.
   * Android: launcher shortcuts with an `android:shortcutId`, read at start-up by
-    the channel that already answers `getSharedText`; the manifest already
-    answers `SEND` and `VIEW`.
+    `getStartUpRequest` - the channel call the tile added, which reads the same
+    extra a shortcut's intent would carry, so the shortcut half is a manifest and an
+    XML file, not new plumbing; the manifest already answers `SEND` and `VIEW`.
   * Desktop: arguments (`--quick-add`, `--search`, `--backlog-add`), read in
     `main.dart` before the first frame, which makes a `.desktop` entry or a
     window-manager keybinding an icon per verb. Decide what a second launch while
     a window is open does: a second process is a second writer of the same days,
-    so it should ask the first window to do the verb.
-  * One named thing held on a provider - `enum StartUpRequest { quickAdd,
-    noteSearch, backlogAdd }` - rather than a per-platform string read in three
-    places; the fourth verb should be a value, not a mechanism.
+    so it should ask the first window to do the verb. Not built: nothing on the
+    Dart side has ever read an argument.
+  * One named thing held on a provider - *built* as `enum StartUpRequest`, its one
+    value so far `notesShortcuts`. The three verbs above are values to add to it,
+    not mechanisms to build.
 
 ## An Android tile that sees several notes folders
 
 Asked for on 2026-12-20, and the three questions that were open about it were
-answered the same day. The first shape is built and tried on a phone, where it
-works: the tile appears in the shade, opens the app, and the folder's reader is
-reachable.
+answered the same day. The tile is built and tried on a phone, where it works: it
+appears in the shade, and a tap opens the app. What the tap opens is the second
+slice, written since, and the thing the phone has not seen yet.
 
 > An Android tile that lets me see multiple notes folders.
 > Mainly I want to read the notes of a folder, read-only, and I want to select
@@ -573,31 +583,42 @@ reachable.
 one (`android.service.quicksettings.TileService`), not a second home-screen
 widget. The folders are **subfolders of the one notes folder**, not several
 storage roots, so no second SAF grant is involved: the app holds the tree and has
-always been able to read them. What a tap opens is a **reader scoped to one
-folder, with no way to write from it** - not the notes tab with a folder folded
-open, and not the notes list filtered: the tile means reading, so the screen it
-arrives at should have no save path on it. And the asking chose, from the shapes
-offered, the one tile that **cycles** a configured list of folders rather than a
-tile per folder.
+always been able to read them. What a tap opens is a **reader scoped to a folder,
+with no way to write from it** - not the notes tab with a folder folded open, and
+not the notes list filtered: the tile means reading, so the screen it arrives at
+should have no save path on it.
 
-One Android fact is what leaves the cycling tile as the only cheap answer: **a
-tile is declared in the manifest, so an app cannot gain a tile because a person
-typed a folder into a field.** A tile per folder means either hard-coded classes
-or one class repeated N times with the folder filled in from Settings - and either
-way the count is fixed at build time. One cycling tile dodges that and costs one
-manifest entry. Its label is therefore read as a *promise*: the shade must name the
-folder the next tap opens, because a label naming the folder a tap already left is
-a label that cannot be read. The back gesture is the app it came from, so a tile
-is not a way into the app's own tabs; that is why a scoped reader is a real screen
-rather than the notes tab, which is a way in.
+The asking had chosen one tile that *cycles* a configured list, and the person's
+own answer, met while using it, undid that. What it wants instead is one screen
+that lists the chosen
+folders and lets the tap pick which, "as if the selected folders had been
+symlinked into another folder and I am currently browsing this one" - so the tile
+asks for a screen and the person chooses the context there, in the same gesture
+they were already making. The choosing is **a tick box per folder that exists**,
+not a path typed into a field.
+
+One Android fact is why there is one tile either way: **a tile is declared in the
+manifest, so an app cannot gain a tile because a person ticked a folder.** A tile
+per folder means either hard-coded classes or one class repeated N times - and
+either way the count is fixed at build time. One tile that opens the list dodges
+that and costs one manifest entry, and it has a second payoff the cycling shape
+did not have: **nothing has to cross from Dart to Kotlin at all.** A cycling tile
+must know the list to name the next folder in its label, which means reading
+Dart's list from a `TileService`; a tile that opens a screen carries one word, and
+the screen - which is Dart, and has the folders already - does the rest. That is
+how the `home_widget` bridge this entry spent a paragraph on became unnecessary.
+The back gesture is the app it came from, so a tile is not a way into the app's
+own tabs; that is why a scoped reader is a real screen rather than the notes tab,
+which is a way in.
 
 **What exists already.** minSdk is 24 (`FlutterExtension.kt` of the pinned
 Flutter), which is where `TileService` appeared: no version guard, no backport.
 `MainActivity` answers a `MethodChannel` (`fr.rvier.planetxt/intent`, `CHANNEL` at
-`:18`) out of what the launch intent carried - `getSharedText` at `:33` - and
-updates it in `onNewIntent` (`:86`), and `MainScreen._handleSharedIntents` (`:89`,
-`:204`, `:227`) spends it once storage is open: that is the rail a tap's request
-travels on, and it is built and tested for a share. The notes are read through
+`:18`) out of what the launch intent carried - `getSharedText` at `:34` - and
+updates it in `onNewIntent` (`:94`), and `MainScreen._handleSharedIntents` is
+called at `:92` and `:206` and defined at `:244`, and spends what it reads once
+storage is open: that is the rail a tap's request travels on, and it was built and
+tested for a share. The notes are read through
 `NoteFileProvider`, whose `noteFiles` are already paths the list folds by folder
 (`notes_view.dart`'s `_FolderEntry`), and the list already routes one kind of note
 somewhere that cannot write: a plain note goes to `PlainNoteView`, which reads it
@@ -619,55 +640,68 @@ so the notes list's folder row answers a long press with it (`notes_view.dart`'s
 `_readFolder`); that handle is a convenience and can come out once the tile is the
 way in.
 
-The **tile itself** is there in its first shape - `NotesFolderTileService.kt`, one
-manifest entry with `BIND_QUICK_SETTINGS_TILE` and `android:exported="true"`, an
-icon at `drawable/ic_tile_notes.xml` and three strings - and does nothing but name
-itself and open the app, because the first question is whether the shade's tile is
-the thing that was meant. Its `onClick` already carries the two shapes of
-`startActivityAndCollapse`: Android 14 took the `Intent` one from an app that
-targets it, and a tile written against the older call stops opening the app with
-nothing on screen to say so. The extra it will carry a folder in is named
-(`EXTRA_NOTES_FOLDER`) and unused. On the phone the row appears in the shade's
-editor, drags onto the panel, and a tap collapses the shade and opens the app - so
-both the shape and the one API that changes shape between Android versions are
-known good.
+The **tile itself** is there - `NotesFolderTileService.kt`, one manifest entry
+with `BIND_QUICK_SETTINGS_TILE` and `android:exported="true"`, an icon at
+`drawable/ic_tile_notes.xml` and three strings. Its `onClick` already carries the
+two shapes of `startActivityAndCollapse`: Android 14 took the `Intent` one from an
+app that targets it, and a tile written against the older call stops opening the
+app with nothing on screen to say so. What it puts on the launch intent is
+`MainActivity.EXTRA_START_UP` holding the word `notesShortcuts`, which Dart spends
+as `StartUpRequest.notesShortcuts` - spelled twice because a string is all that
+crosses, the entry's own comment's warning. On the phone the row appears in the
+shade's editor, drags onto the panel, and a tap collapses the shade and opens the
+app - so both the shape and the one API that changes shape between Android
+versions are known good.
+
+**Built now, in this second slice.** The choosing, the list and the rail between
+them:
+
+  * `NotesShortcutsProvider` (`notes_shortcuts_provider.dart`) is the chosen list,
+    one `SharedPreferences` string list under `AppConstants.notesShortcutsKey`,
+    kept sorted because it is only ever shown sorted;
+  * `NotesShortcutsView` (`notes_shortcuts_view.dart`) is the symlinked folder: the
+    chosen folders as rows, and nothing else. A row opens `FolderNotesView` on
+    that folder, so from the second tap on the screen *is* a folder being walked,
+    and no level past the first one offers a save either;
+  * `NotesShortcutsTile` in Settings' content section is the tick boxes, over the
+    folders the notes name plus any folder once ticked, with a button that opens
+    the list exactly as the tile does - the way to see what was chosen without
+    pulling the shade down;
+  * `StartUpProvider` (`start_up_provider.dart`) is the *one named thing held on a
+    provider* the entry below asks for, spent by `MainScreen._spend` once storage
+    is open. `MainActivity` answers `getStartUpRequest` by clearing what it
+    answered, so a resume cannot open the same screen a second time;
+  * `foldersCounted` (`folder_notes_view.dart`) is the one way a folder is counted
+    and `NotesFolderRow` the one way one is drawn, which is what lets the tile's
+    screen and a folder's own level agree about what a folder holds.
 
 **Left, in the order that keeps each piece testable.**
 
-  * **the folders to cycle** - a list Settings writes and both halves read. Not
-    through `SharedPreferences`: what Dart's `SharedPreferences` writes on Android
-    is the plugin's own business - its own store, its own key prefix, and a string
-    *list* stored as one encoded string rather than as a Kotlin list
-    (`setEncodedStringList` handing the JSON to `dataStoreSetString` in
-    `SharedPreferencesPlugin.kt`) - so a tile that reads it with `getStringList` is
-    parsing somebody else's private format and will come back `null` quietly
-    forever. The app already has a bridge built for exactly this problem:
-    the day widget's data goes Dart-to-Kotlin through `home_widget`
-    (`HomeWidget.saveWidgetData<String>` in `theme_provider.dart:378`) and comes out
-    the other side as plain strings in a file of its own, `HomeWidgetPreferences`
-    (`HomeWidgetPlugin.kt:270`), which `WidgetDataManager.kt:112` reads with
-    `HomeWidgetPlugin.getData(context)`. A `TileService` has no engine to ask, so it
-    reads that same map, the way the widget already does, and the folder list joins
-    it as one more string;
-  * **the request** - a tile tap starts `MainActivity` with the folder in an extra,
-    and Dart spends it once, the way a share is spent. This is the mechanism the
-    entry below wants for its three verbs, so building it here is not a second
-    piece of work: build the *one named thing held on a provider* that entry asks
-    for and give it its first value;
-  * **the tile** - one `TileService`, one manifest entry with
-    `BIND_QUICK_SETTINGS_TILE`, `onClick` moving the index along and calling
-    `startActivityAndCollapse`, and `updateTile` reading the folder list to set its
-    label and to grey itself out when the list is empty or the storage folder is
-    gone. `listening`/`onListenersChanged` is the way to be told the shade is open
-    while editing Settings so the label does not lag a change by one pull-down.
+  * **on a phone** - the whole rail above is written, analysed and tested here, and
+    an APK is the person's own build: whether a tile tap really arrives at the
+    list, and whether the same tap twice in a row opens it once, are things this
+    machine cannot see;
+  * **the tile's own face** - `onStartListening` names the tile and says *folders
+    within reach*, and nothing more. A label that also said how many folders are
+    ticked, or greyed itself out when none is, would have to read the list here -
+    which is the `home_widget` bridge this design paid off, so it is a thing to
+    take back only if the face turns out to need it. `onStartListening` is *not*
+    called when Settings changes the list while the shade is closed; the app can
+    ask the shade to refresh with `requestListeningService` (`TileService`
+    itself) or live with a label that catches up on the next pull-down;
+  * **the long press** - the notes list's folder row still answers a long press
+    with the reader (`notes_view.dart`'s `_readFolder`). It was the only way in
+    while the tile carried nothing; now it is a second one, and worth keeping or
+    cutting as a phone says which is used.
 
-**Open.** Whether cycling is *among* the preconfigured folders only or also past
-them back to the app's own notes tab, which is what the list's last entry would
-be. Whether a folder that has gone missing since Settings named it is skipped
-silently or said. The reader's own question is settled: each level is titled with
-the folder it shows, so a person knows where they are once inside - which leaves
-the tile's label as the one place a folder has to be named from outside the app,
-and nothing says it while the shade is closed.
+**Open.** Whether a folder ticked and then renamed is worth chasing: it keeps its
+row under the old name and opens nothing, which is honest but not helpful, and the
+app could see the old path is gone and say so. Whether the list should hold a
+folder *outside* the notes folder's own tree one day, which is the day a second
+storage grant comes back into the argument. And whether the tile's screen should
+open the app behind itself - it is pushed over whatever the start-up landed on, so
+back leaves a calendar underneath, which is either a way to keep the app behind the
+reading or a screen that was never asked for.
 
 ## Some support for todo.txt projects
 
