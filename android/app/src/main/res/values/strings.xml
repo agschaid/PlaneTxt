@@ -14,6 +14,6 @@
     <!-- The Quick Settings tile: the name under the icon in the shade's editor,
          the line beside it, and the sentence the editor says about it. -->
     <string name="notes_tile_label">PlaneTxt notes</string>
-    <string name="notes_tile_subtitle">Read a folder</string>
-    <string name="notes_tile_description">Opens one folder of your notes, to read</string>
+    <string name="notes_tile_subtitle">Folders within reach</string>
+    <string name="notes_tile_description">Opens the folders of your notes you chose, to read</string>
 </resources>

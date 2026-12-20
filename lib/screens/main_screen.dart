@@ -8,10 +8,12 @@ import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/start_up_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/backlog_view.dart';
 import 'package:planetxt/screens/calendar_view.dart';
 import 'package:planetxt/screens/conflict_screen.dart';
+import 'package:planetxt/screens/notes_shortcuts_view.dart';
 import 'package:planetxt/screens/notes_view.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
 import 'package:planetxt/screens/preferences_screen.dart';
@@ -223,6 +225,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     context.read<DailyFileProvider>().setSelectedDate(date);
   }
 
+  /// Do the one thing this start-up was asked to do.
+  ///
+  /// Reaching here is the half that matters: the asking was held until the
+  /// folders were open, so a screen asked for by a tile is not opened over an app
+  /// whose files have not been read yet.
+  void _spend(StartUpRequest request) {
+    switch (request) {
+      case StartUpRequest.notesShortcuts:
+        Log.i('🚀 MainScreen: Opening the folders within reach');
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (context) => const NotesShortcutsView(),
+        ));
+    }
+  }
+
   /// Handle shared intents (ICS files, calendar events, etc.)
   Future<void> _handleSharedIntents() async {
     if (!Platform.isAndroid) {
@@ -232,6 +249,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
     try {
       Log.d('📅 MainScreen: Checking for shared intents...');
+
+      // Whatever this start-up was asked to do, asked before the share is
+      // looked at: the two arrive on the same launch and one does not depend
+      // on the other.
+      await IntentHandlerService.readStartUpRequest(context);
+      if (!mounted) return;
+      final requested = context.read<StartUpProvider>().take();
+      if (requested != null) _spend(requested);
 
       // Use IntentHandlerService to process any shared content
       final selectedDate =

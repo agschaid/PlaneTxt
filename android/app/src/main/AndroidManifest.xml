@@ -169,8 +169,9 @@
              Wi-Fi one. BIND_QUICK_SETTINGS_TILE is what keeps the service
              startable by the system alone, and the intent filter is how the
              editor comes to know the tile exists and offers it to be dragged
-             onto the shade. Nothing here says which folder it opens: the tile
-             is here to be recognised first. -->
+             onto the shade. Nothing here says which folders it opens: those are
+             ticked in Settings, and the screen this tile opens reads them, so a
+             folder added months from now needs no change on this page. -->
         <service
             android:name="fr.rvier.planetxt.NotesFolderTileService"
             android:exported="true"

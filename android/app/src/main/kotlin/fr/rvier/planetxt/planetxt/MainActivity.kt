@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private val ALARM_CHANNEL = "planetxt/alarm_permission"
     private var sharedText: String? = null
     private var sharedUri: Uri? = null
+    private var startUpRequest: String? = null
     private var safHandler: SafFileStoreHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -37,6 +38,13 @@ class MainActivity : FlutterActivity() {
                 "getSharedUri" -> {
                     result.success(sharedUri?.toString())
                     sharedUri = null
+                }
+                // Spent as it is answered, like a share: Dart asks this on every
+                // resume, and the same asking twice would open the same screen
+                // twice.
+                "getStartUpRequest" -> {
+                    result.success(startUpRequest)
+                    startUpRequest = null
                 }
                 "readFileFromUri" -> {
                     val uriString = call.argument<String>("uri")
@@ -98,7 +106,15 @@ class MainActivity : FlutterActivity() {
 
     private fun handleIntent(intent: Intent) {
         Log.d("MainActivity", "Handling intent with action: ${intent.action}")
-        
+
+        // What a tile asked of this start-up is said this way rather than by an
+        // action of its own: the action is a thing to compare against, so a verb
+        // of ours would have to be absent from every `when` below, and a launcher
+        // shortcut can say the same word. The value is one of `StartUpRequest`'s
+        // names in Dart - the two are the same list, spelled twice because a
+        // string is all that crosses.
+        intent.getStringExtra(EXTRA_START_UP)?.let { startUpRequest = it }
+
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 Log.d("MainActivity", "ACTION_SEND intent received, type: ${intent.type}")
@@ -272,5 +288,14 @@ class MainActivity : FlutterActivity() {
         
         Log.d("MainActivity", "Successfully read ${content.length} characters from file")
         return content.toString()
+    }
+
+    companion object {
+        /**
+         * What this start-up was asked to do, carried as an extra on the launch
+         * intent. The value is one of the `StartUpRequest` names on the Dart
+         * side - the same list spelled twice, a string being all that crosses.
+         */
+        const val EXTRA_START_UP = "fr.rvier.planetxt.extra.START_UP"
     }
 }

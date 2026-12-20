@@ -11,6 +11,6 @@
     <string name="widget_error">⚠️ Erreur : %1$s</string>
     <string name="widget_unknown_error">Erreur inconnue</string>
     <string name="notes_tile_label">Notes PlaneTxt</string>
-    <string name="notes_tile_subtitle">Lire un dossier</string>
-    <string name="notes_tile_description">Ouvre un dossier de vos notes, à lire</string>
+    <string name="notes_tile_subtitle">Dossiers à portée</string>
+    <string name="notes_tile_description">Ouvre les dossiers de vos notes que vous avez choisis, à lire</string>
 </resources>

@@ -5,6 +5,7 @@ import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/start_up_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/services/ics_parser_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
@@ -21,6 +22,27 @@ class IntentHandlerService {
   /// Open the Android share sheet with [text].
   static Future<void> shareText(String text, {String? subject}) =>
       _channel.invokeMethod('shareText', {'text': text, 'subject': subject});
+
+  /// Ask Android whether something was asked of this start-up - the Quick
+  /// Settings tile now, a launcher shortcut later - and leave the asking on
+  /// [StartUpProvider], which holds it until storage is open.
+  ///
+  /// Android spends the asking as it answers, the way a share is spent, so this
+  /// can be asked again on the next resume without the screen turning up twice.
+  static Future<void> readStartUpRequest(BuildContext context) async {
+    try {
+      final stored = await _channel.invokeMethod<String>('getStartUpRequest');
+      final request = StartUpRequest.named(stored);
+      if (request == null) return;
+      Log.i('🚀 IntentHandlerService: Start-up request: ${request.name}');
+      if (!context.mounted) return;
+      context.read<StartUpProvider>().ask(request);
+    } catch (e) {
+      // A platform with no Android on the other side of the channel answers
+      // nothing, which is the same answer as nobody having asked.
+      Log.d('🚀 IntentHandlerService: No start-up request: $e');
+    }
+  }
 
   /// Check if there's shared intent data and handle it
   /// Returns the date that should be selected after processing, or null if no intent was handled
