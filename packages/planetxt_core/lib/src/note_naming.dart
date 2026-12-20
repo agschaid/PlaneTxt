@@ -39,6 +39,12 @@
 /// `winter_plans.md` and shows it as `winter_plans`, which is a folder's right
 /// - and is why *two* names can land on one file, an answer the app gives as it
 /// always has: a note named that already exists.
+///
+/// What is crossed is the leaf node of the change: the file being named, or a
+/// folder being created, and nothing above it. A note renamed inside
+/// `My_Projects` is one file moving; its folder keeps the name it has, because
+/// rewriting a folder is every note on it moved, which is a larger act than the
+/// one asked for.
 class NoteNaming {
   const NoteNaming({
     this.readsAsSpace = defaultReadsAsSpace,

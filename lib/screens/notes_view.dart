@@ -499,9 +499,10 @@ class _AddNoteDialogState extends State<_AddNoteDialog> {
 
   Future<void> _createNote() async {
     final provider = context.read<NoteFileProvider>();
-    // The folder's own words spell the file's name, and a file is named once:
-    // both are read before anything is written, so a note typed into a folder
-    // that keeps its spaces on disk comes out with them.
+    // The folder's own words spell what is being named, and a file is named
+    // once: the words are read before anything is written, so a note typed into
+    // a folder that keeps its spaces on disk - and the folder typed with it,
+    // being created by the same act - come out with them.
     final naming = await provider.noteNaming();
     final name = sanitizeNoteName(_nameController.text, naming);
     if (name.isEmpty) return;

@@ -131,9 +131,13 @@ separately: `{"writing": " "}` asks that a note be written `winter plans.md`,
 and `reading: []` with it means the folder is read exactly as written, so a sync
 tool or a shell that keeps `Winter Plans.md` is named back unchanged. Absent
 means the crossing the app has always done, which is why nothing changes in a
-folder that never mentions it. Folders are named by the same rule: a note filed
-under `My Projects` lands where the folder's words say, under `My_Projects` for
-the folders the app has always written.
+folder that never mentions it.
+
+The words are asked about whatever the app is naming, and about nothing above it:
+a note typed into the add dialog and the folder typed beside it are both being
+named, so both are spelled by them, while a note renamed inside `My_Projects` is
+one file moving and leaves that folder's name exactly as it stands. Rewriting a
+folder would move every note on it, which is a larger act than the one asked for.
 
 The name is never a note's identity - the file is - so the two directions need
 not be inverses and two names may cross to one file; the app answers as it

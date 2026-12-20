@@ -8,18 +8,31 @@ import 'package:planetxt_core/planetxt_core.dart';
 ///
 /// The crossing is the folder's [NoteNaming], not this function's: a name is
 /// written one way only, and which way travels in `conf.json` beside the
-/// patterns that say which text files to read.
-String sanitizeNoteName(String value, NoteNaming naming) => naming
-    .fileBaseOf(value
-        .trim()
-        .replaceAll(RegExp(r'[/\\]'), ' ')
-        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s_-]', unicode: true), '')
-        .trim());
+/// patterns that say which text files to read. It is asked here and nowhere
+/// else, because a note's own name is the one thing being named.
+String sanitizeNoteName(String value, NoteNaming naming) =>
+    naming.fileBaseOf(_keepingWhatANameMayCarry(value));
+
+/// What no name may carry is taken out and nothing else: a separator would move
+/// the file to another folder, and the rest are the symbols a name is safer
+/// without. What a space becomes is the caller's, which is why one is left
+/// standing here as a space.
+String _keepingWhatANameMayCarry(String value) => value
+    .trim()
+    .replaceAll(RegExp(r'[/\\]'), ' ')
+    .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s_-]', unicode: true), '')
+    .trim();
 
 /// Turn a typed folder (`Work/Projects`) into a relative folder path, each
-/// segment cleaned like a note name - and crossed like one too, since a folder
-/// named by the app has always spelt its spaces the same way its notes are
-/// spelt. Empty and `..` segments are dropped.
+/// segment cleaned like a name - and crossed like one, since a folder named here
+/// is a folder being created and so is itself the thing being named. Empty and
+/// `..` segments are dropped.
+///
+/// This is the leaf node of the change, which is the whole rule: what the app is
+/// naming is what the folder's words are asked about, and nothing above it. A
+/// note renamed inside `My Projects` moves one file and leaves the folder's own
+/// name exactly as it stands - see [NoteNaming], and `renameNoteFile`, which
+/// takes the folder off the note it was handed rather than spelling it again.
 String sanitizeNoteFolder(String value, NoteNaming naming) => value
     .trim()
     .replaceAll('\\', '/')

@@ -239,8 +239,11 @@ class NoteFileProvider extends ChangeNotifier {
       return null;
     }
 
-    // A Markdown note's `.md` is the app's to add; a text file's extension
-    // was typed with its name and travels inside it.
+    // The `.md` of a Markdown note is the app's to add; a text file's extension
+    // was typed with its name and travels inside it. And the folder is taken as
+    // it stands: a rename names a file, so the file is the one thing the
+    // folder's words are asked about, and the shelf the note stands on keeps the
+    // name it has - renaming it would move every other note on it as well.
     final fileName = note.plain ? cleanName : '$cleanName.md';
     final newRelativePath = note.folderPath.isEmpty
         ? fileName

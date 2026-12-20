@@ -358,6 +358,37 @@ void main() {
       expect(notesFile('winter plans.md').existsSync(), isFalse);
     });
 
+    testWidgets('a rename rewrites the file, and only the file',
+        (tester) async {
+      // `My_Projects/winter_plans_2025.md`, shown as *winter plans 2025*,
+      // renamed to *winter plans 2026* by a folder that reads an underscore and
+      // writes a space. The file gets the new spelling; the folder over it is
+      // not the thing being named and keeps the name it has, underscores and
+      // all. A rename moves one file, not the shelf it stands on.
+      folderSpeaks({
+        'spaceInNameSubstitution': {
+          'reading': ['_'],
+          'writing': ' '
+        }
+      });
+      notesFile('My_Projects/winter_plans_2025.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('keep me');
+      await pumpNotes(tester);
+
+      await tester.tap(find.text('My_Projects'));
+      await tester.pump();
+
+      await rename(tester, 'winter plans 2025', 'winter plans 2026');
+
+      expect(notesFile('My_Projects/winter plans 2026.md').readAsStringSync(),
+          'keep me');
+      expect(notesFile('My_Projects/winter_plans_2025.md').existsSync(), isFalse);
+      // And the folder is neither rewritten nor duplicated beside itself.
+      expect(notesFile('My Projects/winter plans 2026.md').existsSync(), isFalse);
+      expect(find.text('My_Projects'), findsOneWidget);
+    });
+
     testWidgets('a name that crosses back to the file it stands on moves '
         'nothing, and says nothing', (tester) async {
       // Two spaces typed where one sits: a different word in the field, the
@@ -390,7 +421,7 @@ void main() {
     }
 
     testWidgets('what is typed into the add dialog is filed as the folder '
-        'spells it', (tester) async {
+        'spells it, note and folder alike', (tester) async {
       folderSpeaks({
         'spaceInNameSubstitution': {
           'reading': <String>[],
@@ -401,8 +432,9 @@ void main() {
 
       await add(tester, 'winter plans', 'My Projects');
 
-      // The folder over the note is spelled by the same words as the note:
-      // one rule for the whole path a person typed.
+      // The note is the thing being named, and so is the folder standing in the
+      // same dialog: both are leaf nodes of this one act, so both are spelled by
+      // the folder's words.
       expect(notesFile('My Projects/winter plans.md').existsSync(), isTrue);
     });
 

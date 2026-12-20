@@ -83,9 +83,12 @@ void main() {
       expect(sanitizeNoteFolder('/a//../b\\c/', const NoteNaming()), 'a/b/c');
     });
 
-    test('a folder is spelled by the same words as a note', () {
-      // A person filing a note under "My Projects" is told one rule for the
-      // whole path, not one for the name and another for the folder over it.
+    test('a folder being created is spelled by the words it spells its notes '
+        'with', () {
+      // The leaf node of the change is what the folder's words are asked about,
+      // and a folder typed out is a folder being created - so it is crossed like
+      // the notes beside it, which is what a folder of `Winter Plans.md` wants
+      // when it says its spaces are spaces.
       expect(sanitizeNoteFolder('My Projects/2026 plans', const NoteNaming()),
           'My_Projects/2026_plans');
       expect(sanitizeNoteFolder('My Projects/2026 plans', NoteNaming.asWritten),
