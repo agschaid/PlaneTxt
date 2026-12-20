@@ -46,12 +46,23 @@ List<String> _eventLines(String content, String dateKey) {
   return lines;
 }
 
-/// The todos with their boxes, the checked ones only when asked for.
+/// The todos with their boxes and their group of signs, the checked ones only
+/// when asked for.
+///
+/// The signs are printed because this very text is what `replace --todos` takes
+/// back for the day: a line printed without them is a line written back without
+/// them, and a chapter passed through `agenda --parts todos` in a shell pipeline
+/// would come out of it unmarked.
 List<String> _todoLines(String content, bool showDoneTodos) {
   final lines = <String>[];
   for (final task in MarkdownParser.parseTasks(content)) {
     if (task.isCompleted && !showDoneTodos) continue;
-    lines.add('[${task.isCompleted ? 'x' : ' '}] ${task.text}');
+    final signs = TodoMark.write(task.marks);
+    lines.add([
+      '[${task.isCompleted ? 'x' : ' '}]',
+      if (signs.isNotEmpty) signs,
+      task.text,
+    ].join(' '));
     lines.addAll(_described(task.description));
   }
   return lines;
