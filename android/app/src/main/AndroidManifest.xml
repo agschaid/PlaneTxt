@@ -164,6 +164,24 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup" />
         </provider>
+
+        <!-- The Quick Settings tile: the row in the shade's editor beside the
+             Wi-Fi one. BIND_QUICK_SETTINGS_TILE is what keeps the service
+             startable by the system alone, and the intent filter is how the
+             editor comes to know the tile exists and offers it to be dragged
+             onto the shade. Nothing here says which folder it opens: the tile
+             is here to be recognised first. -->
+        <service
+            android:name="fr.rvier.planetxt.NotesFolderTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_notes"
+            android:label="@string/notes_tile_label"
+            android:description="@string/notes_tile_description"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
     
     <!-- Required to query activities that can process text, see:

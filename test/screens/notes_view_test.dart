@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/screens/folder_notes_view.dart';
 import 'package:planetxt/screens/notes_view.dart';
 import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/file_store/io_file_store.dart';
@@ -123,6 +124,21 @@ void main() {
     await tester.tap(find.text('Travail'));
     await tester.pump();
     expect(find.text('Réunion'), findsNothing);
+  });
+
+  testWidgets('a folder long pressed is opened for reading', (tester) async {
+    await pumpNotes(tester);
+
+    // The list's own gesture for the screen the tile opens: the folder on a
+    // row of its own, rather than the same folder unfolded inside a list that
+    // also writes.
+    await tester.longPress(find.text('Travail'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FolderNotesView), findsOneWidget);
+    expect(find.text('Réunion'), findsOneWidget);
+    // And the other folder's note is not on it: this screen holds one folder.
+    expect(find.text('Courses'), findsNothing);
   });
 
   testWidgets('a search finds notes inside folded folders', (tester) async {

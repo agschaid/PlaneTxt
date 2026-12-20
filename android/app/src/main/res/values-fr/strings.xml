@@ -10,4 +10,7 @@
     <string name="widget_exact_alarms_disabled">Alarmes exactes désactivées : autorisez-les pour PlaneTxt</string>
     <string name="widget_error">⚠️ Erreur : %1$s</string>
     <string name="widget_unknown_error">Erreur inconnue</string>
+    <string name="notes_tile_label">Notes PlaneTxt</string>
+    <string name="notes_tile_subtitle">Lire un dossier</string>
+    <string name="notes_tile_description">Ouvre un dossier de vos notes, à lire</string>
 </resources>

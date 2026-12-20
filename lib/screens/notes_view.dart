@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/screens/folder_notes_view.dart';
 import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
 import 'package:planetxt/services/storage_service.dart';
@@ -132,6 +133,7 @@ class _NotesViewState extends State<NotesView> {
                                     _openFolders.add(entry.folder);
                                   }
                                 }),
+                                onLongPress: () => _readFolder(entry.folder),
                               );
                             }
                             final note = entry as NoteFile;
@@ -251,6 +253,20 @@ class _NotesViewState extends State<NotesView> {
   }
 
   Future<void> _openNote(NoteFile note) => openNoteEditor(context, note);
+
+  /// Read the whole of [folder] on a screen of its own, where nothing writes.
+  ///
+  /// This is the folder the Quick Settings tile will be configured with, opened
+  /// the way the tile will open it - which is why it is the *folder's* screen
+  /// and not this list with one folder unfolded: the tile arrives from outside
+  /// the app's own tabs, and the screen it lands on cannot be one of them.
+  ///
+  /// The long press is the handle until the tile exists.
+  Future<void> _readFolder(String folder) {
+    return Navigator.of(context).push(MaterialPageRoute(
+      builder: (context) => FolderNotesView(folder: folder),
+    ));
+  }
 
   /// What the field's Enter would do, which the row leading the list says in
   /// words: [PromptPath] opens when a note *is* what was typed, and writes when
@@ -564,11 +580,16 @@ class _FolderHeader extends StatelessWidget {
   final bool open;
   final VoidCallback onTap;
 
+  /// Read the folder whole, on the screen the tile opens. See
+  /// [_NotesViewState._readFolder].
+  final VoidCallback onLongPress;
+
   const _FolderHeader({
     required this.folder,
     required this.count,
     required this.open,
     required this.onTap,
+    required this.onLongPress,
   });
 
   @override
@@ -587,6 +608,7 @@ class _FolderHeader extends StatelessWidget {
         ],
       ),
       onTap: onTap,
+      onLongPress: onLongPress,
     );
   }
 }

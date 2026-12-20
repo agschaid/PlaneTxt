@@ -11,4 +11,9 @@
     <string name="widget_exact_alarms_disabled">Exact alarms disabled - please allow PlaneTxt</string>
     <string name="widget_error">⚠️ Error: %1$s</string>
     <string name="widget_unknown_error">Unknown error</string>
+    <!-- The Quick Settings tile: the name under the icon in the shade's editor,
+         the line beside it, and the sentence the editor says about it. -->
+    <string name="notes_tile_label">PlaneTxt notes</string>
+    <string name="notes_tile_subtitle">Read a folder</string>
+    <string name="notes_tile_description">Opens one folder of your notes, to read</string>
 </resources>
