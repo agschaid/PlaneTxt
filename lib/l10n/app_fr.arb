@@ -179,6 +179,8 @@
   "notesDeleteFailed": "Suppression impossible : {error}",
   "notesUnreadable": "La note « {name} » n’a pas pu être lue (est-ce bien du texte UTF-8 ?). Elle n’a pas été modifiée.",
   "notesPlainReadonly": "Un fichier texte du dossier Notes : l’application le lit et le recherche, sans jamais le modifier.",
+  "folderNotesEmpty": "Rien à lire dans ce dossier",
+  "folderNotesReadonly": "Lecture. Pour modifier une note, ouvrez-la depuis la liste des notes.",
   "notesNoLongerExists": "La note « {name} » n’existe plus",
   "notesAddTitle": "Nouvelle note",
   "notesNameLabel": "Nom de la note",

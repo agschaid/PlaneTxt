@@ -1,0 +1,19 @@
+# scratch HOME so Flutter's home-directory scan never touches /home/agl
+export HOME=/tmp/opencode/home
+export XDG_CONFIG_HOME=$HOME/.config
+export XDG_DATA_HOME=$HOME/.local/share
+export XDG_CACHE_HOME=$HOME/.cache
+
+# pinned toolchain
+export JAVA_HOME=/home/agl/.cache/jdk21
+export ANDROID_HOME=/home/agl/.cache/android-sdk
+export GRADLE_USER_HOME=/home/agl/.gradle
+export PUB_CACHE=/home/agl/.pub-cache
+export PATH=$JAVA_HOME/bin:/home/agl/.cache/flutter-3.49.0-0.2.pre/bin:$PATH
+
+# only needed under the sandbox; harmless elsewhere
+export GRADLE_OPTS="-Dorg.gradle.project.android.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/35.0.0/aapt2"
+
+flutter pub get
+flutter build apk --split-per-abi
+#flutter build linux

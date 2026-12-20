@@ -83,18 +83,26 @@ class InlineMarkdown extends StatelessWidget {
     );
   }
 
-  Future<void> _openLink(BuildContext context, String? href) async {
-    if (href == null || href.isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    try {
-      final uri = Uri.parse(href);
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-      Log.w('🔗 InlineMarkdown: Nothing could open $href');
-    } catch (e) {
-      Log.e('❌ InlineMarkdown: Could not open $href', error: e);
-    }
-    messenger
-        .showSnackBar(SnackBar(content: Text(l10n.markdownOpenFailed(href))));
+  Future<void> _openLink(BuildContext context, String? href) =>
+      openMarkdownLink(context, href);
+}
+
+/// Open a link written in a note's markdown, and say so when nothing would
+/// take it.
+///
+/// Every rendered piece of the app's markdown - a row's [InlineMarkdown], a
+/// note read whole - sends its links here, so a link that cannot be opened
+/// fails the same way wherever it was tapped.
+Future<void> openMarkdownLink(BuildContext context, String? href) async {
+  if (href == null || href.isEmpty) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  try {
+    final uri = Uri.parse(href);
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    Log.w('🔗 InlineMarkdown: Nothing could open $href');
+  } catch (e) {
+    Log.e('❌ InlineMarkdown: Could not open $href', error: e);
   }
+  messenger.showSnackBar(SnackBar(content: Text(l10n.markdownOpenFailed(href))));
 }
