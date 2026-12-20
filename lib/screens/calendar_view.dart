@@ -18,6 +18,7 @@ import 'package:planetxt/widgets/daily_editor_fullscreen.dart';
 import 'package:planetxt/widgets/quick_add_modal.dart';
 import 'package:planetxt/widgets/refill_dialog.dart';
 import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
+import 'package:planetxt/widgets/undo_snack_bar.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -491,29 +492,25 @@ class _CalendarViewState extends State<CalendarView> {
   /// Says [message] about a write that happened, with the way back next to
   /// it. [undo] says whether there was anything left to take back.
   void _saidWithUndo(String message, Future<bool> Function() undo) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: SnackBarAction(
-          label: context.l10n.commonUndo,
-          onPressed: () async {
-            Object? error;
-            var undone = false;
-            try {
-              undone = await undo();
-            } catch (e) {
-              error = e;
-            }
-            if (!mounted) return;
-            if (error != null) {
-              _showSaveError(context, error);
-            } else if (!undone) {
-              _showTodoGone(context);
-            }
-          },
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(undoSnackBar(
+      message: message,
+      undoLabel: context.l10n.commonUndo,
+      onPressed: () async {
+        Object? error;
+        var undone = false;
+        try {
+          undone = await undo();
+        } catch (e) {
+          error = e;
+        }
+        if (!mounted) return;
+        if (error != null) {
+          _showSaveError(context, error);
+        } else if (!undone) {
+          _showTodoGone(context);
+        }
+      },
+    ));
   }
 
   /// The row on the screen outlived its line: a folder carried the todo away

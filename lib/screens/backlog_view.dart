@@ -9,6 +9,7 @@ import 'package:planetxt/utils/text_direction.dart';
 import 'package:planetxt/widgets/backlog_editor.dart';
 import 'package:planetxt/widgets/body_markdown.dart';
 import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
+import 'package:planetxt/widgets/undo_snack_bar.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
@@ -472,12 +473,10 @@ class _LineTileState extends State<_LineTile> {
         }
         // Asked with no question first, so the undo is the whole safety net:
         // the block goes back word for word, where it stood.
-        messenger.showSnackBar(SnackBar(
-          content: Text(l10n.backlogDeleted(line.text)),
-          action: SnackBarAction(
-            label: l10n.commonUndo,
-            onPressed: () => provider.restore(line, block),
-          ),
+        messenger.showSnackBar(undoSnackBar(
+          message: l10n.backlogDeleted(line.text),
+          undoLabel: l10n.commonUndo,
+          onPressed: () => provider.restore(line, block),
         ));
     }
   }
@@ -559,15 +558,17 @@ class _LineTileState extends State<_LineTile> {
     if (left == BacklogEdit.refused) {
       // The day has it, and so does the pile: the pile was read again and shows
       // it, which is the one thing a person can do anything about.
-      messenger.showSnackBar(SnackBar(
-        content: Text(l10n.backlogScheduledInBoth(shown)),
-        action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+      messenger.showSnackBar(undoSnackBar(
+        message: l10n.backlogScheduledInBoth(shown),
+        undoLabel: l10n.commonUndo,
+        onPressed: undo,
       ));
       return;
     }
-    messenger.showSnackBar(SnackBar(
-      content: Text(l10n.backlogScheduled(shown)),
-      action: SnackBarAction(label: l10n.commonUndo, onPressed: undo),
+    messenger.showSnackBar(undoSnackBar(
+      message: l10n.backlogScheduled(shown),
+      undoLabel: l10n.commonUndo,
+      onPressed: undo,
     ));
   }
 

@@ -14,6 +14,7 @@ import 'package:planetxt/utils/search.dart';
 import 'package:planetxt/widgets/note_editor.dart';
 import 'package:planetxt/widgets/note_list_item.dart';
 import 'package:planetxt/widgets/terminal_editor/terminal_editor.dart';
+import 'package:planetxt/widgets/undo_snack_bar.dart';
 import 'package:planetxt_core/planetxt_core.dart';
 import 'package:provider/provider.dart';
 
@@ -325,12 +326,10 @@ class _NotesViewState extends State<NotesView> {
       // whether the file they made was wanted: where it went is worth reading
       // once the writing is done, and the Undo is no use behind an editor.
       await _openNote(created);
-      messenger.showSnackBar(SnackBar(
-        content: Text(l10n.notesPromptCreated(created.relativePath)),
-        action: SnackBarAction(
-          label: l10n.commonUndo,
-          onPressed: () => _undoCreatedNote(created),
-        ),
+      messenger.showSnackBar(undoSnackBar(
+        message: l10n.notesPromptCreated(created.relativePath),
+        undoLabel: l10n.commonUndo,
+        onPressed: () => _undoCreatedNote(created),
       ));
     } finally {
       _promptRunning = false;
@@ -386,15 +385,13 @@ class _NotesViewState extends State<NotesView> {
     final l10n = context.l10n;
     try {
       final archivedPath = await provider.archiveNoteFile(note);
-      messenger.showSnackBar(SnackBar(
-        content: Text(l10n.notesMovedTo(note.displayName, archivedPath)),
-        action: SnackBarAction(
-          label: l10n.commonUndo,
-          onPressed: () => provider
-              .unarchiveNoteFile(archivedPath, note)
-              .catchError((Object e) => messenger.showSnackBar(SnackBar(
-                  content: Text(l10n.notesRestoreFailed(e.toString()))))),
-        ),
+      messenger.showSnackBar(undoSnackBar(
+        message: l10n.notesMovedTo(note.displayName, archivedPath),
+        undoLabel: l10n.commonUndo,
+        onPressed: () => provider
+            .unarchiveNoteFile(archivedPath, note)
+            .catchError((Object e) => messenger.showSnackBar(SnackBar(
+                content: Text(l10n.notesRestoreFailed(e.toString()))))),
       ));
     } catch (e) {
       messenger.showSnackBar(
