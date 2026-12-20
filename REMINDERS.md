@@ -561,7 +561,9 @@ from the start): the target is built, the asking is new.
 ## An Android tile that sees several notes folders
 
 Asked for on 2026-12-20, and the three questions that were open about it were
-answered the same day. Not started.
+answered the same day. The first shape is built and tried on a phone, where it
+works: the tile appears in the shade, opens the app, and the folder's reader is
+reachable.
 
 > An Android tile that lets me see multiple notes folders.
 > Mainly I want to read the notes of a folder, read-only, and I want to select
@@ -603,14 +605,19 @@ as it stands with no editor and no markdown (`notes_view.dart:489`), which is th
 read-only shape the tile wants, already argued for once.
 
 **Built already.** The **reader** is there: `FolderNotesView`
-(`folder_notes_view.dart`) lists one folder and everything under it, and opens
-a note through
+(`folder_notes_view.dart`) shows one folder's own notes with the folders under it
+as rows that open the same screen one deeper, and opens a note through
 `NoteReaderView` - rendered, selectable, no field and no save on it - while a plain
-file still goes to `PlainNoteView`. A row re-reads its file first, because a
-reading screen showing the list's stale copy has nothing else to offer. Until the
-tile existed it had no way in, so the notes list's folder row answers a long press
-with it (`notes_view.dart`'s `_readFolder`); that handle is a convenience and can
-come out once the tile is the way in.
+file still goes to `PlainNoteView`. Walking levels rather than listing the whole
+subtree is the person's own correction: the first version flattened every
+descendant into one list, which loses the thing a note three folders down was
+filed for. One consequence is worth knowing: a folder appears because a note
+stands in it, so an *empty* folder cannot appear - the app's list is of notes.
+A row re-reads its file first, because a reading screen showing the list's stale
+copy has nothing else to offer. Until the tile carried a folder it had no way in,
+so the notes list's folder row answers a long press with it (`notes_view.dart`'s
+`_readFolder`); that handle is a convenience and can come out once the tile is the
+way in.
 
 The **tile itself** is there in its first shape - `NotesFolderTileService.kt`, one
 manifest entry with `BIND_QUICK_SETTINGS_TILE` and `android:exported="true"`, an
@@ -620,7 +627,10 @@ the thing that was meant. Its `onClick` already carries the two shapes of
 `startActivityAndCollapse`: Android 14 took the `Intent` one from an app that
 targets it, and a tile written against the older call stops opening the app with
 nothing on screen to say so. The extra it will carry a folder in is named
-(`EXTRA_NOTES_FOLDER`) and unused.
+(`EXTRA_NOTES_FOLDER`) and unused. On the phone the row appears in the shade's
+editor, drags onto the panel, and a tap collapses the shade and opens the app - so
+both the shape and the one API that changes shape between Android versions are
+known good.
 
 **Left, in the order that keeps each piece testable.**
 
@@ -654,9 +664,10 @@ nothing on screen to say so. The extra it will carry a folder in is named
 **Open.** Whether cycling is *among* the preconfigured folders only or also past
 them back to the app's own notes tab, which is what the list's last entry would
 be. Whether a folder that has gone missing since Settings named it is skipped
-silently or said. And whether the reader's folder is a heading over the list, so a
-person can tell which of the contexts they are in - the tile's label says it while
-the shade is open and nowhere afterwards.
+silently or said. The reader's own question is settled: each level is titled with
+the folder it shows, so a person knows where they are once inside - which leaves
+the tile's label as the one place a folder has to be named from outside the app,
+and nothing says it while the shade is closed.
 
 ## Some support for todo.txt projects
 

@@ -18,9 +18,13 @@ import 'package:provider/provider.dart';
 /// list does, reached from the app.
 ///
 /// The folder is a path under the notes folder, as [NoteFile.folderPath] spells
-/// it (`Travail`, or `Travail/2026`), and what is listed is everything standing
-/// in it *or under* it: a folder named for a context holds the notes that
-/// context is made of, however deep someone filed them.
+/// it (`Travail`, or `Travail/2026`).
+///
+/// One level is shown at a time: the folder's own notes and the folders under
+/// it, a subfolder being a row that opens the same screen one deeper. Flattening
+/// the whole subtree into one list was the first shape and reads badly - a person
+/// who filed a note three folders down did so to find it there, and a list that
+/// brings it up to the top loses the part they were using.
 class FolderNotesView extends StatelessWidget {
   final String folder;
 
@@ -29,9 +33,9 @@ class FolderNotesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final notes = notesOf(context, folder);
-    // The leaf names the folder; the path says which of the same-named folders
-    // this is, and is said once here rather than on every row.
+    final level = _levelOf(context, folder);
+    // The leaf names the folder; where it came from is the screen behind this
+    // one, which is how a folder is walked in every other program.
     final name = folder.split('/').last;
     final theme = Theme.of(context);
     return Scaffold(
@@ -39,7 +43,7 @@ class FolderNotesView extends StatelessWidget {
         title: Text(name, textDirection: paragraphDirectionOf(name)),
       ),
       body: SafeArea(
-        child: notes.isEmpty
+        child: level.isEmpty
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -52,40 +56,121 @@ class FolderNotesView extends StatelessWidget {
                 ),
               )
             : ListView.builder(
-                itemCount: notes.length,
-                itemBuilder: (context, index) =>
-                    _NoteRow(note: notes[index], folder: folder),
+                itemCount: level.length,
+                itemBuilder: (context, index) {
+                  final entry = level[index];
+                  // Folders first: they are the reason the level is worth
+                  // opening, and a row of notes above them reads as the whole
+                  // of the folder.
+                  return entry is _SubFolder
+                      ? _FolderRow(sub: entry)
+                      : _NoteRow(note: entry as NoteFile);
+                },
               ),
       ),
     );
   }
 }
 
-/// The notes standing in [folder] or under it, by name.
+/// One subfolder's row: [path] under the notes folder, the [name] that is shown,
+/// and how many notes stand in it or under it - counted rather than listed,
+/// since the number is what says whether going in is worth the tap.
+class _SubFolder {
+  final String path;
+  final String name;
+  int count;
+
+  _SubFolder(this.path, this.name) : count = 0;
+}
+
+/// What stands in one folder: its folders, then its notes.
+class _FolderLevel {
+  final List<_SubFolder> folders;
+  final List<NoteFile> notes;
+
+  const _FolderLevel(this.folders, this.notes);
+
+  bool get isEmpty => folders.isEmpty && notes.isEmpty;
+
+  int get length => folders.length + notes.length;
+
+  /// Folders before notes: the shape of the folder comes first, and its notes
+  /// after it, rather than the two interleaved by name so that a subfolder to
+  /// go into sits between two notes to read.
+  Object operator [](int index) =>
+      index < folders.length ? folders[index] : notes[index - folders.length];
+}
+
+/// What stands directly in [folder]: its notes, and its folders as rows.
 ///
 /// The whole list is read from the provider and cut down here: the cache is
 /// already the notes folder's, and a second scan of the folder for one screen
 /// would be a second answer to a question the app has one of.
-List<NoteFile> notesOf(BuildContext context, String folder) {
-  if (folder.isEmpty) return const [];
+///
+/// A folder appears because a note stands in it, which is also the reason an
+/// empty folder cannot: the app's list is of notes, and a folder with none has
+/// said nothing about itself.
+_FolderLevel _levelOf(BuildContext context, String folder) {
+  if (folder.isEmpty) return const _FolderLevel([], []);
   final all = context.watch<NoteFileProvider>().noteFiles;
   final under = '$folder/';
-  final notes = all
-      .where((note) =>
-          note.folderPath == folder || note.folderPath.startsWith(under))
-      .toList()
-    // The names a person reads, in the order they read them: folders are
-    // sorted the same case-insensitive way in the notes list.
-    ..sort((a, b) =>
-        a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
-  return notes;
+  final notes = <NoteFile>[];
+  final children = <String, _SubFolder>{};
+  for (final note in all) {
+    if (note.folderPath == folder) {
+      notes.add(note);
+      continue;
+    }
+    if (!note.folderPath.startsWith(under)) continue;
+    // A note deeper down belongs to the child that leads the rest of its path,
+    // and is counted towards it: `Travail/2026/Notes` makes `2026`, and `2026`
+    // holds it.
+    final rest = note.folderPath.substring(under.length);
+    final child =
+        rest.substring(0, rest.contains('/') ? rest.indexOf('/') : rest.length);
+    final sub = children.putIfAbsent(
+        '$under$child', () => _SubFolder('$under$child', child));
+    sub.count++;
+  }
+  // The names a person reads, in the order they read them: the same
+  // case-insensitive order the notes list gives its folders.
+  int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+  notes.sort((a, b) => byName(a.displayName, b.displayName));
+  final folders = children.values.toList()
+    ..sort((a, b) => byName(a.name, b.name));
+  return _FolderLevel(folders, notes);
+}
+
+class _FolderRow extends StatelessWidget {
+  final _SubFolder sub;
+
+  const _FolderRow({required this.sub});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTile(
+      leading: Icon(Icons.folder, color: theme.colorScheme.primary),
+      title: Text(sub.name, textDirection: paragraphDirectionOf(sub.name)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${sub.count}', style: theme.textTheme.bodySmall),
+          Icon(Icons.chevron_right, color: theme.colorScheme.outline),
+        ],
+      ),
+      // The same screen one deeper, so the back gesture walks the way in.
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (context) => FolderNotesView(folder: sub.path),
+      )),
+    );
+  }
 }
 
 class _NoteRow extends StatelessWidget {
   final NoteFile note;
-  final String folder;
 
-  const _NoteRow({required this.note, required this.folder});
+  const _NoteRow({required this.note});
 
   /// Read the note as the folder holds it now.
   ///
@@ -124,23 +209,16 @@ class _NoteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // A note filed deeper is named for the folder it stands in, since the
-    // screen's own title only names the folder the tile asked for.
-    final filed = note.folderPath.substring(folder.length);
     return ListTile(
+      leading: Icon(
+          // The same two icons the notes list gives them, so a note looks like
+          // the note it is wherever it is met.
+          note.plain ? Icons.description : Icons.note,
+          color: Theme.of(context).colorScheme.primary),
       title: Text(
         note.displayName,
         textDirection: paragraphDirectionOf(note.displayName),
       ),
-      subtitle: filed.isEmpty
-          ? null
-          : Text(
-              filed.substring(1),
-              textDirection: paragraphDirectionOf(filed),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.outline),
-            ),
       onTap: () => _open(context),
     );
   }

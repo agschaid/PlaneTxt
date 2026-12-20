@@ -28,6 +28,10 @@ void main() {
         .writeAsStringSync('# Ordre du jour\n\n- budget **revu**');
     File('${notes.path}/Travail/2026/Bilan.md')
         .writeAsStringSync('bilan de l’annee');
+    // One note a level deeper still: a folder is counted for what stands under
+    // it, however far down, so `2026` holds two and `Jan` holds one.
+    Directory('${notes.path}/Travail/2026/Jan').createSync();
+    File('${notes.path}/Travail/2026/Jan/Voeux.md').writeAsStringSync('voeux');
     final private = Directory('${tempDir.path}/private')..createSync();
     StorageService().useStoreForTesting(IoFileStore(root), private);
     SharedPreferences.setMockInitialValues({});
@@ -43,7 +47,9 @@ void main() {
   Future<void> pumpFolder(WidgetTester tester, String folder) async {
     await tester.runAsync(() => provider.loadNoteFiles());
     await tester.pumpWidget(MultiProvider(
-      providers: [ChangeNotifierProvider<NoteFileProvider>.value(value: provider)],
+      providers: [
+        ChangeNotifierProvider<NoteFileProvider>.value(value: provider)
+      ],
       child: MaterialApp(home: FolderNotesView(folder: folder)),
     ));
     await tester.pumpAndSettle();
@@ -80,36 +86,63 @@ void main() {
     expect(find.text('Travail'), findsOneWidget);
   });
 
-  testWidgets('the notes of the folder are listed and the others are not',
+  testWidgets(
+      'a level holds its own notes and its folders, not the whole subtree',
       (tester) async {
     await pumpFolder(tester, 'Travail');
 
     expect(find.text('Reunion'), findsOneWidget);
-    expect(find.text('Bilan'), findsOneWidget);
+    // Filed two folders down, and so behind a row: the person who put it there
+    // did so to find it there, and bringing it up loses the part they used.
+    expect(find.text('Bilan'), findsNothing);
+    expect(find.text('Voeux'), findsNothing);
+    // The other folder's note is nowhere near this screen.
     expect(find.text('Courses'), findsNothing);
   });
 
-  testWidgets('what stands in a folder two deep says where it stands',
+  testWidgets('a folder under it is a row that says what is in it',
       (tester) async {
     await pumpFolder(tester, 'Travail');
 
-    // The screen's title names the folder the tile asked for, which is not the
-    // folder `Bilan` is in; the row says the difference rather than leaving a
-    // person to guess which 2026 they are reading.
+    expect(find.text('2026'), findsOneWidget);
+    // Counted through the folders below: `Bilan` and `Jan/Voeux` both belong to
+    // `2026`, and the number is what says whether going in is worth the tap.
     final row = tester.widget<ListTile>(
-        find.ancestor(of: find.text('Bilan'), matching: find.byType(ListTile)));
-    expect((row.subtitle! as Text).data, '2026');
+        find.ancestor(of: find.text('2026'), matching: find.byType(ListTile)));
+    final count = (row.trailing! as Row).children.first as Text;
+    expect(count.data, '2');
   });
 
-  testWidgets('the rows are in the order a person reads them',
+  testWidgets('a folder row opens one level deeper, and back comes out',
       (tester) async {
     await pumpFolder(tester, 'Travail');
 
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+
+    // Named for where it stands now, with its own note and its own folder under
+    // it: the same screen, one down.
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('Bilan'), findsOneWidget);
+    expect(find.text('Jan'), findsOneWidget);
+    // And the level above is behind it, not gone.
+    expect(find.text('Reunion'), findsNothing);
+
+    final context = tester.element(find.byType(FolderNotesView));
+    expect(Navigator.of(context).canPop(), isTrue);
+  });
+
+  testWidgets('folders are the first rows, before the notes among them',
+      (tester) async {
+    await pumpFolder(tester, 'Travail');
+
+    // The shape of the folder first, rather than a folder to go into sitting
+    // between two notes to read.
     final titles = tester
         .widgetList<ListTile>(find.byType(ListTile))
         .map((row) => (row.title! as Text).data)
         .toList();
-    expect(titles, ['Bilan', 'Reunion']);
+    expect(titles, ['2026', 'Reunion']);
   });
 
   testWidgets('a folder with nothing in it says so', (tester) async {
@@ -145,7 +178,8 @@ void main() {
     expect(readMarkdown(tester), 'ecrit par un autre');
   });
 
-  testWidgets('a note that went away between the list and the tap is not opened',
+  testWidgets(
+      'a note that went away between the list and the tap is not opened',
       (tester) async {
     await pumpFolder(tester, 'Travail');
     noteFile('Travail/Reunion.md').deleteSync();
@@ -172,8 +206,8 @@ void main() {
     // A tab is nothing to Flutter's layout, so the file's own columns are
     // kept by four spaces in a monospaced face.
     expect(
-      find.byWidgetPredicate((w) =>
-          w is SelectableText && w.data == 'le conseil    reuni'),
+      find.byWidgetPredicate(
+          (w) => w is SelectableText && w.data == 'le conseil    reuni'),
       findsOneWidget,
     );
   });
