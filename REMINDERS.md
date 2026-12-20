@@ -557,3 +557,36 @@ from the start): the target is built, the asking is new.
   * One named thing held on a provider - `enum StartUpRequest { quickAdd,
     noteSearch, backlogAdd }` - rather than a per-platform string read in three
     places; the fourth verb should be a value, not a mechanism.
+
+## An Android tile that sees several notes folders
+
+Asked for on 2026-12-20, not started, and *not outlined*: the note is the ask as
+it was made, and the shape is whoever picks it up to work out.
+
+> An Android tile that lets me see multiple notes folders.
+
+What is meant by *tile* was not said, and the two readings differ: the
+notification shade's Quick Settings tile, or one of the app's own tiles on the
+home screen, which exists already (`PlaneTxtWidgetProvider.kt` and friends, fed
+by `WidgetService`). The app has one notes folder today, `notes/` under the
+storage root (`StorageService.notesDirName`, made by `ensureDirectory`); several
+folders to look at is the new part either way.
+
+Start from the ask itself and ask the person who wrote it which tile they meant
+before designing anything.
+
+## Some support for todo.txt projects
+
+Asked for on 2026-12-20, not started, and *not outlined*.
+
+> Some support for TODO.txt styled projects ("+project").
+
+todo.txt writes a project as `+project` and a context as `@context`, both anywhere
+in the line's text; the app writes `- [ ]` and the signs the day reads, and `@`
+already means an hour (`- @09:30 Team standup`). What *some support* is - reading
+the projects, writing them, listing them, only completing them - was not said, and
+the `@` clash is a question rather than a detail.
+
+Look at todo.txt's own spec and ask what is wanted before writing a parser; the
+sign group of `- [ ] !_ ...` (`todo_mark.dart`) is the nearest thing the app
+already does with a line's signs, but it is not a precedent to copy.
