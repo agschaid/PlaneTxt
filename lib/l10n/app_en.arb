@@ -1802,6 +1802,18 @@
   "@todoHide": {
     "description": "Menu item that puts a todo out of the day's sight, from a long press on a todo row"
   },
+  "todoMarkImportant": "Important",
+  "@todoMarkImportant": {
+    "description": "Menu item that says a todo matters more than the rest of the day; a check stands beside it when the todo already says so"
+  },
+  "todoMarkWorking": "Working on it",
+  "@todoMarkWorking": {
+    "description": "Menu item that says a todo is the one being worked on, the row a day is read from"
+  },
+  "todoMarkWaiting": "Waiting for something",
+  "@todoMarkWaiting": {
+    "description": "Menu item that says a todo is blocked on something that has not arrived, so nothing can be done about it today"
+  },
   "todoPostpone": "Postpone",
   "@todoPostpone": {
     "description": "Menu item that sends a todo to a later day, from a long press on a todo row"

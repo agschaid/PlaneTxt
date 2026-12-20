@@ -74,5 +74,36 @@ meet me at @09:00
 
       expect(WidgetService.widgetTodos(content), ['○ buy milk']);
     });
+
+    test('the todo in hand leads the five, and the one that waits is not one',
+        () {
+      // Five lines beside the app's icon answer "what now", which is the
+      // question a parked todo cannot answer. The one being worked on is put
+      // first for the same reason, and what the day is done with last.
+      const content = '# Todos\n- [ ] buy milk\n- [ ] ? wait for Ana\n'
+          '- [ ] _ fix the gate\n- [ ] ! call the plumber\n'
+          '- [x] water the plants\n';
+
+      expect(WidgetService.widgetTodos(content), [
+        '○ fix the gate',
+        '○ buy milk',
+        '○ call the plumber',
+        '✓ water the plants',
+      ]);
+    });
+
+    test('the signs are read and not printed, unless they are the words', () {
+      // A `?` on a home screen is a character whose meaning is a legend away, so
+      // the signs are said by a line's place in the list rather than written
+      // out. Words that only happen to begin with a sign are said as written.
+      const content = '# Todos\n- [ ] !important thing\n- [ ] !\n'
+          '- [ ] !_ fix the gate\n';
+
+      expect(WidgetService.widgetTodos(content), [
+        '○ fix the gate',
+        '○ !important thing',
+        '○ !',
+      ]);
+    });
   });
 }

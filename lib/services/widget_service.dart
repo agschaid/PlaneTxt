@@ -245,29 +245,47 @@ class WidgetService {
 
   /// The day's todos as the widget lists them: a box drawn as a mark, and the
   /// text of the line. A line the day was told not to show is not one of them,
-  /// so a todo put aside behind a `>` never reaches the home screen. The widget
-  /// shows five at most.
+  /// so a todo put aside behind a `>` never reaches the home screen. Neither is
+  /// one that waits on something: five lines beside the app's icon answer "what
+  /// now", and a todo that cannot be done today is no answer to that.
+  ///
+  /// The one being worked on is first, the ordinary ones follow, and what the
+  /// day is done with is last: the order the day's own tasks section puts them
+  /// in, since it is the same question the widget is asked.
+  ///
+  /// The signs a todo carries are read and not printed. The widget has no colour
+  /// and no weight to spend, and a bare `?` on a home screen is a character whose
+  /// meaning is a legend away; what the signs say is said here by the line's
+  /// place in the list, which is the only channel this surface has.
   @visibleForTesting
   static List<String> widgetTodos(String content) {
     final lines = content.split('\n');
-    final todos = <String>[];
+    final inHand = <String>[];
+    final owed = <String>[];
+    final done = <String>[];
 
     for (final line in lines) {
       final trimmed = line.trim();
-      final todoMatch =
-          RegExp(r'^-\s*\[\s*([xX\s])\s*\]\s+(.+)$').firstMatch(trimmed);
-      if (todoMatch != null) {
-        final isCompleted = todoMatch.group(1)!.toLowerCase() == 'x';
-        final text = todoMatch.group(2)!.trim();
-        if (text.isNotEmpty) {
-          // Add visual indicator for completion status
-          final status = isCompleted ? '✓' : '○';
-          todos.add('$status $text');
-        }
+      final todoMatch = RegExp(r'^-\s*\[\s*([xX\s])\s*\]\s*([?!_]*)\s+(.+)$')
+          .firstMatch(trimmed);
+      if (todoMatch == null) continue;
+      final marks = TodoMark.parse(todoMatch.group(2)!);
+      if (marks.contains(TodoMark.parked)) continue;
+      final text = todoMatch.group(3)!.trim();
+      if (text.isEmpty) continue;
+      // Visual indicator for completion status
+      final status = todoMatch.group(1)!.toLowerCase() == 'x' ? '✓' : '○';
+      final shown = '$status $text';
+      if (status == '✓') {
+        done.add(shown);
+      } else if (TodoMark.posture(marks) == TodoMark.working) {
+        inHand.add(shown);
+      } else {
+        owed.add(shown);
       }
     }
 
-    return todos.take(5).toList(); // Limit to 5 todos
+    return [...inHand, ...owed, ...done].take(5).toList(); // Limit to 5 todos
   }
 
   /// The day's events as the widget lists them: the ones with no time first,

@@ -26,6 +26,10 @@ class DailyContentView extends StatelessWidget {
   final void Function(TaskItem task)? onHideTask;
   final void Function(TaskItem task)? onPostponeTask;
 
+  /// Writes the group of signs a todo carries, as its row's menu asks for it.
+  /// Left out with the two above where a day is read rather than owed.
+  final void Function(TaskItem task, Set<TodoMark> marks)? onMarkTask;
+
   /// Opens the day's file where one of its lines stands, at [line] counting
   /// from zero: the way out of a screen that shows a file to the one that
   /// edits it, asked of the line a person is looking at rather than of the
@@ -46,6 +50,7 @@ class DailyContentView extends StatelessWidget {
     this.onToggleTask,
     this.onHideTask,
     this.onPostponeTask,
+    this.onMarkTask,
     this.onEditLine,
     this.pendingTasks = const {},
   });
@@ -70,6 +75,7 @@ class DailyContentView extends StatelessWidget {
           onToggleTask: onToggleTask,
           onHideTask: onHideTask,
           onPostponeTask: onPostponeTask,
+          onMarkTask: onMarkTask,
           onEditLine: onEditLine,
           pendingTasks: pendingTasks,
         ),
@@ -272,6 +278,10 @@ class TasksSection extends StatelessWidget {
   final void Function(TaskItem task)? onHideTask;
   final void Function(TaskItem task)? onPostponeTask;
 
+  /// Writes the group of signs a todo carries: the third thing the row's menu
+  /// offers, and left out with the two above where a day is read not owed.
+  final void Function(TaskItem task, Set<TodoMark> marks)? onMarkTask;
+
   /// Opens the day's file on a todo's line.
   /// See [DailyContentView.onEditLine].
   final void Function(int line)? onEditLine;
@@ -284,6 +294,7 @@ class TasksSection extends StatelessWidget {
     this.onToggleTask,
     this.onHideTask,
     this.onPostponeTask,
+    this.onMarkTask,
     this.onEditLine,
     this.pendingTasks = const {},
   });
@@ -294,26 +305,59 @@ class TasksSection extends StatelessWidget {
     if (tasks.isEmpty) return const SizedBox.shrink();
 
     final ask = onEditLine;
+    final askMarks = onMarkTask;
     return _SectionContainer(
       icon: Icons.task_alt,
       title: context.l10n.dayTasks,
-      children: tasks.map((task) {
+      children: _inShowingOrder(tasks, pendingTasks).map((task) {
         final done = pendingTasks[task.line] ?? task.isCompleted;
         return _TaskRow(
           text: task.text,
           description: task.description,
           done: done,
+          marks: task.marks,
           saving: pendingTasks.containsKey(task.line),
           onToggle:
               onToggleTask == null ? null : () => onToggleTask!(task, !done),
           onHide: onHideTask == null ? null : () => onHideTask!(task),
           onPostpone:
               onPostponeTask == null ? null : () => onPostponeTask!(task),
+          onMarks: askMarks == null ? null : (marks) => askMarks(task, marks),
           onEdit: ask == null || task.line < 0 ? null : () => ask(task.line),
         );
       }).toList(),
     );
   }
+}
+
+/// The day's todos in the order the tasks section shows them: the one being
+/// worked on, then the ordinary ones, then the ones that wait, and everything
+/// the day is done with at the bottom.
+///
+/// The grouping is only ever the screen's. Marks say how an open todo stands,
+/// so a done row goes last whatever it carries - it would else stay at the top
+/// of the day for as long as it was remembered - and within a place the todos
+/// keep the order the day holds them in. Nothing here is written back: a mark
+/// moves a row on the screen, not a line in the file, which is what keeps a day
+/// reading as it was written and leaves no reordering to take back.
+List<TaskItem> _inShowingOrder(
+  List<TaskItem> tasks,
+  Map<int, bool> pendingTasks,
+) {
+  int place(TaskItem task) {
+    if (pendingTasks[task.line] ?? task.isCompleted) return 3;
+    return switch (task.posture) {
+      TodoMark.working => 0,
+      TodoMark.parked => 2,
+      _ => 1,
+    };
+  }
+
+  final places = [for (var i = 0; i < 4; i++) <TaskItem>[]];
+  for (final task in tasks) {
+    places[place(task)].add(task);
+  }
+  return [for (final place in places) ...place];
 }
 
 class _TaskRow extends StatelessWidget {
@@ -322,6 +366,14 @@ class _TaskRow extends StatelessWidget {
   /// What the task holds under its line, shown like an event's description.
   final String description;
   final bool done;
+
+  /// What the line says about itself besides being done or not, as the group of
+  /// signs written after its checkbox. See [TodoMark].
+  ///
+  /// A todo that is done carries its signs and says none of them: they speak of
+  /// how an open todo stands, and a finished one stands nowhere. Unticking the
+  /// row brings them all back, which is the whole reason they are kept.
+  final Set<TodoMark> marks;
 
   /// The new state is being written: a small indicator says so.
   final bool saving;
@@ -333,6 +385,11 @@ class _TaskRow extends StatelessWidget {
   final VoidCallback? onHide;
   final VoidCallback? onPostpone;
 
+  /// Asks the day for the group of signs [marks] would become. The row works
+  /// out what a tap means - the two states are one question with two answers -
+  /// and leaves the writing, and its undo, to whoever owns the day.
+  final void Function(Set<TodoMark> marks)? onMarks;
+
   /// The file, opened where this todo stands: the way out of a screen that
   /// shows the day. Offered whatever the day has decided about the todo - a
   /// settled line is still a line worth reading where it is written.
@@ -342,15 +399,39 @@ class _TaskRow extends StatelessWidget {
     required this.text,
     this.description = '',
     required this.done,
+    this.marks = const {},
     this.saving = false,
     this.onToggle,
     this.onHide,
     this.onPostpone,
+    this.onMarks,
     this.onEdit,
   });
 
   static const String _hideChoice = 'hide';
   static const String _postponeChoice = 'postpone';
+  static const String _importantChoice = 'important';
+  static const String _workingChoice = 'working';
+  static const String _waitingChoice = 'waiting';
+
+  /// The group the row has, with [mark] asked for.
+  ///
+  /// Asking for the sign a row already carries puts it down again, which is how
+  /// every one of the three is taken off. The two states are one question with
+  /// two answers - a todo that waits is not the one in hand - so asking for a
+  /// state takes the other one off rather than joining it. Important is no such
+  /// answer: it is said alongside either state or neither, and is left alone by
+  /// a tap on the others.
+  Set<TodoMark> _asking(TodoMark mark) {
+    final asked = {...marks};
+    if (!asked.remove(mark)) {
+      if (mark != TodoMark.important) {
+        asked.remove(mark == TodoMark.parked ? TodoMark.working : TodoMark.parked);
+      }
+      asked.add(mark);
+    }
+    return asked;
+  }
 
   /// The menu of one todo, opened where the row stands.
   ///
@@ -374,6 +455,7 @@ class _TaskRow extends StatelessWidget {
       String label, {
       required bool enabled,
       Color? colour,
+      bool on = false,
     }) =>
         PopupMenuItem(
           value: value,
@@ -384,13 +466,33 @@ class _TaskRow extends StatelessWidget {
               label,
               style: colour == null ? null : TextStyle(color: colour),
             ),
+            // The sign a row already carries is shown as such: a menu that only
+            // offered the three marks would otherwise read as three things to
+            // add to a todo that has them.
+            trailing: on ? Icon(Icons.check, color: colour) : null,
           ),
         );
+
+    final important = marks.contains(TodoMark.important);
+    final posture = TodoMark.posture(marks);
 
     final chosen = await showMenu<String>(
       context: context,
       position: position,
       items: [
+        entry(_importantChoice, Icons.star, l10n.todoMarkImportant,
+            enabled: !done && onMarks != null,
+            colour: important ? colors.error : dim,
+            on: important),
+        entry(_workingChoice, Icons.bolt, l10n.todoMarkWorking,
+            enabled: !done && onMarks != null,
+            colour: dim,
+            on: posture == TodoMark.working),
+        entry(_waitingChoice, Icons.hourglass_empty, l10n.todoMarkWaiting,
+            enabled: !done && onMarks != null,
+            colour: dim,
+            on: posture == TodoMark.parked),
+        const PopupMenuDivider(),
         entry(_hideChoice, Icons.visibility_off_outlined, l10n.todoHide,
             enabled: !done, colour: dim),
         entry(_postponeChoice, Icons.more_time, l10n.todoPostpone,
@@ -419,6 +521,12 @@ class _TaskRow extends StatelessWidget {
         onHide?.call();
       case _postponeChoice:
         onPostpone?.call();
+      case _importantChoice:
+        onMarks?.call(_asking(TodoMark.important));
+      case _workingChoice:
+        onMarks?.call(_asking(TodoMark.working));
+      case _waitingChoice:
+        onMarks?.call(_asking(TodoMark.parked));
       case _editChoice:
         onEdit?.call();
     }
@@ -427,7 +535,14 @@ class _TaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final canAsk = onHide != null || onPostpone != null || onEdit != null;
+    final canAsk = onHide != null ||
+        onPostpone != null ||
+        onMarks != null ||
+        onEdit != null;
+    // A done todo keeps its signs and shows none of them, so both start by
+    // asking whether there is anything to show.
+    final important = !done && marks.contains(TodoMark.important);
+    final posture = done ? null : TodoMark.posture(marks);
     return Semantics(
       checked: done,
       // The menu opens where the row stands, so it is opened from a context
@@ -451,7 +566,12 @@ class _TaskRow extends StatelessWidget {
                   Icon(
                     done ? Icons.check_box : Icons.check_box_outline_blank,
                     size: 20,
-                    color: done ? colors.secondary : colors.error,
+                    // Green whether or not it is ticked: what the box is owed
+                    // says whether the todo is done, and its colour said that
+                    // for years without anything else needing to say it. The
+                    // red is the todo's own, now - the one line of the day that
+                    // asks to be read first.
+                    color: important ? colors.error : colors.secondary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -465,8 +585,19 @@ class _TaskRow extends StatelessWidget {
                                     decoration: done
                                         ? TextDecoration.lineThrough
                                         : null,
-                                    color:
-                                        done ? colors.onSurfaceVariant : null,
+                                    // The todo that waits is put aside for the
+                                    // looking: still owed, but nothing to do
+                                    // about it today.
+                                    color: done || posture == TodoMark.parked
+                                        ? colors.onSurfaceVariant
+                                        : null,
+                                    // The todo in hand is the one a day is
+                                    // worked through, so it is the one row of
+                                    // the section the eye is meant to find.
+                                    fontWeight:
+                                        posture == TodoMark.working //
+                                            ? FontWeight.bold
+                                            : null,
                                   ),
                         ),
                         if (description.isNotEmpty) ...[

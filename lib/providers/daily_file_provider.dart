@@ -345,6 +345,18 @@ class DailyFileProvider extends ChangeNotifier {
       updateDailyFile(date,
           (content) => DailyContentHelper.setTodoDone(content, task, done));
 
+  /// Writes the group of signs [task] carries in the day [date], and says
+  /// whether the day still had it to write to: the same answer [hideTodo] gives,
+  /// for the same reason - a folder can carry a todo away after its row was
+  /// read, and a menu that promised to mark it would be lying.
+  ///
+  /// The whole group goes in rather than only the sign that was tapped, so the
+  /// day keeps the single order the app writes in even for a line someone marked
+  /// by hand in another one.
+  Future<bool> setTodoMarks(String date, TaskItem task, Set<TodoMark> marks) =>
+      _editDay(
+          date, (content) => DailyContentHelper.setTodoMarks(content, task, marks));
+
   /// Puts one todo of [date] aside, and says whether the day had it to hide:
   /// a folder syncing underneath the screen can carry the todo away after the
   /// row was read, and a menu that promised to hide it would be lying.

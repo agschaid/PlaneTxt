@@ -273,6 +273,8 @@ class _CalendarViewState extends State<CalendarView> {
                   _hideTask(dailyFileProvider, dateString, task),
               onPostponeTask: (task) =>
                   _postponeTask(dailyFileProvider, dateString, task),
+              onMarkTask: (task, marks) =>
+                  _markTask(dailyFileProvider, dateString, task, marks),
               // A row asks for its own line, which is the one thing the screen
               // cannot guess: the row holds what the reader found where.
               onEditLine: (line) => _openDailyEditor(
@@ -407,6 +409,28 @@ class _CalendarViewState extends State<CalendarView> {
       if (pending.isEmpty) _pendingTasks.remove(date);
     });
     if (error != null) _showSaveError(context, error);
+  }
+
+  /// Writes what a todo says about itself: important, waited on, or the one in
+  /// hand. Nothing is said about it afterwards: the row changes colour, weight
+  /// or place the moment the day comes back, and the way back is the same menu
+  /// and the same entry, so only a write that failed or missed has anything to
+  /// tell the person.
+  Future<void> _markTask(DailyFileProvider dailyFileProvider, String date,
+      TaskItem task, Set<TodoMark> marks) async {
+    Object? error;
+    var written = false;
+    try {
+      written = await dailyFileProvider.setTodoMarks(date, task, marks);
+    } catch (e) {
+      error = e;
+    }
+    if (!mounted) return;
+    if (error != null) {
+      _showSaveError(context, error);
+    } else if (!written) {
+      _showTodoGone(context);
+    }
   }
 
   /// Puts one todo out of the day's sight, with the way back in the snackbar:

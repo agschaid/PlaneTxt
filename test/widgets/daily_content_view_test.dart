@@ -18,6 +18,7 @@ void main() {
   late List<String> hides;
   late List<String> postpones;
   late List<int> edits;
+  late List<({String text, String marks})> marksAsked;
   late int editorOpenings;
 
   const date = '20261011';
@@ -45,6 +46,7 @@ void main() {
     hides = [];
     postpones = [];
     edits = [];
+    marksAsked = [];
     editorOpenings = 0;
   });
 
@@ -71,6 +73,10 @@ void main() {
                 toggles.add((text: task.text, done: done)),
             onHideTask: menu ? (task) => hides.add(task.text) : null,
             onPostponeTask: menu ? (task) => postpones.add(task.text) : null,
+            onMarkTask: menu
+                ? (task, marks) => marksAsked
+                    .add((text: task.text, marks: TodoMark.write(marks)))
+                : null,
             onEditLine: menu ? edits.add : null,
           ),
         ),
@@ -474,6 +480,201 @@ void main() {
       await tester.longPress(find.text('ran 5 km'));
       await tester.pumpAndSettle();
       expect(find.text('Edit in the file'), findsNothing);
+    });
+  });
+
+  group('what a todo says about itself', () {
+    /// A day whose five todos say five different things: an ordinary one, an
+    /// important one, one that waits, one being worked on, and one the day is
+    /// done with that still carries the sign it was worked on under.
+    Future<void> pumpMarkedDay(WidgetTester tester) async {
+      File('${tempDir.path}/Org/dailies/$date.md').writeAsStringSync(
+          '# Todos\n- [ ] Buy milk\n- [ ] ! Call the plumber\n'
+          '- [ ] ? Wait for Ana\n- [ ] _ Fix the gate\n'
+          '- [x] _ Water the plants\n\n# Logs\nran 5 km\n');
+      await pumpDay(tester);
+    }
+
+    /// The rows of the day, in the order the screen lays them out.
+    List<String?> shownAs(WidgetTester tester) => tester
+        .widgetList<InlineMarkdown>(find.byType(InlineMarkdown))
+        .map((row) => row.data)
+        .toList();
+
+    testWidgets('the one in hand leads, what waits and what is done follow',
+        (tester) async {
+      await pumpMarkedDay(tester);
+
+      expect(
+          shownAs(tester),
+          containsAllInOrder([
+            'Fix the gate', // in hand: the row a day is read from
+            'Buy milk',
+            'Call the plumber',
+            'Wait for Ana', // waiting: put aside for the looking
+            'Water the plants', // and what the day is done with, below it all
+          ]));
+    });
+
+    testWidgets('the order is the screen\'s and never the file\'s',
+        (tester) async {
+      final file = File('${tempDir.path}/Org/dailies/$date.md');
+      final asWritten = '''# Todos
+- [ ] Buy milk
+- [ ] ! Call the plumber
+- [ ] ? Wait for Ana
+- [ ] _ Fix the gate
+- [x] _ Water the plants
+
+# Logs
+ran 5 km
+''';
+      file.writeAsStringSync(asWritten);
+      await pumpMarkedDay(tester);
+
+      // A mark moves a row on the screen and not a line in the day, so the day
+      // still reads as it was written and there is no reordering to take back.
+      expect(shownAs(tester).first, 'Fix the gate');
+      expect(file.readAsStringSync(), asWritten);
+    });
+
+    testWidgets('the red of a box is the todo\'s own, not its being owed',
+        (tester) async {
+      await pumpMarkedDay(tester);
+      final scheme =
+          Theme.of(tester.element(find.byType(TasksSection))).colorScheme;
+
+      // Undone boxes, in the order they are shown.
+      expect(
+        tester
+            .widgetList<Icon>(find.byIcon(Icons.check_box_outline_blank))
+            .map((box) => box.color)
+            .toList(),
+        [
+          scheme.secondary, // Fix the gate
+          scheme.secondary, // Buy milk
+          scheme.error, // Call the plumber: the one that asked to be read first
+          scheme.secondary, // Wait for Ana
+        ],
+      );
+      // A todo the day is done with is green whatever it carried, and so is an
+      // ordinary undone one: the colour that used to say `undone` is spent on
+      // importance now, and nothing else was meant to change.
+      expect(tester.widget<Icon>(find.byIcon(Icons.check_box)).color,
+          scheme.secondary);
+    });
+
+    testWidgets('the one in hand is bold, the one that waits is dimmed',
+        (tester) async {
+      await pumpMarkedDay(tester);
+      final scheme =
+          Theme.of(tester.element(find.byType(TasksSection))).colorScheme;
+
+      expect(_styleOf(_spanOf(tester, 'Fix the gate'), 'Fix the gate')?.fontWeight,
+          FontWeight.bold);
+      expect(_styleOf(_spanOf(tester, 'Buy milk'), 'Buy milk')?.fontWeight,
+          isNot(FontWeight.bold));
+      expect(_styleOf(_spanOf(tester, 'Wait for Ana'), 'Wait for Ana')?.color,
+          scheme.onSurfaceVariant);
+    });
+
+    testWidgets('what a todo was says nothing once the day is done with it',
+        (tester) async {
+      await pumpMarkedDay(tester);
+
+      // `- [x] _ Water the plants`: struck through, unbolded, and no red box.
+      final style =
+          _styleOf(_spanOf(tester, 'Water the plants'), 'Water the plants')!;
+      expect(style.decoration, TextDecoration.lineThrough);
+      expect(style.fontWeight, isNot(FontWeight.bold));
+    });
+
+    testWidgets('a long press asks what a todo is', (tester) async {
+      await pumpMarkedDay(tester);
+
+      await tester.longPress(find.text('Buy milk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Important'), findsOneWidget);
+      expect(find.text('Working on it'), findsOneWidget);
+      expect(find.text('Waiting for something'), findsOneWidget);
+
+      await tester.tap(find.text('Important'));
+      await tester.pumpAndSettle();
+
+      expect(marksAsked, [(text: 'Buy milk', marks: '!')]);
+    });
+
+    testWidgets('the sign a todo carries is shown as one', (tester) async {
+      await pumpMarkedDay(tester);
+
+      await tester.longPress(find.text('Call the plumber'));
+      await tester.pumpAndSettle();
+
+      // A menu of three things to add would read as three things missing.
+      expect(
+        find.descendant(
+            of: find.widgetWithText(ListTile, 'Important'),
+            matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+            of: find.widgetWithText(ListTile, 'Working on it'),
+            matching: find.byIcon(Icons.check)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the two states are one question with two answers',
+        (tester) async {
+      await pumpMarkedDay(tester);
+
+      // `- [ ] ? Wait for Ana` asked to be worked on: waiting is what stops, so
+      // the ask is a state taken off as much as one put on.
+      await tester.longPress(find.text('Wait for Ana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Working on it'));
+      await tester.pumpAndSettle();
+      expect(marksAsked, [(text: 'Wait for Ana', marks: '_')]);
+
+      // And the state a row already carries is put down by the same entry.
+      await tester.longPress(find.text('Fix the gate'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Working on it'));
+      await tester.pumpAndSettle();
+      expect(marksAsked.last, (text: 'Fix the gate', marks: ''));
+    });
+
+    testWidgets('importance is said alongside a state, not instead of one',
+        (tester) async {
+      await pumpMarkedDay(tester);
+
+      await tester.longPress(find.text('Fix the gate'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Important'));
+      await tester.pumpAndSettle();
+
+      // The row was in hand and stays in hand: `!_`, in the one order the app
+      // writes the group in.
+      expect(marksAsked, [(text: 'Fix the gate', marks: '!_')]);
+    });
+
+    testWidgets('what the day is done with is not asked what it is',
+        (tester) async {
+      await pumpMarkedDay(tester);
+
+      await tester.longPress(find.text('Water the plants'));
+      await tester.pumpAndSettle();
+      expect(find.text('Important'), findsOneWidget);
+
+      await tester.tap(find.text('Important'));
+      await tester.pumpAndSettle();
+
+      // Greyed with the two verbs of the day: a settled todo keeps the marks it
+      // was finished under, and unticking it brings them back.
+      expect(marksAsked, isEmpty);
+      expect(find.text('A todo the day is done with stays where it is.'),
+          findsOneWidget);
     });
   });
 }

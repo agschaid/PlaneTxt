@@ -387,6 +387,31 @@ void main() {
       expect(editorText(tester), '- [x] done\n- [ ] ');
     });
 
+    testWidgets('Enter after a todo that says what it is starts a plain one',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // The signs belong to the todo the line above, not to the one being begun:
+      // a second todo carried the meaning of "this is the one in hand" merely by
+      // being typed under one.
+      await pressEnter(tester, '- [ ] !_ fix the gate');
+
+      expect(editorText(tester), '- [ ] !_ fix the gate\n- [ ] ');
+    });
+
+    testWidgets('the toolbar ticks a todo without disturbing its signs',
+        (tester) async {
+      await tester.pumpWidget(editor());
+      // The toolbar's verb belongs to the line the cursor stands on.
+      await setValue(tester, '- [ ] !_ fix the gate');
+
+      await tester.tap(find.byTooltip('Toggle Todo'));
+      await tester.pump();
+
+      // The box is all the toolbar writes, which is what lets a tap and the tap
+      // back restore a line exactly.
+      expect(editorText(tester), '- [x] !_ fix the gate');
+    });
+
     testWidgets('Enter on an empty item ends the list', (tester) async {
       await tester.pumpWidget(editor());
       await pressEnter(tester, '- milk\n- ');

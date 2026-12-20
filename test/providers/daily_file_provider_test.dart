@@ -432,6 +432,65 @@ a line of a sub-chapter
   });
 
   group('the writes of a todo menu', () {
+    test('the signs of a todo are written, and the day is otherwise its own',
+        () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n    its note\n'
+          '- [x] b\n\n# Notes\n- idea\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final tasks = provider.getTasks('20261011');
+
+      expect(
+          await provider.setTodoMarks('20261011', tasks.first, {
+            TodoMark.important,
+          }),
+          isTrue);
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] ! a\n    its note\n- [x] b\n\n# Notes\n- idea\n');
+      // Read back the way a row reads the day: a screen learns what its tap did
+      // from the file, not from what it asked for.
+      expect(provider.getTasks('20261011').first.marks, {TodoMark.important});
+
+      // A sign put on a todo the day is done with keeps the tick where it was.
+      expect(
+          await provider.setTodoMarks('20261011', tasks.last, {
+            TodoMark.working,
+          }),
+          isTrue);
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] ! a\n    its note\n- [x] _ b\n\n# Notes\n- idea\n');
+    });
+
+    test('the whole group is written, so one order stands in the day',
+        () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] ?_ a\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+
+      // Asked for by a row that reads `?_` as waiting and is asked to matter:
+      // importance joins the state, and the sign that made the line claim two
+      // states goes, because nothing can account for it now.
+      expect(
+          await provider.setTodoMarks('20261011', task, {
+            TodoMark.important,
+            TodoMark.parked,
+          }),
+          isTrue);
+      expect(daily('20261011').readAsStringSync(), '# Todos\n- [ ] !? a\n');
+    });
+
+    test('a todo the folder carried away is marked nowhere', () async {
+      daily('20261011').writeAsStringSync('# Todos\n- [ ] a\n');
+      await provider.ensureDailyFileLoaded('20261011');
+      final task = provider.getTasks('20261011').single;
+      daily('20261011')
+          .writeAsStringSync('# Todos\n- [ ] written by another\n');
+
+      expect(await provider.setTodoMarks('20261011', task, {TodoMark.important}),
+          isFalse);
+      expect(daily('20261011').readAsStringSync(),
+          '# Todos\n- [ ] written by another\n');
+    });
+
     test('hiding takes the todo out of the day, and undo puts it back',
         () async {
       daily('20261011')
