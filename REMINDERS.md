@@ -577,16 +577,113 @@ before designing anything.
 
 ## Some support for todo.txt projects
 
-Asked for on 2026-12-20, not started, and *not outlined*.
+Asked for on 2026-12-20, again in words that were not a spec, and left open on
+purpose. What was written down, as written:
 
-> Some support for TODO.txt styled projects ("+project").
+  * the want is *visual weight* for projects, and only the `+` half of todo.txt -
+    colouring them is the example given;
+  * the syntax thought of is a word of letters and digits begun by `+`, with
+    whitespace either side of it - "more or less, there are some rough edges for
+    sure";
+  * they might be used to order todos, though the sentence about that was left
+    unfinished, so how much weight that half of the idea carries is unknown;
+  * typing `+` in a todo might answer with a little autocomplete dropdown;
+  * and the note ends by doubting the whole thing: it reads as alien to a
+    Markdown file, and chapters are named as the thing to work with instead.
 
-todo.txt writes a project as `+project` and a context as `@context`, both anywhere
-in the line's text; the app writes `- [ ]` and the signs the day reads, and `@`
-already means an hour (`- @09:30 Team standup`). What *some support* is - reading
-the projects, writing them, listing them, only completing them - was not said, and
-the `@` clash is a question rather than a detail.
+**Thoughts.** The doubt is the most useful part of the note, so it is answered
+first and the rest is arranged around it.
 
-Look at todo.txt's own spec and ask what is wanted before writing a parser; the
-sign group of `- [ ] !_ ...` (`todo_mark.dart`) is the nearest thing the app
-already does with a line's signs, but it is not a precedent to copy.
+*The ask is four asks, and they do not cost the same.* Colouring a `+word`.
+Ordering by project. Completing a `+` while typing. And the closing doubt that
+questions the first three. Doing the first commits to none of the others, which
+is worth more than it sounds: the format decisions here are easy to make and hard
+to take back, because a sign written into a hundred days is in those days
+afterwards.
+
+*Colour is nearly free and takes nothing back.* A row's words are already rendered
+as Markdown (`InlineMarkdown`, a `MarkdownBody` over the text), so colouring a
+`+word` is styling one token of a span tree that is already being built: the
+file's bytes do not change, every other reader keeps seeing `+gate` as the plain
+text it is today, and the feature can be lived with for a month and deleted
+without a migration. That it is *reversible* is its main property - it is the only
+one of the four that can be tried and untried with nothing to undo. One warning:
+`secondary` is spent. It is the colour of an undone box in a day, so a tag wearing
+it in a todo's text is an extra box that means nothing; `onSurfaceVariant` says
+*not being looked at*, which is the opposite of weight; `tertiary` is the one the
+day does not use for anything.
+
+*The syntax has the rough edges the note expects, and one that is not its fault.*
+Whitespace either side misses a tag at the end of a line, which is where a tag
+wants to be written, and misses one standing before a comma. A class of letters
+and digits excludes the names people actually write (`+web-design`). And a `+` in
+prose answers to it: `+1 to that`, `+5 kg`, `+33 6 12 34 56`. A rule that survives
+real lines: a `+` at a word boundary, then a *letter*, then letters, digits or
+hyphens, ending wherever the word ends - which drops the numbers and the phone
+numbers and needs nothing after the word. Two things already in the format to
+know about: `+` is one of the three bullet characters the parser accepts
+(`MarkdownParser.todoLine` reads `[-*+]`, so `+ [ ] x` is a todo), and a `+` at the
+head of a line is a GFM bullet - a bullet needs the space and a tag has none, so
+they do not collide, but they are one keystroke apart. And `_` inside a tag is not
+a syntax question at all: `_` is emphasis, so a line that puts one inside a tag
+has handed the words after it to somebody else's italics.
+
+*Ordering is the half the note is unsure about, and it is not free.* It wants the
+rows the marks already sort, and the day's Todos section has an order since this
+month: in hand, ordinary, waiting, finished. A project is a second claim on the
+same list, and one of the two has to lead - or the section is a grid, which is a
+different screen. Nothing here is impossible; it is the second half of a decision
+the note has not made yet.
+
+*The dropdown is the dearest of the three, and it stands on the other two.* The
+editor is a field with an input formatter; an overlay that follows the caret is a
+day's work. What is not a day's work is where the names come from: the set of
+projects a folder holds means reading the pile and the days, and then answering
+whether `+garden-gate` is a new project or a misspelling of `+gate`. A dropdown
+that suggests one name and lets a person type the next is how a folder ends up
+with three spellings of one project, which is worse than no dropdown.
+
+*On the doubt, and on chapters: the note is right, and the two answers are for
+two different files.* A `# Wedding` is structure a Markdown reader already knows;
+a `+gate` inside a sentence is a word it has to be told. The pile's own roadmap
+wants headers taken seriously - fold a chapter, move a line to one, make a new one
+(`Later, when the core stands`, above) - and a file of loose lines is exactly where
+a header says the most.
+
+But a header cannot do the ordering job *inside a day*, and that is where ordering
+was wanted. Three things the core does today, the third checked by running it:
+`parseTasks` ignores chapters altogether, so a todo under any header is a todo; the
+provider reads a day's tasks and counts its undone ones the same chapter-blind way,
+so the day shows and counts whatever is written under a sub-header; but
+`DailyContentHelper._sectionEnd` ends the todos chapter at a header of *any* depth,
+so every writer that inserts into the chapter - carry-over, refill, promoting a line
+from the pile - stops at the sub-header and writes above it. The split, run against
+a day of `- [ ] alpha`, `## Wedding`, `- [ ] book venue`: a carried-over todo lands
+under `alpha`, not under the one the person can see at the bottom of the section.
+So the list a person reads and counts is not the list the writers write, and the
+todos under a sub-header are the ones no insertion will ever reach. (The reader's
+other rule disagrees as well: `_Chapter.holds`, which decides where a log or a note
+stands, calls a deeper header a sub-chapter and keeps it inside.) Ticking and
+marking are unaffected - they find a line by index across the whole day - which is
+why the split has stayed invisible.
+
+So: a tag groups what lives *in a day*, where the headers are taken and the writers
+count them; a header groups what lives in *the pile*, where they are not. The wish
+to colour projects and the wish to work with chapters are not rivals, and picking
+one is not needed.
+
+**What to do, if anything.** Colour, and only colour, in both places a `+word` is
+shown: it is the whole of the stated want, it is reversible, and it makes the
+format decision unnecessary for now - the colour can be painted by a rule stricter
+than the one proposed, and loosened later if real lines want it. Then live with it
+before ordering anything, and keep the dropdown behind both. A sub-header inside a
+day's Todos chapter wants deciding regardless of this entry: either the writers
+stop at a matching chapter header rather than at any header, which makes chapters
+usable inside a day, or a header deeper than a chapter is said to be no structure
+at all. Today it is neither, and a person who writes one loses their todos to
+carry-over without a sign that anything happened.
+
+**Still open, and none of them answerable from here.** Whether a todo can carry two
+projects. Whether the app ever *writes* a project or only reads one a person typed.
+Where a dropdown's names would come from, if it ever gets one. And what the
+unfinished sentence about ordering was going to say.
