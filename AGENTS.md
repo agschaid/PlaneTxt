@@ -43,6 +43,26 @@ flutter build macos            # Build for macOS
 flutter build linux            # Build for Linux
 ```
 
+### Building for Android
+
+An APK build needs two things this project cannot check for itself:
+
+- **A JDK Gradle accepts.** Gradle 8.14 rejects Java 27 (`Newer than known valid Java version`);
+  point Flutter at Java 17-24 with `flutter config --jdk-dir=<path>` or `JAVA_HOME`.
+- **An Android SDK Gradle may write to.** The NDK is not optional here:
+  `path_provider_android` depends on `jni`, whose `android/build.gradle` compiles a native
+  library with CMake, so Gradle installs `ndk;<flutter.ndkVersion>` into the SDK on first
+  build. That needs `licenses/` to exist and the SDK directory to be writable. A read-only
+  or root-owned SDK (e.g. a system-wide `/opt/android-sdk`) fails with
+  `LicenceNotAcceptedException` - no sandbox setting or permission flag fixes it; the SDK
+  has to be one the build user owns.
+
+Release signing comes from `android/key.properties` - `rootProject.file` in
+`android/app/build.gradle.kts`, so beside `gradle.properties`, not in `app/`. It is
+gitignored and falls back to the debug key when absent, so an APK built without it cannot be
+installed over an F-Droid or Play release of the same `applicationId` without uninstalling
+first.
+
 ## Code Style Guidelines
 
 ### Import Organization
