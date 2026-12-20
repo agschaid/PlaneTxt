@@ -560,20 +560,86 @@ from the start): the target is built, the asking is new.
 
 ## An Android tile that sees several notes folders
 
-Asked for on 2026-12-20, not started, and *not outlined*: the note is the ask as
-it was made, and the shape is whoever picks it up to work out.
+Asked for on 2026-12-20, and the three questions that were open about it were
+answered the same day. Not started.
 
 > An Android tile that lets me see multiple notes folders.
+> Mainly I want to read the notes of a folder, read-only, and I want to select
+> from some of those preconfigured folders, depending on the context I am in.
 
-What is meant by *tile* was not said, and the two readings differ: the
-notification shade's Quick Settings tile, or one of the app's own tiles on the
-home screen, which exists already (`PlaneTxtWidgetProvider.kt` and friends, fed
-by `WidgetService`). The app has one notes folder today, `notes/` under the
-storage root (`StorageService.notesDirName`, made by `ensureDirectory`); several
-folders to look at is the new part either way.
+**Settled.** *Tile* is the Quick Settings tile - the shade's, beside the Wi-Fi
+one (`android.service.quicksettings.TileService`), not a second home-screen
+widget. The folders are **subfolders of the one notes folder**, not several
+storage roots, so no second SAF grant is involved: the app holds the tree and has
+always been able to read them. What a tap opens is a **reader scoped to one
+folder, with no way to write from it** - not the notes tab with a folder folded
+open, and not the notes list filtered: the tile means reading, so the screen it
+arrives at should have no save path on it. And the asking chose, from the shapes
+offered, the one tile that **cycles** a configured list of folders rather than a
+tile per folder.
 
-Start from the ask itself and ask the person who wrote it which tile they meant
-before designing anything.
+One Android fact is what leaves the cycling tile as the only cheap answer: **a
+tile is declared in the manifest, so an app cannot gain a tile because a person
+typed a folder into a field.** A tile per folder means either hard-coded classes
+or one class repeated N times with the folder filled in from Settings - and either
+way the count is fixed at build time. One cycling tile dodges that and costs one
+manifest entry. Its label is therefore read as a *promise*: the shade must name the
+folder the next tap opens, because a label naming the folder a tap already left is
+a label that cannot be read. The back gesture is the app it came from, so a tile
+is not a way into the app's own tabs; that is why a scoped reader is a real screen
+rather than the notes tab, which is a way in.
+
+**What exists already.** minSdk is 24 (`FlutterExtension.kt` of the pinned
+Flutter), which is where `TileService` appeared: no version guard, no backport.
+`MainActivity` answers a `MethodChannel` (`fr.rvier.planetxt/intent`, `CHANNEL` at
+`:18`) out of what the launch intent carried - `getSharedText` at `:33` - and
+updates it in `onNewIntent` (`:86`), and `MainScreen._handleSharedIntents` (`:89`,
+`:204`, `:227`) spends it once storage is open: that is the rail a tap's request
+travels on, and it is built and tested for a share. The notes are read through
+`NoteFileProvider`, whose `noteFiles` are already paths the list folds by folder
+(`notes_view.dart`'s `_FolderEntry`), and the list already routes one kind of note
+somewhere that cannot write: a plain note goes to `PlainNoteView`, which reads it
+as it stands with no editor and no markdown (`notes_view.dart:489`), which is the
+read-only shape the tile wants, already argued for once.
+
+**What has to be built, and the order it wants doing.**
+
+  * **the reader** - a list of the notes in one folder, opening each for reading
+    with no save path anywhere on it. This is a Flutter screen and needs no device
+    to build or test;
+  * **the folders to cycle** - a list Settings writes and both halves read. Not
+    through `SharedPreferences`: what Dart's `SharedPreferences` writes on Android
+    is the plugin's own business - its own store, its own key prefix, and a string
+    *list* stored as one encoded string rather than as a Kotlin list
+    (`setEncodedStringList` handing the JSON to `dataStoreSetString` in
+    `SharedPreferencesPlugin.kt`) - so a tile that reads it with `getStringList` is
+    parsing somebody else's private format and will come back `null` quietly
+    forever. The app already has a bridge built for exactly this problem:
+    the day widget's data goes Dart-to-Kotlin through `home_widget`
+    (`HomeWidget.saveWidgetData<String>` in `theme_provider.dart:378`) and comes out
+    the other side as plain strings in a file of its own, `HomeWidgetPreferences`
+    (`HomeWidgetPlugin.kt:270`), which `WidgetDataManager.kt:112` reads with
+    `HomeWidgetPlugin.getData(context)`. A `TileService` has no engine to ask, so it
+    reads that same map, the way the widget already does, and the folder list joins
+    it as one more string;
+  * **the request** - a tile tap starts `MainActivity` with the folder in an extra,
+    and Dart spends it once, the way a share is spent. This is the mechanism the
+    entry below wants for its three verbs, so building it here is not a second
+    piece of work: build the *one named thing held on a provider* that entry asks
+    for and give it its first value;
+  * **the tile** - one `TileService`, one manifest entry with
+    `BIND_QUICK_SETTINGS_TILE`, `onClick` moving the index along and calling
+    `startActivityAndCollapse`, and `updateTile` reading the folder list to set its
+    label and to grey itself out when the list is empty or the storage folder is
+    gone. `listening`/`onListenersChanged` is the way to be told the shade is open
+    while editing Settings so the label does not lag a change by one pull-down.
+
+**Open.** Whether cycling is *among* the preconfigured folders only or also past
+them back to the app's own notes tab, which is what the list's last entry would
+be. Whether a folder that has gone missing since Settings named it is skipped
+silently or said. And whether the reader's folder is a heading over the list, so a
+person can tell which of the contexts they are in - the tile's label says it while
+the shade is open and nowhere afterwards.
 
 ## Some support for todo.txt projects
 
