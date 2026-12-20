@@ -602,11 +602,28 @@ somewhere that cannot write: a plain note goes to `PlainNoteView`, which reads i
 as it stands with no editor and no markdown (`notes_view.dart:489`), which is the
 read-only shape the tile wants, already argued for once.
 
-**What has to be built, and the order it wants doing.**
+**Built already.** The **reader** is there: `FolderNotesView`
+(`folder_notes_view.dart`) lists one folder and everything under it, and opens
+a note through
+`NoteReaderView` - rendered, selectable, no field and no save on it - while a plain
+file still goes to `PlainNoteView`. A row re-reads its file first, because a
+reading screen showing the list's stale copy has nothing else to offer. Until the
+tile existed it had no way in, so the notes list's folder row answers a long press
+with it (`notes_view.dart`'s `_readFolder`); that handle is a convenience and can
+come out once the tile is the way in.
 
-  * **the reader** - a list of the notes in one folder, opening each for reading
-    with no save path anywhere on it. This is a Flutter screen and needs no device
-    to build or test;
+The **tile itself** is there in its first shape - `NotesFolderTileService.kt`, one
+manifest entry with `BIND_QUICK_SETTINGS_TILE` and `android:exported="true"`, an
+icon at `drawable/ic_tile_notes.xml` and three strings - and does nothing but name
+itself and open the app, because the first question is whether the shade's tile is
+the thing that was meant. Its `onClick` already carries the two shapes of
+`startActivityAndCollapse`: Android 14 took the `Intent` one from an app that
+targets it, and a tile written against the older call stops opening the app with
+nothing on screen to say so. The extra it will carry a folder in is named
+(`EXTRA_NOTES_FOLDER`) and unused.
+
+**Left, in the order that keeps each piece testable.**
+
   * **the folders to cycle** - a list Settings writes and both halves read. Not
     through `SharedPreferences`: what Dart's `SharedPreferences` writes on Android
     is the plugin's own business - its own store, its own key prefix, and a string
