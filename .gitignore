@@ -61,6 +61,18 @@ app.*.map.json
 /ios/Flutter/ephemeral/
 /ios/Flutter/Generated.xcconfig
 /ios/Flutter/flutter_export_environment.sh
+# The tool rewrites these on every `pub get` and build, and the order it puts
+# the plugins in belongs to the tool rather than to anyone's choice. No iOS
+# project of ours is committed, so the folder holds nothing but generated files.
+/ios/Runner/GeneratedPluginRegistrant.h
+/ios/Runner/GeneratedPluginRegistrant.m
+
+# Localizations (generated): `flutter pub get` writes these from the
+# `app_<language>.arb` files beside them, and whose shape they get is the
+# answering Flutter's affair, so a checkout and a build with another version
+# would disagree about files nobody wrote.
+/lib/l10n/app_localizations.dart
+/lib/l10n/app_localizations_*.dart
 
 # macOS (generated)
 /macos/Flutter/ephemeral/
