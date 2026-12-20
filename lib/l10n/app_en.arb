@@ -1024,6 +1024,34 @@
   "@folderNotesReadonly": {
     "description": "Caption above a note opened to be read, where there is no editor to look for"
   },
+  "shortcutsPrefsTitle": "Folders within reach",
+  "@shortcutsPrefsTitle": {
+    "description": "Settings row and dialog: the folders the notes shortcut screen lists"
+  },
+  "shortcutsPrefsHint": "Tick the folders you want a tap away. The tile in the shade opens this list.",
+  "@shortcutsPrefsHint": {
+    "description": "Line above the tick boxes of the folders within reach"
+  },
+  "shortcutsPrefsNone": "Nothing ticked yet",
+  "@shortcutsPrefsNone": {
+    "description": "The folders-within-reach row before any folder is ticked"
+  },
+  "shortcutsNoNotes": "No notes in it",
+  "@shortcutsNoNotes": {
+    "description": "A folder ticked or tickable that holds no notes, so its row says going in finds nothing"
+  },
+  "shortcutsOpenAsTile": "Open as the tile does",
+  "@shortcutsOpenAsTile": {
+    "description": "Button that closes the picker and shows the list the Quick Settings tile opens"
+  },
+  "shortcutsScreenTitle": "Notes",
+  "@shortcutsScreenTitle": {
+    "description": "Title of the screen the Quick Settings tile opens: the folders within reach"
+  },
+  "shortcutsScreenEmpty": "No folder is ticked yet. Tick them in Settings.",
+  "@shortcutsScreenEmpty": {
+    "description": "The screen the Quick Settings tile opens, when no folder was ever ticked"
+  },
   "notesNoLongerExists": "\"{name}\" no longer exists",
   "@notesNoLongerExists": {
     "description": "Snack bar when the note to open was deleted meanwhile",

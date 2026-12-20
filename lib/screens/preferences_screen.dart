@@ -9,6 +9,7 @@ import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/preferences/content_section.dart';
 import 'package:planetxt/screens/preferences/debug_section.dart';
 import 'package:planetxt/screens/preferences/header_patterns_section.dart';
+import 'package:planetxt/screens/preferences/notes_shortcuts_section.dart';
 import 'package:planetxt/screens/preferences/reminders_section.dart';
 import 'package:planetxt/screens/preferences/storage_section.dart';
 import 'package:planetxt/screens/preferences/terminal_section.dart';
@@ -259,6 +260,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           const Divider(),
           _buildSection(context, title: l10n.prefsSectionContent, children: [
             const NotesChapterTile(),
+            // Android only for now: the tile in the shade is what opens the
+            // list, so ticking folders where nothing opens them would be a
+            // setting with no effect.
+            if (Platform.isAndroid) const NotesShortcutsTile(),
           ]),
           const Divider(),
           // Where a program can be run at all. Not where one could be handed

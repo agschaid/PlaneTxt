@@ -62,8 +62,8 @@ class FolderNotesView extends StatelessWidget {
                   // Folders first: they are the reason the level is worth
                   // opening, and a row of notes above them reads as the whole
                   // of the folder.
-                  return entry is _SubFolder
-                      ? _FolderRow(sub: entry)
+                  return entry is NotesFolder
+                      ? NotesFolderRow(folder: entry)
                       : _NoteRow(note: entry as NoteFile);
                 },
               ),
@@ -72,20 +72,46 @@ class FolderNotesView extends StatelessWidget {
   }
 }
 
-/// One subfolder's row: [path] under the notes folder, the [name] that is shown,
-/// and how many notes stand in it or under it - counted rather than listed,
-/// since the number is what says whether going in is worth the tap.
-class _SubFolder {
+/// One folder as a row: its [path] under the notes folder, the [name] shown,
+/// and how many notes stand in it or under it.
+///
+/// The count is of everything below, not only what stands directly in the
+/// folder, because the number answers `is there anything in there for me` and a
+/// note filed three folders down is in there.
+class NotesFolder {
   final String path;
-  final String name;
-  int count;
+  final int count;
 
-  _SubFolder(this.path, this.name) : count = 0;
+  const NotesFolder(this.path, this.count);
+
+  /// The leaf: what a row and a title are named with, the path being said
+  /// where a leaf is not enough to tell two folders apart.
+  String get name => path.split('/').last;
+}
+
+/// [paths] as rows, counted against the notes the app has, in the order a
+/// person reads them.
+///
+/// Both places a folder is offered as a row ask for this - the level under a
+/// folder, and the list the tile opens - and one count is the reason they can
+/// agree about what a folder holds.
+List<NotesFolder> foldersCounted(BuildContext context, Iterable<String> paths) {
+  final all = context.watch<NoteFileProvider>().noteFiles;
+  final folders = [
+    for (final path in paths)
+      NotesFolder(path,
+          all
+              .where((note) =>
+                  note.folderPath == path ||
+                  note.folderPath.startsWith('$path/'))
+              .length)
+  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return folders;
 }
 
 /// What stands in one folder: its folders, then its notes.
 class _FolderLevel {
-  final List<_SubFolder> folders;
+  final List<NotesFolder> folders;
   final List<NoteFile> notes;
 
   const _FolderLevel(this.folders, this.notes);
@@ -115,53 +141,57 @@ _FolderLevel _levelOf(BuildContext context, String folder) {
   final all = context.watch<NoteFileProvider>().noteFiles;
   final under = '$folder/';
   final notes = <NoteFile>[];
-  final children = <String, _SubFolder>{};
+  final children = <String>{};
   for (final note in all) {
     if (note.folderPath == folder) {
       notes.add(note);
       continue;
     }
     if (!note.folderPath.startsWith(under)) continue;
-    // A note deeper down belongs to the child that leads the rest of its path,
-    // and is counted towards it: `Travail/2026/Notes` makes `2026`, and `2026`
-    // holds it.
+    // A note deeper down belongs to the child that leads the rest of its path:
+    // `Travail/2026/Notes` makes the row `2026` and nobody above it.
     final rest = note.folderPath.substring(under.length);
-    final child =
-        rest.substring(0, rest.contains('/') ? rest.indexOf('/') : rest.length);
-    final sub = children.putIfAbsent(
-        '$under$child', () => _SubFolder('$under$child', child));
-    sub.count++;
+    children.add('$under${rest.contains('/') ? rest.split('/').first : rest}');
   }
   // The names a person reads, in the order they read them: the same
   // case-insensitive order the notes list gives its folders.
-  int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
-  notes.sort((a, b) => byName(a.displayName, b.displayName));
-  final folders = children.values.toList()
-    ..sort((a, b) => byName(a.name, b.name));
-  return _FolderLevel(folders, notes);
+  notes.sort((a, b) =>
+      a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+  return _FolderLevel(foldersCounted(context, children), notes);
 }
 
-class _FolderRow extends StatelessWidget {
-  final _SubFolder sub;
+/// A folder as a row that opens it for reading: name, how much is in it, and a
+/// chevron for the fact that there is something on the other side.
+///
+/// Shared by the two places folders are offered - the level under a folder
+/// ([FolderNotesView]) and the list the tile opens
+/// ([NotesShortcutsView]) - so a folder looks and counts the same whichever of
+/// the two it was met in.
+class NotesFolderRow extends StatelessWidget {
+  final NotesFolder folder;
 
-  const _FolderRow({required this.sub});
+  const NotesFolderRow({super.key, required this.folder});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListTile(
       leading: Icon(Icons.folder, color: theme.colorScheme.primary),
-      title: Text(sub.name, textDirection: paragraphDirectionOf(sub.name)),
+      title:
+          Text(folder.name, textDirection: paragraphDirectionOf(folder.name)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${sub.count}', style: theme.textTheme.bodySmall),
+          // The count says whether the tap is worth making, and `0` says it
+          // plainly: a folder emptied of notes is not a folder with something
+          // still in it.
+          Text('${folder.count}', style: theme.textTheme.bodySmall),
           Icon(Icons.chevron_right, color: theme.colorScheme.outline),
         ],
       ),
       // The same screen one deeper, so the back gesture walks the way in.
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (context) => FolderNotesView(folder: sub.path),
+        builder: (context) => FolderNotesView(folder: folder.path),
       )),
     );
   }

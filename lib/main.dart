@@ -6,6 +6,8 @@ import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/notes_shortcuts_provider.dart';
+import 'package:planetxt/providers/start_up_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/providers/week_provider.dart';
 import 'package:planetxt/screens/main_screen.dart';
@@ -84,6 +86,12 @@ class PlaneTxtApp extends StatelessWidget {
         // date pickers all ask about - and which the date pickers are told
         // through the delegate below rather than by being asked.
         ChangeNotifierProvider(create: (_) => WeekProvider()),
+        // The folders ticked to be within reach: the list the Quick Settings
+        // tile opens, and what Settings writes.
+        ChangeNotifierProvider(create: (_) => NotesShortcutsProvider()),
+        // The one thing a start-up was asked to do, held here until the files
+        // are open enough to act on it. See [StartUpProvider].
+        ChangeNotifierProvider(create: (_) => StartUpProvider()),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {

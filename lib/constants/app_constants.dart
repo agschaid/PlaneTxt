@@ -119,6 +119,11 @@ class AppConstants {
   static const String notesOnlyInNotesChapterKey =
       'notes_only_in_notes_chapter';
 
+  /// The folders chosen to be within reach: the list the Quick Settings tile
+  /// opens, and what Settings' tick boxes write. Paths under the notes folder,
+  /// as [NoteFile.folderPath] spells them.
+  static const String notesShortcutsKey = 'notes_shortcut_folders';
+
   /// Whether a text file is handed to the machine's own program on a terminal
   /// drawn inside the app, in place of the app's editor. Where a path and a
   /// terminal exist at all: see `terminalEditorAvailable`.
