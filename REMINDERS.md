@@ -815,3 +815,12 @@ carry-over without a sign that anything happened.
 projects. Whether the app ever *writes* a project or only reads one a person typed.
 Where a dropdown's names would come from, if it ever gets one. And what the
 unfinished sentence about ordering was going to say.
+
+## A floating date: this week, and the four that follow
+
+Asked for on 2026-12-21, not started.
+
+> `Floating date` - a way to show a calendar in which the top row is the current
+> week (even if it is not the first week of the month) and the the calenader shows
+> the next 5 weeks (potially reaching into the next month.
+> Short: I want to see the current week and the next 4 ones
