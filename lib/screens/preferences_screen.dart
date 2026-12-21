@@ -39,7 +39,17 @@ String? templateProblemText(AppLocalizations l10n, TemplateProblem? problem) {
 }
 
 class PreferencesScreen extends StatefulWidget {
-  const PreferencesScreen({super.key});
+  /// Whether this device has the surfaces of Android that several settings here
+  /// are about: the Quick Settings tile in the shade and the widget on the
+  /// launcher. Named and passed rather than read from [Platform] at each of the
+  /// four places, for two reasons: it is one question that those places answer
+  /// the same way, and a machine that is not an Android device cannot answer it
+  /// one way at all - so as a read it is a thing the page's own arrangement
+  /// could never be checked about. Left null, it is the build that answers, which
+  /// is what the one caller does.
+  final bool? hasAndroidSurfaces;
+
+  const PreferencesScreen({super.key, this.hasAndroidSurfaces});
 
   @override
   State<PreferencesScreen> createState() => _PreferencesScreenState();
@@ -62,6 +72,9 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Asked once, because four sections of this page are the same question and a
+    // page that asked it four ways could answer it four ways.
+    final android = widget.hasAndroidSurfaces ?? Platform.isAndroid;
     return Scaffold(
       body: ListView(
         children: [
@@ -99,7 +112,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
             // rather than a word about the folder's contents.
             const WeekStartTile(),
             // The home screen widget only exists on Android.
-            if (Platform.isAndroid)
+            if (android)
               Consumer<ThemeProvider>(
                 builder: (context, themeProvider, child) {
                   return SwitchListTile(
@@ -111,7 +124,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                   );
                 },
               ),
-            if (Platform.isAndroid)
+            if (android)
               Consumer<ThemeProvider>(
                 builder: (context, themeProvider, child) {
                   return ListTile(
@@ -135,7 +148,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                   );
                 },
               ),
-            if (Platform.isAndroid)
+            if (android)
               Consumer<ThemeProvider>(
                 builder: (context, themeProvider, child) {
                   final size = themeProvider.widgetTextSize;
@@ -276,7 +289,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           // here because a tap in the shade is what opens them, and a screen is
           // what a person reads on the strength of them. Android only, since
           // nowhere else has the shade to tap.
-          if (Platform.isAndroid) ...[
+          if (android) ...[
             _buildSection(context,
                 title: l10n.prefsSectionReadOnlyTile,
                 children: const [NotesShortcutsTile()]),
