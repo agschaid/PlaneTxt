@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private var sharedText: String? = null
     private var sharedUri: Uri? = null
     private var startUpRequest: String? = null
+    private var intentChannel: MethodChannel? = null
     private var safHandler: SafFileStoreHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,7 +30,11 @@ class MainActivity : FlutterActivity() {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        // Kept as well as handled: the tile has a way to say so when it is tapped,
+        // which is the half without which a tap that finds the app already open is
+        // a tap that opens nothing.
+        intentChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        intentChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getSharedText" -> {
                     result.success(sharedText)
@@ -113,7 +118,20 @@ class MainActivity : FlutterActivity() {
         // shortcut can say the same word. The value is one of `StartUpRequest`'s
         // names in Dart - the two are the same list, spelled twice because a
         // string is all that crosses.
-        intent.getStringExtra(EXTRA_START_UP)?.let { startUpRequest = it }
+        intent.getStringExtra(EXTRA_START_UP)?.let { request ->
+            startUpRequest = request
+            // Say so now rather than wait to be asked. The app may well be sitting
+            // in front of the person when the shade is pulled down over it, and
+            // nothing about that is bound to look like a resume - so a request read
+            // only when one happens is a request read never. What was asked stays
+            // where it is until Dart comes for it, which is what makes a telling
+            // that arrives with nobody listening to hear it cost nothing.
+            try {
+                intentChannel?.invokeMethod("startUpAsked", null)
+            } catch (e: Exception) {
+                Log.d("MainActivity", "Dart not listening for a start-up request yet")
+            }
+        }
 
         when (intent.action) {
             Intent.ACTION_SEND -> {

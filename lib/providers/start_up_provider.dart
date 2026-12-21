@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:planetxt/services/intent_handler_service.dart';
+
 /// What this start-up was asked to do, as one value rather than as a per-platform
 /// string read wherever it happens to arrive.
 ///
@@ -22,23 +24,51 @@ enum StartUpRequest {
   }
 }
 
-/// The one thing asked of this start-up, held until storage is open and spent
-/// once.
+/// The one thing asked of this start-up, held until someone can act on it and
+/// spent once.
 ///
-/// Both halves matter. A request arrives before the files can be read, so
-/// spending it on arrival opens a screen over an empty app; and spending it
-/// again on the next resume - a window refocused, the phone unlocked - is how a
-/// screen the person left turns up a second time. So whoever asks does not say
-/// what to do about it, and whoever can act spends it.
+/// Both halves matter. A request can arrive before the files can be read, so
+/// spending it on arrival opens a screen over an empty app; and spending it again
+/// on the next resume - a window refocused, the phone unlocked - is how a screen
+/// the person left turns up a second time. So whoever asks does not say what to do
+/// about it, and whoever can act spends it.
+///
+/// It listens to Android as well as asks it, because the asking that matters most
+/// arrives while the app is already open: see
+/// [IntentHandlerService.answerStartUpAsks].
 class StartUpProvider extends ChangeNotifier {
   StartUpRequest? _request;
+  bool _disposed = false;
+
+  StartUpProvider() {
+    IntentHandlerService.answerStartUpAsks(refresh);
+    // Whatever arrived on the way here: the tile was tapped, or a shortcut asked,
+    // before this existed to be told.
+    refresh();
+  }
 
   StartUpRequest? get request => _request;
 
-  /// Notes that [request] was asked. A later asking replaces an earlier one
-  /// nobody spent: the last thing asked is the thing a person meant.
+  /// Take note of a request that did not come over the rail from Android - from
+  /// a command-line argument, or from a test standing in for the tile.
+  ///
+  /// A later asking replaces an earlier one nobody spent: the last thing asked is
+  /// the thing a person meant.
   void ask(StartUpRequest request) {
     if (_request == request) return;
+    _request = request;
+    notifyListeners();
+  }
+
+  /// Ask Android again and keep what it answers.
+  ///
+  /// Safe to ask at any time and as often as anyone likes: Android gives a request
+  /// to the first asking and to nobody after that.
+  Future<void> refresh() async {
+    final request = await IntentHandlerService.fetchStartUpRequest();
+    // A telling from Android can be in the air when the app goes away, and a
+    // notification issued to a disposed notifier is a crash, not a message.
+    if (request == null || _request == request || _disposed) return;
     _request = request;
     notifyListeners();
   }
@@ -48,5 +78,12 @@ class StartUpProvider extends ChangeNotifier {
     final request = _request;
     _request = null;
     return request;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    IntentHandlerService.stopAnsweringStartUpAsks();
+    super.dispose();
   }
 }

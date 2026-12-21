@@ -24,25 +24,45 @@ class IntentHandlerService {
       _channel.invokeMethod('shareText', {'text': text, 'subject': subject});
 
   /// Ask Android whether something was asked of this start-up - the Quick
-  /// Settings tile now, a launcher shortcut later - and leave the asking on
-  /// [StartUpProvider], which holds it until storage is open.
+  /// Settings tile now, a launcher shortcut later.
   ///
   /// Android spends the asking as it answers, the way a share is spent, so this
-  /// can be asked again on the next resume without the screen turning up twice.
-  static Future<void> readStartUpRequest(BuildContext context) async {
+  /// can be asked again - on the next resume, on the next tap - without the same
+  /// screen turning up twice. A platform with no Android on the other side of the
+  /// channel answers nothing, which is the same answer as nobody having asked.
+  static Future<StartUpRequest?> fetchStartUpRequest() async {
     try {
       final stored = await _channel.invokeMethod<String>('getStartUpRequest');
       final request = StartUpRequest.named(stored);
-      if (request == null) return;
-      Log.i('🚀 IntentHandlerService: Start-up request: ${request.name}');
-      if (!context.mounted) return;
-      context.read<StartUpProvider>().ask(request);
+      if (request != null) {
+        Log.i('🚀 IntentHandlerService: Start-up request: ${request.name}');
+      }
+      return request;
     } catch (e) {
-      // A platform with no Android on the other side of the channel answers
-      // nothing, which is the same answer as nobody having asked.
       Log.d('🚀 IntentHandlerService: No start-up request: $e');
+      return null;
     }
   }
+
+  /// Listen for Android saying a request has just arrived, rather than waiting to
+  /// be asked for it.
+  ///
+  /// This is the half without which a tap looks dead. The app is already running
+  /// and in front of the person when they pull the shade down over it and tap the
+  /// tile; nothing about that is guaranteed to look like a resume, and a request
+  /// read only on a resume is then a request read never. So Android says so, and
+  /// whoever listens goes and fetches what arrived - the telling carries no word of
+  /// its own, because a telling that arrives with nobody listening to hear it must
+  /// leave the asking where a later asking can still find it.
+  static void answerStartUpAsks(void Function() onAsked) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'startUpAsked') return null;
+      onAsked();
+    });
+  }
+
+  /// Stop listening, for whoever started to.
+  static void stopAnsweringStartUpAsks() => _channel.setMethodCallHandler(null);
 
   /// Check if there's shared intent data and handle it
   /// Returns the date that should be selected after processing, or null if no intent was handled

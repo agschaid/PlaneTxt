@@ -45,11 +45,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     const PreferencesScreen(),
   ];
 
+  /// The asking of Android, spent as it arrives once the app can act on it.
+  StartUpProvider? _startUp;
+
+  /// Whether a screen may be opened on Android's asking yet: not until the files
+  /// have been read, which is the first [_handleSharedIntents].
+  bool _startUpSpendable = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     NotificationService().openDayRequest.addListener(_openRequestedDay);
+    // The tap that finds the app already open spends its asking then, rather than
+    // at the next start - which, for a person who does not force-stop the app, is
+    // a start that never comes.
+    _startUp = context.read<StartUpProvider>()..addListener(_spendRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeProviders();
     });
@@ -68,6 +79,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _startUp?.removeListener(_spendRequested);
     NotificationService().openDayRequest.removeListener(_openRequestedDay);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -240,6 +252,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Spend what Android asked for, where anything is still unspent.
+  ///
+  /// Before the files are open the asking is left where it is: a screen asked for
+  /// by a tile, opened over an app still reading its folders, is a screen that
+  /// shows nothing and says why.
+  void _spendRequested() {
+    if (!_startUpSpendable || !mounted) return;
+    final requested = _startUp?.take();
+    if (requested != null) _spend(requested);
+  }
+
   /// Handle shared intents (ICS files, calendar events, etc.)
   Future<void> _handleSharedIntents() async {
     if (!Platform.isAndroid) {
@@ -250,13 +273,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     try {
       Log.d('📅 MainScreen: Checking for shared intents...');
 
-      // Whatever this start-up was asked to do, asked before the share is
-      // looked at: the two arrive on the same launch and one does not depend
-      // on the other.
-      await IntentHandlerService.readStartUpRequest(context);
+      // The files are open by now, so the asking of this start-up can be spent -
+      // and every asking after this one is spent as it arrives rather than at the
+      // next start, which is the tap that finds the app already open.
+      _startUpSpendable = true;
+      await _startUp?.refresh();
       if (!mounted) return;
-      final requested = context.read<StartUpProvider>().take();
-      if (requested != null) _spend(requested);
+      _spendRequested();
 
       // Use IntentHandlerService to process any shared content
       final selectedDate =
@@ -296,9 +319,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final store = storage.store;
     if (store == null) return;
     try {
-      final hasFiles = (await store.list(storage.dailiesRelDir,
-                  recursive: true))
-              .isNotEmpty ||
+      final hasFiles =
+          (await store.list(storage.dailiesRelDir, recursive: true))
+                  .isNotEmpty ||
               (await store.list(StorageService.notesDirName, recursive: true))
                   .isNotEmpty;
       await prefs.setBool(AppConstants.storageChoiceOfferedKey, true);
@@ -340,8 +363,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return const SizedBox.shrink();
     }
     return MaterialBanner(
-      leading: Icon(Icons.folder_off,
-          color: Theme.of(context).colorScheme.error),
+      leading:
+          Icon(Icons.folder_off, color: Theme.of(context).colorScheme.error),
       content: Text(context.l10n.mainStorageLost),
       actions: [
         TextButton(
@@ -367,8 +390,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
     final count = conflicts.length;
     return MaterialBanner(
-      leading: Icon(Icons.call_split,
-          color: Theme.of(context).colorScheme.tertiary),
+      leading:
+          Icon(Icons.call_split, color: Theme.of(context).colorScheme.tertiary),
       content: Text(context.l10n.mainConflictCount(count)),
       actions: [
         TextButton(
