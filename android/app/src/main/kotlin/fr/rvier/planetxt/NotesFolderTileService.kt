@@ -46,6 +46,20 @@ class NotesFolderTileService : TileService() {
             putExtra(MainActivity.EXTRA_START_UP, START_UP_NOTES_SHORTCUTS)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        // Locked, the tile asks for plain `startActivity`, which is what Android
+        // tells an app to do with a screen that is safe to show behind a lock
+        // screen; `MainActivity` puts it over the keyguard when the intent carries
+        // the asking. The `PendingIntent` variant below is the one that answers a
+        // locked screen by asking for the credential, which is the very thing this
+        // route exists to skip.
+        //
+        // What it skips is the lock, and the notes do not become safe: anyone
+        // holding the phone can read them. Settings says so where the folders are
+        // ticked, since that is the choice that puts notes in reach.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isLocked) {
+            startActivity(launch)
+            return
+        }
         val pending = PendingIntent.getActivity(
             this,
             0,

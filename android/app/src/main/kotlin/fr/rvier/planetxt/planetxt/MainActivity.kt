@@ -109,6 +109,32 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onPause() {
+        // The flag says this screen belongs in front of the keyguard, and leaving
+        // it set would mean the app never locks while it is the thing in front:
+        // reading a note, pressing the power button, and the note is still there
+        // over the lock screen. Locking always pauses, so this is where the app
+        // goes back behind the lock, and the next tap on the tile puts it in front
+        // again for as long as that screen lasts.
+        keepOverLockScreen(false)
+        super.onPause()
+    }
+
+    /**
+     * Whether this window belongs in front of the keyguard. Only the tile's asking
+     * puts it there, and only for the screen that asking opened.
+     */
+    private fun keepOverLockScreen(inFront: Boolean) {
+        // A thing an activity has been able to say about itself since Android 8.1;
+        // below that the lock screen keeps whatever the system thinks it should,
+        // which is everything.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
+        setShowWhenLocked(inFront)
+        // The screen has to be awake for a screen to be read on it, and coming from
+        // a locked, dark phone is half the reason this route exists.
+        if (inFront) setTurnScreenOn(true)
+    }
+
     private fun handleIntent(intent: Intent) {
         Log.d("MainActivity", "Handling intent with action: ${intent.action}")
 
@@ -118,7 +144,14 @@ class MainActivity : FlutterActivity() {
         // shortcut can say the same word. The value is one of `StartUpRequest`'s
         // names in Dart - the two are the same list, spelled twice because a
         // string is all that crosses.
-        intent.getStringExtra(EXTRA_START_UP)?.let { request ->
+        val asked = intent.getStringExtra(EXTRA_START_UP)
+        // The asking came with a launch, so the screen it opens is the one a person
+        // asked for from the shade with the phone locked: this is what puts it in
+        // front of the keyguard rather than waiting for a PIN. Launched the
+        // ordinary way - the launcher icon, a share - this is a screen like any
+        // other and belongs behind the lock screen.
+        keepOverLockScreen(asked != null)
+        asked?.let { request ->
             startUpRequest = request
             // Say so now rather than wait to be asked. The app may well be sitting
             // in front of the person when the shade is pulled down over it, and
