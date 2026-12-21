@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.util.Log
 
 /**
  * The Quick Settings tile for the notes, in the shape it was asked for: a tile
@@ -42,23 +43,15 @@ class NotesFolderTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        // Worth having in `logcat` when a tap is said to have done nothing: these
+        // two are the answers the tile's whole route depends on, and neither is
+        // visible from the screen - or from the absence of one.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Log.d(TAG, "clicked: locked=$isLocked secure=$isSecure")
+        }
         val launch = Intent(this, MainActivity::class.java).apply {
             putExtra(MainActivity.EXTRA_START_UP, START_UP_NOTES_SHORTCUTS)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        // Locked, the tile asks for plain `startActivity`, which is what Android
-        // tells an app to do with a screen that is safe to show behind a lock
-        // screen; `MainActivity` puts it over the keyguard when the intent carries
-        // the asking. The `PendingIntent` variant below is the one that answers a
-        // locked screen by asking for the credential, which is the very thing this
-        // route exists to skip.
-        //
-        // What it skips is the lock, and the notes do not become safe: anyone
-        // holding the phone can read them. Settings says so where the folders are
-        // ticked, since that is the choice that puts notes in reach.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isLocked) {
-            startActivity(launch)
-            return
         }
         val pending = PendingIntent.getActivity(
             this,
@@ -66,6 +59,22 @@ class NotesFolderTileService : TileService() {
             launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // Locked or not, the tile asks through `startActivityAndCollapse`, because
+        // that call is made by the shade on the app's behalf. A plain
+        // `startActivity` here - which Android's own tile page still recommends for
+        // a locked device - was tried first and answered with nothing at all on
+        // Android 16: no screen, and no request for a credential either. Either it
+        // was dropped as a background start, or the activity started and was
+        // stopped again for being behind the lock screen; from the phone the two
+        // look identical, and the shade's own call is the one that is not left to
+        // guess about either.
+        //
+        // Whether the notes then appear over the lock screen or behind the
+        // credential is not this call's doing: it is the manifest saying
+        // `showWhenLocked` of the activity being launched, which is the only
+        // place the system can read that before it decides what a locked launch
+        // is allowed to show. See `MainActivity.keepOverLockScreen`.
+        //
         // Two shapes for one verb. Android 14 took the `Intent` overload away
         // from an app that targets it and asked for the `PendingIntent` one, so
         // a tile written for the older call stops opening the app - quietly,
@@ -79,6 +88,8 @@ class NotesFolderTileService : TileService() {
     }
 
     companion object {
+        private const val TAG = "NotesFolderTile"
+
         /**
          * The word Dart spends as `StartUpRequest.notesShortcuts`: open the
          * folders within reach. Spelled twice because a string is all that

@@ -121,13 +121,17 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Whether this window belongs in front of the keyguard. Only the tile's asking
-     * puts it there, and only for the screen that asking opened.
+     * Whether this window belongs in front of the keyguard.
+     *
+     * The manifest is what grants the permission - the system needs it before the
+     * app is awake to be asked - and this is what takes it back, which the system
+     * honours as a thing an app may do to itself at runtime. Only the tile's asking
+     * leaves it granted, and only for the screen that asking opened.
      */
     private fun keepOverLockScreen(inFront: Boolean) {
         // A thing an activity has been able to say about itself since Android 8.1;
-        // below that the lock screen keeps whatever the system thinks it should,
-        // which is everything.
+        // below that the manifest's word is not there to be taken back either, and
+        // the lock screen keeps everything.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return
         setShowWhenLocked(inFront)
         // The screen has to be awake for a screen to be read on it, and coming from
