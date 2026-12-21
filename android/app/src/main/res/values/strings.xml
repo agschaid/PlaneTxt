@@ -16,4 +16,11 @@
     <string name="notes_tile_label">PlaneTxt notes</string>
     <string name="notes_tile_subtitle">Folders within reach</string>
     <string name="notes_tile_description">Opens the folders of your notes you chose, to read</string>
+    <!-- The widget that lists the folders within reach: the name in the picker,
+         the line under it, the line across the top of the widget, and what it says
+         when nothing is ticked. -->
+    <string name="notes_widget_label">Notes within reach</string>
+    <string name="notes_widget_description">The folders the tile opens, with their most recent notes</string>
+    <string name="notes_widget_title">Notes</string>
+    <string name="notes_widget_empty">No folder ticked yet</string>
 </resources>

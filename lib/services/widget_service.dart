@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,8 +14,10 @@ import 'package:flutter/services.dart';
 
 class WidgetService {
   static const String _widgetName = 'PlaneTxtWidget';
+  static const String _notesWidgetName = 'NotesWidget';
   static const String _dailyContentKey = 'widget_daily_content';
   static const String _notesContentKey = 'widget_notes_content';
+  static const String _shortcutRowsKey = 'widget_shortcut_rows';
   static const String _dateKey = 'widget_date';
 
   static const String _alarmPermissionChannel = 'planetxt/alarm_permission';
@@ -240,6 +243,86 @@ class WidgetService {
           '📱 WidgetService: Updated widget with ${recentNotes.length} recent notes');
     } catch (e) {
       Log.e('❌ WidgetService: Error updating widget with notes', error: e);
+    }
+  }
+
+  /// The folders within reach, as the widget that lists them should show them:
+  /// one line per folder, with its most recent notes under it.
+  ///
+  /// A plain thing to build and to test, because this is the half with judgement
+  /// in it - which folders appear, in what order, how many of their notes - where
+  /// the writing after it is one string into a preferences file the launcher reads
+  /// without the app running. That is why the list is left here at all: a widget is
+  /// painted while nothing of the app is alive, so what it can say is only what was
+  /// left for it to read.
+  ///
+  /// [notes] is the whole listing and [folders] the ticked ones as Settings keeps
+  /// them, in whatever order they were ticked; the rows come out sorted by name as
+  /// the screen the tile opens sorts them, because it is the same list. A folder
+  /// ticked and then emptied of notes is still within reach and still named, with
+  /// nothing under it - the same honesty that screen keeps.
+  static List<Map<String, Object>> shortcutRows(
+      List<NoteFile> notes, List<String> folders,
+      {int notesPerFolder = 3, int maxRows = 8}) {
+    final sorted = [...folders]
+      ..sort((a, b) => a
+          .split('/')
+          .last
+          .toLowerCase()
+          .compareTo(b.split('/').last.toLowerCase()));
+    final rows = <Map<String, Object>>[];
+    for (final folder in sorted) {
+      // The header is dropped rather than split from its notes: a name at the end
+      // of the list with nothing under it says less than the folder not being
+      // there, and the next folder's rows would be read as its own.
+      if (rows.length >= maxRows) break;
+      rows.add({'text': folder, 'header': true});
+      // What opening the folder reaches, which is its own notes and the notes of
+      // its subfolders too - the same reach the row's count on the screen takes.
+      // A folder of nothing but subfolders, which is how a note collection is
+      // often shaped, would otherwise name itself with nothing under it.
+      final recent = notes
+          .where((note) =>
+              note.folderPath == folder ||
+              note.folderPath.startsWith('$folder/'))
+          .toList()
+        ..sort((a, b) => b.lastModified.compareTo(a.lastModified));
+      for (final note in recent.take(notesPerFolder)) {
+        if (rows.length >= maxRows) break;
+        rows.add({'text': note.displayName, 'header': false});
+      }
+    }
+    return rows;
+  }
+
+  /// Leave the folders within reach where the widget that lists them can read
+  /// them, and ask the launcher to repaint.
+  ///
+  /// Called when either half changes: the notes, which carry the names shown, and
+  /// the ticking, which decides which of them are shown at all. Nothing refreshes
+  /// this from outside the app, so a note made by another program is not on the
+  /// widget until the app next reads its folders.
+  static Future<void> updateWithShortcuts(List<NoteFile> notes) async {
+    // Android only, and said so: what this exists for is a widget the Android 16
+    // launcher will host on its lock screen, and only the Android side has a
+    // provider to paint one. The data is left anyway - it costs a line and an
+    // iOS widget could read it the day there is one.
+    try {
+      final folders = SharedPrefsService.instance
+              .getStringList(AppConstants.notesShortcutsKey) ??
+          const <String>[];
+      await HomeWidget.saveWidgetData<String>(
+          _shortcutRowsKey, jsonEncode(shortcutRows(notes, folders)));
+      if (Platform.isAndroid) {
+        await HomeWidget.updateWidget(
+          name: _notesWidgetName,
+          androidName: 'NotesWidgetProvider',
+        );
+      }
+      Log.i('📱 WidgetService: Left ${folders.length} folders for the widget');
+    } catch (e) {
+      Log.e('❌ WidgetService: Error mirroring the folders within reach',
+          error: e);
     }
   }
 

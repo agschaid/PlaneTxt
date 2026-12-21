@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+    The folders within reach, listed for a glance.
+
+    Nothing here asks for the lock screen: since Android 16 QPR2 a host that
+    offers widgets there offers every widget of every app, which is why the only
+    category Google added for the occasion is `not_keyguard`, to refuse it. A
+    widget that opens a screen from there is expected to ask for the credential
+    first, which is what this one does by doing nothing, or to be let past the
+    lock screen by the activity's own `showWhenLocked`.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:initialLayout="@layout/notes_widget_layout"
+    android:previewLayout="@layout/notes_widget_layout"
+    android:description="@string/notes_widget_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0">
+</appwidget-provider>

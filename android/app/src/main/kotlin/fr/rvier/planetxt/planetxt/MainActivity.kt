@@ -352,5 +352,15 @@ class MainActivity : FlutterActivity() {
          * side - the same list spelled twice, a string being all that crosses.
          */
         const val EXTRA_START_UP = "fr.rvier.planetxt.extra.START_UP"
+
+        /**
+         * The word Dart spends as `StartUpRequest.notesShortcuts`: open the folders
+         * within reach. Two things ask with it - the Quick Settings tile and the
+         * widget that lists those folders - and they read it from here rather than
+         * spelling it out again, because renaming the Dart value past a private copy
+         * leaves a launcher that opens the day instead of the folders, which is
+         * exactly the failure nobody sees.
+         */
+        const val EXTRA_START_UP_NOTES_SHORTCUTS = "notesShortcuts"
     }
 }

@@ -4,6 +4,7 @@ import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/notes_shortcuts_provider.dart';
 import 'package:planetxt/screens/folder_notes_view.dart';
 import 'package:planetxt/screens/notes_shortcuts_view.dart';
+import 'package:planetxt/services/widget_service.dart';
 import 'package:planetxt/utils/text_direction.dart';
 import 'package:provider/provider.dart';
 
@@ -86,8 +87,16 @@ void showNotesShortcutsPicker(BuildContext context) {
                           ? Text(l10n.shortcutsNoNotes)
                           : null,
                       value: shortcuts.contains(folder.path),
-                      onChanged: (on) =>
-                          shortcuts.setFolder(folder.path, on: on ?? false),
+                      onChanged: (on) async {
+                        // The notes are taken hold of before the waiting: what
+                        // the shade and the lock screen will show next is decided
+                        // at the moment the choice changes, and the names to show
+                        // with it are already on this screen.
+                        final notes =
+                            context.read<NoteFileProvider>().noteFiles;
+                        await shortcuts.setFolder(folder.path, on: on ?? false);
+                        await WidgetService.updateWithShortcuts(notes);
+                      },
                     ),
                 ],
               ),

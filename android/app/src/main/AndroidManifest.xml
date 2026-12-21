@@ -151,6 +151,19 @@
                 android:resource="@xml/planetxt_widget_info" />
         </receiver>
 
+        <!-- The widget that lists the folders within reach, which Android 16 also
+             offers on the lock screen; see `NotesWidgetProvider`. -->
+        <receiver
+            android:name="fr.rvier.planetxt.NotesWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/notes_widget_info" />
+        </receiver>
+
         <!-- Widget Update Receiver for automatic refreshes -->
         <receiver
             android:name="fr.rvier.planetxt.WidgetUpdateReceiver"

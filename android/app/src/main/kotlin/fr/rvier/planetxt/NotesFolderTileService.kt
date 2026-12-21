@@ -50,7 +50,10 @@ class NotesFolderTileService : TileService() {
             Log.d(TAG, "clicked: locked=$isLocked secure=$isSecure")
         }
         val launch = Intent(this, MainActivity::class.java).apply {
-            putExtra(MainActivity.EXTRA_START_UP, START_UP_NOTES_SHORTCUTS)
+            putExtra(
+                MainActivity.EXTRA_START_UP,
+                MainActivity.EXTRA_START_UP_NOTES_SHORTCUTS,
+            )
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val pending = PendingIntent.getActivity(
@@ -89,14 +92,5 @@ class NotesFolderTileService : TileService() {
 
     companion object {
         private const val TAG = "NotesFolderTile"
-
-        /**
-         * The word Dart spends as `StartUpRequest.notesShortcuts`: open the
-         * folders within reach. Spelled twice because a string is all that
-         * crosses, so renaming the Dart value without this one leaves a tile
-         * that opens the app on the day instead of the folders, which is exactly
-         * the failure nobody sees.
-         */
-        private const val START_UP_NOTES_SHORTCUTS = "notesShortcuts"
     }
 }

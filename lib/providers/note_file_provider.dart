@@ -183,7 +183,8 @@ class NoteFileProvider extends ChangeNotifier {
         final copy = await _noteRepository.createNew(relativePath, content);
         _noteRepository.addConflictFile(copy.path);
         _onNoteWritten(copy);
-        Log.w('⚠️ NoteFileProvider: Saved conflicting version as $relativePath');
+        Log.w(
+            '⚠️ NoteFileProvider: Saved conflicting version as $relativePath');
         return copy;
       } on FileAlreadyExistsException {
         if (n >= 20) rethrow;
@@ -245,9 +246,8 @@ class NoteFileProvider extends ChangeNotifier {
     // folder's words are asked about, and the shelf the note stands on keeps the
     // name it has - renaming it would move every other note on it as well.
     final fileName = note.plain ? cleanName : '$cleanName.md';
-    final newRelativePath = note.folderPath.isEmpty
-        ? fileName
-        : '${note.folderPath}/$fileName';
+    final newRelativePath =
+        note.folderPath.isEmpty ? fileName : '${note.folderPath}/$fileName';
     // A name that crosses back to the file it stood on names nothing new: the
     // folder would refuse the move for a file already there, and the file
     // already there is itself. Say so by handing the note back untouched.
@@ -339,6 +339,10 @@ class NoteFileProvider extends ChangeNotifier {
 
       Log.d('📱 NoteFileProvider: Updating widget with notes');
       await WidgetService.updateWithNotes(_noteFiles);
+      // The folders within reach are named off this same listing, and the
+      // widget that shows them reads what is left here rather than asking the
+      // app, which may not be running when it is painted.
+      await WidgetService.updateWithShortcuts(_noteFiles);
       Log.i('📱 NoteFileProvider: Widget updated successfully');
     } catch (e) {
       Log.e('❌ NoteFileProvider: Error updating widget', error: e);

@@ -13,4 +13,8 @@
     <string name="notes_tile_label">Notes PlaneTxt</string>
     <string name="notes_tile_subtitle">Dossiers à portée</string>
     <string name="notes_tile_description">Ouvre les dossiers de vos notes que vous avez choisis, à lire</string>
+    <string name="notes_widget_label">Notes à portée</string>
+    <string name="notes_widget_description">Les dossiers ouverts par la tuile, avec leurs notes récentes</string>
+    <string name="notes_widget_title">Notes</string>
+    <string name="notes_widget_empty">Aucun dossier coché</string>
 </resources>
