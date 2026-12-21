@@ -483,24 +483,40 @@ would be no shared core left to settle it.
 
 ## Keyboard-driven handling on desktop
 
-Asked for on 2026-12-19, not started.
+Asked for on 2026-12-19. **Not started in the way this asks for**, and worth
+saying plainly, because work has gone into the keyboard since without touching
+what this is about: two things below are done by other people's code or by the
+text field's own formatter, and neither of them is a key binding.
 
-Nothing in `lib/` listens for a key: no `Shortcuts`, no `Callbacks<…>`, no
-`LogicalKeyboardKey`. Every affordance is a tap. The right click landed on
-2026-12-19, so the pointer's half is there; the keys' half is not.
+**Where the keyboard already reaches**, so nobody goes looking twice:
 
-In the order things get in the way:
+  * the day's editor and the fields of the settings: `Enter` carries the
+    indentation of the line it was typed on, and a space typed on the marker it
+    leaves turns into the body's indentation (`markdown_editor.dart`, landed
+    2026-12-18). That is the editor typing a description under a todo, and it is
+    a `TextInputFormatter`: no key is listened for.
+  * a cursor where a person is about to type: `autofocus: true` on six fields -
+    the search screen, the day's quick-add modal, the pile's capture, the
+    terminal editor's two, and the storage folder's chooser. A field that opens
+    empty and unfocused is the commonest complaint this list collects, and those
+    six no longer are one.
+  * `Enter` answers four fields by hand, each with its own `onSubmitted`: the
+    notes' prompt, the pile's capture, and the terminal editor's command and
+    folder. The filled button at the bottom of a dialog is *not* among them.
+  * the pointer's half, which this entry used to be half of: landed the same day
+    it was asked for, and is written up under its own heading.
 
-  * `autofocus: true` appears once in the app, on the search screen's field
-    (`search_screen.dart:43`). Opening the notes, the day's quick-add or the
-    pile's capture and reaching for the mouse to put a cursor anywhere is the
-    most ordinary form of this.
-  * Enter presses the dialog's filled button, Escape its cancel - the backlog's
-    field does the first by hand (`onSubmitted`), nothing else does either.
+**Open**, in the order things get in the way. Nothing here is built: there is no
+`Shortcuts`, no `Callbacks<…>` and no `LogicalKeyboardKey` anywhere in `lib/`, so
+every affordance that is not a text field is a tap.
+
+  * `Escape` cancels nothing: no dialog has it, and `kEscape` is not mentioned in
+    `lib/` at all. Enter is half done and Escape not begun.
   * a day's rows: opened by a double tap, toggled by a tap, asked about by a
     long press or a right click, none of it reachable by key.
-  * traversal: every tab is mounted at once (`main_screen.dart:416`), so a Tab
-    key walks a tree that is mostly hidden. Say which tab is in the chain.
+  * traversal: every tab is mounted at once - `main_screen.dart` keeps them in
+    one `IndexedStack` so none of them loses its state - so a Tab key walks a
+    tree that is mostly hidden. Say which tab is in the chain.
   * then a palette or a mnemonic layer, whose verbs mostly exist already on the
     providers (`hideTodo`, `postponeTodo`, `insertQuickAdd`); what it must add is
     *which* row, which is what a pointer is holding when it taps.
