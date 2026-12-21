@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/notes_shortcuts_provider.dart';
 import 'package:planetxt/screens/folder_notes_view.dart';
+import 'package:planetxt/screens/notes_shortcuts_picker.dart';
 import 'package:provider/provider.dart';
 
 /// The folders chosen to be within reach, as one folder.
@@ -25,17 +26,41 @@ class NotesShortcutsView extends StatelessWidget {
     final chosen = context.watch<NotesShortcutsProvider>().folders;
     final folders = foldersCounted(context, chosen);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.shortcutsScreenTitle)),
+      appBar: AppBar(
+        title: Text(l10n.shortcutsScreenTitle),
+        actions: [
+          // Where the choice is put right, from the screen that depends on it.
+          IconButton(
+            icon: const Icon(Icons.checklist),
+            tooltip: l10n.shortcutsChooseFolders,
+            onPressed: () => showNotesShortcutsPicker(context),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: folders.isEmpty
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(
-                    l10n.shortcutsScreenEmpty,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: theme.colorScheme.outline),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        // Says what is missing; the button below is what to do
+                        // about it, so a person arriving from the shade is not
+                        // left to find Settings by themselves.
+                        l10n.shortcutsScreenEmpty,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: theme.colorScheme.outline),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.checklist),
+                        label: Text(l10n.shortcutsChooseFolders),
+                        onPressed: () => showNotesShortcutsPicker(context),
+                      ),
+                    ],
                   ),
                 ),
               )

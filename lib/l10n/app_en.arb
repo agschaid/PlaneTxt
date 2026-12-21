@@ -1048,9 +1048,13 @@
   "@shortcutsScreenTitle": {
     "description": "Title of the screen the Quick Settings tile opens: the folders within reach"
   },
-  "shortcutsScreenEmpty": "No folder is ticked yet. Tick them in Settings.",
+  "shortcutsScreenEmpty": "No folder is ticked yet.",
   "@shortcutsScreenEmpty": {
     "description": "The screen the Quick Settings tile opens, when no folder was ever ticked"
+  },
+  "shortcutsChooseFolders": "Tick the folders",
+  "@shortcutsChooseFolders": {
+    "description": "Button and menu item that opens the tick boxes choosing which notes folders are within reach; on the screen the Quick Settings tile opens, where nothing is ticked yet"
   },
   "notesNoLongerExists": "\"{name}\" no longer exists",
   "@notesNoLongerExists": {

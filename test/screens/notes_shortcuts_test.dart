@@ -122,12 +122,23 @@ void main() {
       expect(find.text('0'), findsOneWidget);
     });
 
-    testWidgets('nothing chosen says so, and says where to go', (tester) async {
+    testWidgets('nothing chosen says so and offers the tick boxes',
+        (tester) async {
       await pump(tester, const NotesShortcutsView());
 
-      expect(find.text('No folder is ticked yet. Tick them in Settings.'),
-          findsOneWidget);
+      expect(find.text('No folder is ticked yet.'), findsOneWidget);
       expect(find.byType(ListTile), findsNothing);
+
+      // The screen a tile opens with nothing chosen would otherwise be a dead
+      // end, so the message is a way out of itself.
+      await tester.tap(find.widgetWithText(FilledButton, 'Tick the folders'));
+      await tester.pumpAndSettle();
+
+      final boxes = tester
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .toList();
+      expect({for (final box in boxes) (box.title! as Text).data},
+          {'Travail', 'Perso'});
     });
   });
 
