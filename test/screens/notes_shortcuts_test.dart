@@ -141,6 +141,16 @@ void main() {
           {'Travail', 'Perso'});
     });
   });
+  testWidgets('the list carries the same way to the boxes as the empty screen',
+      (tester) async {
+    await shortcuts.setFolder('Travail', on: true);
+    await pump(tester, const NotesShortcutsView());
+
+    // Not only when there is nothing to read: a folder stops being worth a tap
+    // some day, and the screen that has become two taps of unticking it should
+    // not make the person hunt for Settings to say so.
+    expect(find.byTooltip('Tick the folders'), findsOneWidget);
+  });
 
   group('the Settings row', () {
     testWidgets('the row names the folders it holds', (tester) async {
@@ -154,6 +164,21 @@ void main() {
       await pump(tester, const Scaffold(body: NotesShortcutsTile()));
 
       expect(find.text('Nothing ticked yet'), findsOneWidget);
+    });
+
+    testWidgets('the boxes say what the tile may do with what they hold',
+        (tester) async {
+      await pump(tester, const Scaffold(body: NotesShortcutsTile()));
+      await tester.tap(find.byType(ListTile));
+      await tester.pumpAndSettle();
+
+      // The sentence a person should read before the tick, not after a note has
+      // been left open on a locked phone: what the tile reaches is read without
+      // unlocking the device, and is read-only while it is at it.
+      expect(
+          find.text('Opened from the tile, these notes can be read without '
+              'unlocking the phone. Nothing opened that way can be changed.'),
+          findsOneWidget);
     });
 
     testWidgets(

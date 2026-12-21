@@ -301,7 +301,7 @@ class NotificationService {
 
   /// Reminders are scheduled as inexact alarms, so the exact-alarm access
   /// is not asked for here (it opened the system settings at every start);
-  /// the home screen widget asks for it from Widget Health.
+  /// the home screen widget asks for it from the Widget section.
   Future<bool> requestPermissions() async {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       return true;

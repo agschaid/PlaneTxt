@@ -80,9 +80,13 @@
   "@prefsSectionContent": {
     "description": "Title of the settings section about what the lines of a day mean"
   },
-  "prefsSectionWidgetHealth": "Widget Health",
-  "@prefsSectionWidgetHealth": {
-    "description": "Title of the settings section that checks the home screen widget (Android)"
+  "prefsSectionWidget": "Widget",
+  "@prefsSectionWidget": {
+    "description": "Title of the settings section about the home screen widget (Android)"
+  },
+  "prefsSectionReadOnlyTile": "Read-Only Tile",
+  "@prefsSectionReadOnlyTile": {
+    "description": "Title of the settings section holding the folders the Quick Settings tile opens (Android)"
   },
   "prefsSectionAbout": "About",
   "@prefsSectionAbout": {
@@ -1031,6 +1035,10 @@
   "shortcutsPrefsHint": "Tick the folders you want a tap away. The tile in the shade opens this list.",
   "@shortcutsPrefsHint": {
     "description": "Line above the tick boxes of the folders within reach"
+  },
+  "shortcutsPrefsUnprotected": "Opened from the tile, these notes can be read without unlocking the phone. Nothing opened that way can be changed.",
+  "@shortcutsPrefsUnprotected": {
+    "description": "Note under the tick boxes: the tile reaches these notes without the device being unlocked, and what it opens cannot be edited"
   },
   "shortcutsPrefsNone": "Nothing ticked yet",
   "@shortcutsPrefsNone": {

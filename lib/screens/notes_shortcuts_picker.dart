@@ -50,6 +50,32 @@ void showNotesShortcutsPicker(BuildContext context) {
                 children: [
                   Text(l10n.shortcutsPrefsHint),
                   const SizedBox(height: 8),
+                  // Said here rather than where it bites: a person learns what the
+                  // tile is worth from the same screen that puts notes in its
+                  // reach, and the sentence has to be read before the tick, not
+                  // after a note has been left open on a locked phone.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.lock_open,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.shortcutsPrefsUnprotected,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                  color: Theme.of(context).colorScheme.outline),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   for (final folder in folders)
                     CheckboxListTile(
                       // The whole path where a leaf would hide which of two

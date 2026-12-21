@@ -260,25 +260,29 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           const Divider(),
           _buildSection(context, title: l10n.prefsSectionContent, children: [
             const NotesChapterTile(),
-            // Android only for now: the tile in the shade is what opens the
-            // list, so ticking folders where nothing opens them would be a
-            // setting with no effect.
-            if (Platform.isAndroid) const NotesShortcutsTile(),
           ]),
           const Divider(),
           // Where a program can be run at all. Not where one could be handed
           // this folder just now - see [TerminalEditorSection.isShown] for why
           // that question is not asked on this page.
           if (TerminalEditorSection.isShown) ...[
-            _buildSection(
-                context,
+            _buildSection(context,
                 title: l10n.prefsSectionTerminal,
                 children: const [TerminalEditorSection()]),
             const Divider(),
           ],
+          // The tile in the shade and the folders it reaches, which is a thing
+          // about the tile rather than about the notes: the folders are chosen
+          // here because a tap in the shade is what opens them, and a screen is
+          // what a person reads on the strength of them. Android only, since
+          // nowhere else has the shade to tap.
           if (Platform.isAndroid) ...[
             _buildSection(context,
-                title: l10n.prefsSectionWidgetHealth,
+                title: l10n.prefsSectionReadOnlyTile,
+                children: const [NotesShortcutsTile()]),
+            const Divider(),
+            _buildSection(context,
+                title: l10n.prefsSectionWidget,
                 children: const [WidgetHealthTile()]),
             const Divider(),
           ],
@@ -439,7 +443,8 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                   controller: controller,
                   maxLines: 10,
                   decoration: const InputDecoration(
-                    hintText: '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
+                    hintText:
+                        '# 📅 Events\n# ✅ Todos\n# 📝 Logs\n# 🗒️ Notes\n',
                     border: OutlineInputBorder(),
                   ),
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
