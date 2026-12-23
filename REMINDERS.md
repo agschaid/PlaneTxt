@@ -396,19 +396,18 @@ rethinking about where the menu turns up:
     the line as it is written in the file (`daily_content_view.dart`);
   * the todo row, whose menu is the three marks and hide, postpone, edit.
 
-One test covers it, "a right click asks what a long press asks"
-(`daily_content_view_test.dart`): a right click on a log row, the menu, and the
-line it asked for.
+A test each covers it (`daily_content_view_test.dart`): "a right click asks what a
+long press asks" on a log row, checking the menu and the line it asked for, and the
+same question on a todo row, checking that the marks-and-hide menu comes and that no
+toggle is left behind - the row answers a tap by ticking itself.
 
 **Open**, in the order of how much it gets in the way:
 
   * the notes' folder header (`notes_view.dart`): a long press there opens the
     folder for reading, the screen the shade's tile opens, and that press is the
     only door to it besides the tile. It came after the fix, so no mouse opens a
-    folder on a desktop. One shared callback, one line.
-  * the todo row's right click has no test: the test above presses the *other*
-    row, the edit ask, so the marks-and-hide menu's `onSecondaryTap` can be
-    deleted and nothing fails.
+    folder on a desktop. One shared callback, one line, and a test of its own -
+    `notes_view_test.dart` asks the long press alone today.
   * the debug tools, behind a long press on the version row in Settings, is the
     question the entry has been carrying since it was written: does that become a
     right click too, or stay unreachable on a desktop by accident.

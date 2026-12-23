@@ -119,6 +119,26 @@ void main() {
     expect(toggles, isEmpty);
   });
 
+  testWidgets('a right click on a todo asks what a long press asks',
+      (tester) async {
+    await pumpDay(tester);
+
+    // The menu of the marks and of hide, not the way out to the file: this is
+    // the row's own ask, and a machine with a mouse has no long press to find.
+    // A tap, which the row also answers to, would have toggled it instead.
+    await tester.tap(find.text('buy milk'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hide'), findsOneWidget);
+    expect(find.text('Postpone'), findsOneWidget);
+
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+
+    expect(hides, ['buy milk']);
+    expect(toggles, isEmpty);
+  });
+
   testWidgets('a checked todo is offered nothing, and is told why',
       (tester) async {
     await pumpDay(tester);
