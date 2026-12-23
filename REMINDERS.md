@@ -383,15 +383,113 @@ puts it too close to the surface is a palette problem, not a body problem.
 
 ## A right click on desktop is the long press
 
-The menu on a todo row is `onLongPress` (`daily_content_view.dart:317`), and
-nothing in `lib/` listens to `onSecondaryTap` or `onSecondaryTapDown` at all: a
-mouse has no long press, so on desktop the menu behind the long press is behind
-nothing. Same callback, `onSecondaryTap`, on the widget that already has the long
-press - a `GestureDetector` or an `InkWell` takes it directly. Two things to
-notice while in there: a right click should not ink the row the way a left click
-does, and `preferences_screen.dart:260` hides the debug tools behind a long press
-too, so decide whether that becomes a right click as well or stays unreachable on
-a desktop by accident.
+Asked for on 2026-12-19, and **gone partly live** the same day - as a side effect
+of a different change, `71dcc5d`, which was rewriting the day's edit button and
+touched the same two widgets the long press was on.
+
+Both are `InkWell`s that already had `onLongPress`, and both menus place
+themselves by the **row's own rect** rather than by the pointer (`_rectOfRow`,
+from a `Builder` on the row), so the second callback cost one line each and no
+rethinking about where the menu turns up:
+
+  * `_AskedRow`, the wrapper round every line of a day, whose menu is the way to
+    the line as it is written in the file (`daily_content_view.dart`);
+  * the todo row, whose menu is the three marks and hide, postpone, edit.
+
+One test covers it, "a right click asks what a long press asks"
+(`daily_content_view_test.dart`): a right click on a log row, the menu, and the
+line it asked for.
+
+**Open**, in the order of how much it gets in the way:
+
+  * the notes' folder header (`notes_view.dart`): a long press there opens the
+    folder for reading, the screen the shade's tile opens, and that press is the
+    only door to it besides the tile. It came after the fix, so no mouse opens a
+    folder on a desktop. One shared callback, one line.
+  * the todo row's right click has no test: the test above presses the *other*
+    row, the edit ask, so the marks-and-hide menu's `onSecondaryTap` can be
+    deleted and nothing fails.
+  * the debug tools, behind a long press on the version row in Settings, is the
+    question the entry has been carrying since it was written: does that become a
+    right click too, or stay unreachable on a desktop by accident.
+
+On the ink a right click draws on a row, which this entry used to ask about:
+`InkWell` routes every button's press-down through the same splash
+(`handleAnyTapDown`, in `material/ink_well.dart`) and has no flag for the
+secondary one, so not inking means the row stops being an `InkWell`. Probably
+leave it: a row that splashes under a right click asks for a bug report from
+nobody.
+
+## Better folder management for the notes
+
+Asked for on 2026-12-23, not started, in the words it was asked in: *better
+folder management - "move to", and a search prefix for "search folders"*.
+
+Folders are already the shape of the notes: the list groups by them, the tile's
+screen is a handful of them chosen in Settings, and the field at the top of the
+notes understands a path typed into it. What it has no way of doing is putting a
+note on another shelf, or asking about a shelf while searching.
+
+  * **"Move to".** Three things change a note's folder today and none of them is
+    a choice about the folder: renaming keeps the note where it stands
+    (`NoteFileProvider.renameNoteFile` says so in its own words - a rename names
+    a file, and renaming the folder would move every other note on it), archiving
+    moves it to the archives, deleting deletes it. The plumbing of a move exists
+    and is exercised: `NoteRepository.rename` takes a whole *relative path* and
+    archiving is exactly that. So the work is a destination chosen from the
+    folders that exist, a word about the one case that fails (the folder asked for
+    already holds that name, which the repository refuses), and rows to offer it
+    from: the note's own menu, where rename lives, and the folder header.
+    Making a folder while at it is worth deciding in the same breath, since a
+    "move to" list of only the folders that already exist is a short list:
+    `FileStore` creates directories recursively and nothing in the app calls it
+    for a note's folder.
+  * **A prefix that searches folders.** The field filters notes by what they are
+    called and by their text (`_filterNotes`: `noteIsCalledBy`, or a folded line
+    of the content), and the folder's name is in neither, so a folder cannot be
+    searched at all - `Work/meeting` is a *path* the field answers to when Enter
+    is pressed, because the prompt reads it as a `PromptPath`, but as a filter it
+    is the words `Work/meeting` and finds nothing whose name ends in them. A
+    leading segment that means a folder - the shape the prompt already reads -
+    would make "everything in Work" sayable. Two things to settle: what the
+    prefix costs a person who genuinely searches for a name containing a slash,
+    and whether it belongs in the search screen's field as well, which hits the
+    same words by the same rule.
+
+## The cache is gone at start-up and everything waits for it to be built
+
+Asked for on 2026-12-23, not started, in the words it was asked in: *cache
+appears to be lost and needs to be "built" on startup... which makes it all feel
+very unsnappy*.
+
+Reported as a feel, on a phone, and unverifiable from here; worth checking before
+anything is tuned, because a cache that *works* is already in the design and it is
+specific: `BaseRepository` keeps its items in a JSON file in the app's private
+documents folder (`._note_cache.json`, `._daily_cache.json`) holding each note's
+**whole content** with its mtime, restores it before scanning, re-reads only the
+files whose mtime moved, and is written back after a save on a debounce so a
+process kill does not lose the last edit from the next start's fast paint. Every
+part of that has a way to fail into exactly this report, and the log says which
+one it was - the scan ends with `Loaded N files (X from cache, Y newly loaded)`,
+so a start-up that reads `0 from cache` in the logs has answered the question
+before any code is changed:
+
+  * a note is only *kept* when the cached mtime and the listed one are both known
+    and the cached one is not older. A listing that reports no mtime - which
+    `StoreEntry` allows for, and which `SafFileStoreHandler` turns a `0` into -
+    sends every file to be read again whatever the cache holds, and the time it
+    asks for is `COLUMN_LAST_MODIFIED`, which a document provider is not obliged
+    to answer. On the SAF tree, the usual Android storage folder, a provider that
+    says nothing about its files is a cache that hits nothing.
+  * the file is written with plain `dart:io` at a path the store cannot serve:
+    `cacheFilePath` falls back to the private folder and throws when there is no
+    private folder, which `path_provider` not naming one is a way to arrive at.
+    A read or a write that fails is logged and swallowed, so the app carries on
+    rebuilding everything and only the log knows. A cache file written by older
+    code is thrown away for the same price: the file says its version and one
+    that is not the current one is skipped whole.
+  * and a scan asked to reload (`forceReload`) empties the memory cache first, so
+    the one button that rebuilds it deliberately pays for it.
 
 ## Two buttons in the backlog's header that do not say what they do
 
@@ -427,6 +525,9 @@ wait (`cacheProgressDone` / `cacheProgressTotal`, and the "building cache" banne
 the first run shows), so the button has nothing new to build around. Say what it
 is for in one line under it, since a person presses it only when something looks
 missing: it reads every file again rather than trusting what was remembered.
+
+This is the cure for a cache that *lies*; the other cache entry is about one that
+never arrives, and no button is a cure for that.
 
 ## A shell script for a server that has no Dart
 
