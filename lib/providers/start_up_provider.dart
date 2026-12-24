@@ -10,7 +10,19 @@ import 'package:planetxt/services/intent_handler_service.dart';
 /// another mechanism: the reading differs per platform, the spending is one place.
 enum StartUpRequest {
   /// Open the folders within reach, rather than the day the app normally lands on.
-  notesShortcuts;
+  notesShortcuts,
+
+  /// The notes, with the cursor already in the field that searches and creates.
+  note,
+
+  /// Today's quick add, open on the logs chapter.
+  addLog,
+
+  /// Today's quick add, open on the todos chapter.
+  addTodo,
+
+  /// The pile's own capture dialogue, open.
+  addBacklog;
 
   /// A request read from a platform's words - an intent extra, an argument.
   /// Anything the app does not know is nobody having asked for anything, which

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planetxt/providers/go_to_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/folder_notes_view.dart';
@@ -51,6 +52,9 @@ void main() {
       providers: [
         ChangeNotifierProvider<NoteFileProvider>.value(value: provider),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        // The asking of the screen above, which in the app comes with the tabs;
+        // nothing asks here, the field is asked for in its own test.
+        ChangeNotifierProvider(create: (_) => GoToProvider()),
       ],
       child: const MaterialApp(home: Scaffold(body: NotesView())),
     ));

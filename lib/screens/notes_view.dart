@@ -3,13 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/go_to_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
+import 'package:planetxt/providers/start_up_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
 import 'package:planetxt/screens/folder_notes_view.dart';
 import 'package:planetxt/screens/plain_note_view.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/exceptions.dart';
+import 'package:planetxt/utils/keyboard.dart';
 import 'package:planetxt/utils/note_names.dart';
 import 'package:planetxt/utils/search.dart';
 import 'package:planetxt/widgets/note_editor.dart';
@@ -38,10 +41,44 @@ class _NotesViewState extends State<NotesView> {
   /// Folders shown unfolded; every folder starts folded.
   final Set<String> _openFolders = {};
 
+  /// The field that searches and creates, which a start-up can ask for by name:
+  /// this screen's one bit of what [GoToProvider] carries. See [_askedForField].
+  final FocusNode _searchFocus = FocusNode();
+  late final GoToProvider _goTo;
+
+  @override
+  void initState() {
+    super.initState();
+    // Asked rather than told: the tabs are all mounted at once, so the asking
+    // arrives here whether or not this is the tab being looked at, and the tab
+    // is moved by the screen that owns the bar before the asking is said.
+    _goTo = context.read<GoToProvider>()..addListener(_askedForField);
+  }
+
   @override
   void dispose() {
+    _goTo.removeListener(_askedForField);
+    _searchFocus.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Spend the asking, if it was for this screen's field.
+  void _askedForField() {
+    if (context.mounted && _goTo.takes(StartUpRequest.note)) {
+      // The next frame, not this one: the tab was moved in the same breath the
+      // asking was said, and a field behind a tab that is not showing yet has
+      // nothing to draw a cursor in.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusSearch();
+      });
+    }
+  }
+
+  /// The cursor in the field, and the keyboard open over it.
+  void _focusSearch() {
+    _searchFocus.requestFocus();
+    askForKeyboard();
   }
 
   @override
@@ -74,6 +111,7 @@ class _NotesViewState extends State<NotesView> {
                   padding: const EdgeInsets.all(16),
                   child: TextField(
                     controller: _searchController,
+                    focusNode: _searchFocus,
                     decoration: InputDecoration(
                       hintText: l10n.notesSearchHint,
                       prefixIcon: const Icon(Icons.search),

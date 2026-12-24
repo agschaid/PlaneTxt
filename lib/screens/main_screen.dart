@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:intl/intl.dart';
+
 import 'package:planetxt/constants/app_constants.dart';
 import 'package:planetxt/l10n/l10n.dart';
 import 'package:planetxt/providers/backlog_provider.dart';
 import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/directory_provider.dart';
+import 'package:planetxt/providers/go_to_provider.dart';
 import 'package:planetxt/providers/note_file_provider.dart';
 import 'package:planetxt/providers/start_up_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
@@ -23,6 +26,7 @@ import 'package:planetxt/services/notification_service.dart';
 import 'package:planetxt/services/shared_prefs_service.dart';
 import 'package:planetxt/services/storage_service.dart';
 import 'package:planetxt/utils/logger.dart';
+import 'package:planetxt/widgets/quick_add_modal.dart';
 import 'package:provider/provider.dart';
 
 class MainScreen extends StatefulWidget {
@@ -48,6 +52,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// The asking of Android, spent as it arrives once the app can act on it.
   StartUpProvider? _startUp;
 
+  /// The half of an asking this screen cannot spend itself: what a tab does when
+  /// it is asked to put a cursor somewhere. Owned here rather than provided at
+  /// the top of the app, because this is the screen that asks and the tabs below
+  /// are the only screens that answer - a word between neighbours, not app
+  /// state. See [GoToProvider].
+  final GoToProvider _goTo = GoToProvider();
+
   /// Whether a screen may be opened on Android's asking yet: not until the files
   /// have been read, which is the first [_handleSharedIntents].
   bool _startUpSpendable = false;
@@ -60,7 +71,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // The tap that finds the app already open spends its asking then, rather than
     // at the next start - which, for a person who does not force-stop the app, is
     // a start that never comes.
-    _startUp = context.read<StartUpProvider>()..addListener(_spendRequested);
+    _startUp = context.read<StartUpProvider>()..addListener(_spendStartUpAsks);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initializeProviders();
     });
@@ -79,7 +90,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _startUp?.removeListener(_spendRequested);
+    _startUp?.removeListener(_spendStartUpAsks);
     NotificationService().openDayRequest.removeListener(_openRequestedDay);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -154,6 +165,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       await _offerStorageChoiceOnFirstRun();
       if (!mounted) return;
+
+      // The day is readable by now, which is the thing an asking waits for.
+      // Said here rather than where the shares are handled, because that asking
+      // is Android's own and this one is not: a verb read from a launcher
+      // shortcut or an argument has no share to ride in on, and is owed the same
+      // patience.
+      _startUpSpendable = true;
+      _spendStartUpAsks();
 
       // 3. Everything else - notifications, file monitor, full validation,
       //    notes - runs in the background; no await on the critical path.
@@ -242,22 +261,61 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// Reaching here is the half that matters: the asking was held until the
   /// folders were open, so a screen asked for by a tile is not opened over an app
   /// whose files have not been read yet.
+  ///
+  /// Three of the four verbs are a tab and a dialogue. The tab is moved here,
+  /// because the tabs belong to this screen; the dialogue is opened by the
+  /// function that already wires it - `showDayQuickAdd`, the pile's own capture -
+  /// because the wiring belongs to the dialogue and not to whoever asks. `note`
+  /// asks for the one thing no function of this screen can do, put the cursor in
+  /// a field three levels down, so it is the asking handed on: to [GoToProvider],
+  /// and from there to the notes' search field.
   void _spend(StartUpRequest request) {
+    final tab = startUpTab(request);
+    if (tab != null && tab != _currentIndex) {
+      setState(() => _currentIndex = tab);
+    }
     switch (request) {
       case StartUpRequest.notesShortcuts:
         Log.i('🚀 MainScreen: Opening the folders within reach');
         Navigator.of(context).push(MaterialPageRoute(
           builder: (context) => const NotesShortcutsView(),
         ));
+      case StartUpRequest.note:
+        Log.i('🚀 MainScreen: To the notes, cursor in the field');
+        _goTo.ask(request);
+      case StartUpRequest.addLog:
+        Log.i('🚀 MainScreen: A log for today');
+        unawaited(_quickAddToday(QuickAddType.log));
+      case StartUpRequest.addTodo:
+        Log.i('🚀 MainScreen: A todo for today');
+        unawaited(_quickAddToday(QuickAddType.todo));
+      case StartUpRequest.addBacklog:
+        Log.i('🚀 MainScreen: A line for the pile');
+        unawaited(showBacklogCapture(context,
+            provider: context.read<BacklogProvider>()));
     }
   }
 
-  /// Spend what Android asked for, where anything is still unspent.
+  /// The quick add of the day being lived, whatever the calendar happens to be
+  /// showing: a start-up asks for a log, not for a log on the day somebody left
+  /// open three weeks ago.
+  Future<void> _quickAddToday(QuickAddType type) {
+    final now = DateTime.now();
+    return showDayQuickAdd(
+      context,
+      dailyFileProvider: context.read<DailyFileProvider>(),
+      dateString: DateFormat('yyyyMMdd').format(now),
+      day: now,
+      type: type,
+    );
+  }
+
+  /// Spend what was asked of this start-up, where anything is still unspent.
   ///
   /// Before the files are open the asking is left where it is: a screen asked for
   /// by a tile, opened over an app still reading its folders, is a screen that
   /// shows nothing and says why.
-  void _spendRequested() {
+  void _spendStartUpAsks() {
     if (!_startUpSpendable || !mounted) return;
     final requested = _startUp?.take();
     if (requested != null) _spend(requested);
@@ -273,13 +331,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     try {
       Log.d('📅 MainScreen: Checking for shared intents...');
 
-      // The files are open by now, so the asking of this start-up can be spent -
-      // and every asking after this one is spent as it arrives rather than at the
-      // next start, which is the tap that finds the app already open.
-      _startUpSpendable = true;
+      // The asking of this start-up is spent as it arrives rather than at the
+      // next start, which is the tap that finds the app already open; and it is
+      // spent only once the files are open - see [_startUpSpendable].
       await _startUp?.refresh();
       if (!mounted) return;
-      _spendRequested();
+      _spendStartUpAsks();
 
       // Use IntentHandlerService to process any shared content
       final selectedDate =
@@ -459,9 +516,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           _buildConflictBanner(context),
           _buildCacheBanner(context),
           // Every tab stays alive: switching back keeps the selected day,
-          // the notes search and the scroll positions.
+          // the notes search and the scroll positions. The asking this screen
+          // cannot spend itself is said here, over the tabs that can: see
+          // [GoToProvider].
           Expanded(
-            child: IndexedStack(index: _currentIndex, children: _screens),
+            child: ChangeNotifierProvider<GoToProvider>.value(
+              value: _goTo,
+              child: IndexedStack(index: _currentIndex, children: _screens),
+            ),
           ),
         ],
       ),
@@ -546,3 +608,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 }
+
+/// Which tab an asking belongs to, or null when it asks for a screen of its own
+/// rather than one of the four the bar holds.
+///
+/// The numbers are the bar's and the list of tabs above it, which are one order
+/// kept in two places; a verb added tomorrow has to be told which of them it
+/// belongs to, and this is the one place that says so. It is asked of this screen
+/// rather than kept on the enum because the enum knows what a verb means and this
+/// screen knows how its tabs are laid out.
+@visibleForTesting
+int? startUpTab(StartUpRequest request) => switch (request) {
+      StartUpRequest.notesShortcuts => null,
+      StartUpRequest.note => 1,
+      StartUpRequest.addLog || StartUpRequest.addTodo => 0,
+      StartUpRequest.addBacklog => 2,
+    };

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:planetxt/l10n/l10n.dart';
+import 'package:planetxt/providers/daily_file_provider.dart';
 import 'package:planetxt/providers/theme_provider.dart';
+import 'package:planetxt/utils/logger.dart';
 import 'package:planetxt/utils/text_direction.dart';
 import 'package:planetxt_core/planetxt_core.dart';
+import 'package:provider/provider.dart';
 
 enum QuickAddType {
   event,
@@ -33,6 +36,83 @@ String insertQuickAdd(
       QuickAddType.note =>
         throw ArgumentError('A note is not a line of the day'),
     };
+
+/// Ask for one line of the day named [dateString] and write it where [type]
+/// points: the same dialogue the day's own `+` opens, from anywhere that has a
+/// context and knows the day.
+///
+/// It lives beside the dialogue rather than in the day's view because two
+/// screens ask for it - the day's header, and a start-up that arrived meaning
+/// to write a log or a todo - and the wiring of the save (the theme's chapter
+/// patterns, the file as it is when saving rather than as it was when the
+/// dialogue opened, the template and shape a missing file is grown from) is not
+/// a thing to say twice.
+///
+/// [onReadError] is asked of the caller because what it means to have failed to
+/// read the day is known by the screen that was looking at it; where there is
+/// no such screen, the person is told the save failed, in the day's own words.
+Future<void> showDayQuickAdd(
+  BuildContext context, {
+  required DailyFileProvider dailyFileProvider,
+  required String dateString,
+  required DateTime day,
+  required QuickAddType type,
+  void Function(BuildContext context, Object error)? onReadError,
+}) async {
+  final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  void failed(Object error) {
+    Log.e('❌ QuickAddModal: Cannot write the day', error: error);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.calendarSaveFailed('$error')),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  // Fail before the person types anything: a day that cannot be read would
+  // answer a save by overwriting the file with the template.
+  try {
+    await dailyFileProvider.ensureDailyFileLoaded(dateString);
+  } catch (e) {
+    if (context.mounted) {
+      if (onReadError != null) {
+        onReadError(context, e);
+      } else {
+        failed(e);
+      }
+    }
+    return;
+  }
+
+  if (!context.mounted) return;
+  showDialog(
+    context: context,
+    // The save below uses the caller's context: the dialogue's own one
+    // unmounts as soon as it pops.
+    builder: (dialogContext) => QuickAddModal(
+      selectedDate: day,
+      initialType: type,
+      onAdd: (content, addType) {
+        // Applied to the file as it is when saving, not as it was when the
+        // dialogue opened: a sync landing meanwhile is kept.
+        dailyFileProvider
+            .updateDailyFile(
+                dateString,
+                (current) =>
+                    insertQuickAdd(current, content, addType, themeProvider),
+                template: themeProvider.dailyTemplate,
+                shape: themeProvider.dayShape)
+            .catchError((Object e) {
+          if (context.mounted) failed(e);
+          return null; // the repair it never came to: the save itself failed
+        });
+      },
+    ),
+  );
+}
 
 class QuickAddModal extends StatefulWidget {
   final DateTime selectedDate;

@@ -115,25 +115,34 @@ class _BacklogViewState extends State<BacklogView> {
   }
 
   /// Ask for a line and put it at the end of the file.
-  Future<void> _capture(BacklogProvider provider) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    final text = await showDialog<String>(
-      context: context,
-      builder: (context) => const _CaptureDialog(),
-    );
-    if (!mounted || text == null) return;
-    if (text.trim().isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.backlogAddEmpty)));
-      return;
-    }
-    await provider.append(text);
-    if (!mounted) return;
-    // Said rather than left to the dot, which is on a tab the person may
-    // already have left: the line is in the file, and it waits to be thought
-    // about.
-    messenger.showSnackBar(SnackBar(content: Text(l10n.backlogAddDone)));
+  Future<void> _capture(BacklogProvider provider) =>
+      showBacklogCapture(context, provider: provider);
+}
+
+/// The pile's own capture: ask for a line and put it at the end of the file.
+///
+/// A function rather than a private method of the tab, because the tab's `+` is
+/// not the only thing that asks: a start-up can arrive meaning to write one, and
+/// the screen that owns the tabs is the one that hears it. The asking, the
+/// empty-word and the said-afterwards all stay here, so the two ways in are one
+/// habit and one set of words.
+Future<void> showBacklogCapture(BuildContext context,
+    {required BacklogProvider provider}) async {
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final text = await showDialog<String>(
+    context: context,
+    builder: (context) => const _CaptureDialog(),
+  );
+  if (text == null) return;
+  if (text.trim().isEmpty) {
+    messenger.showSnackBar(SnackBar(content: Text(l10n.backlogAddEmpty)));
+    return;
   }
+  await provider.append(text);
+  // Said rather than left to the dot, which is on a tab the person may already
+  // have left: the line is in the file, and it waits to be thought about.
+  messenger.showSnackBar(SnackBar(content: Text(l10n.backlogAddDone)));
 }
 
 /// The line asked for by the capture button. It owns the field's controller: the

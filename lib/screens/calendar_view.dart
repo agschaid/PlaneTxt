@@ -588,41 +588,22 @@ class _CalendarViewState extends State<CalendarView> {
   void _showQuickAddModal(
       BuildContext context, DailyFileProvider dailyFileProvider) async {
     if (_selectedDay == null) return;
-
-    final dateString = _formatDate(_selectedDay!);
-    final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
-    // Fail early on an unreadable file, before the user types anything.
-    try {
-      await dailyFileProvider.ensureDailyFileLoaded(dateString);
-    } catch (e) {
-      if (context.mounted) _showReadError(context, e);
-      return;
-    }
-
-    if (!context.mounted) return;
-
-    showDialog(
-      context: context,
-      // The saves below use the view's context: the dialog's own one
-      // unmounts as soon as it pops.
-      builder: (dialogContext) => QuickAddModal(
-        selectedDate: _selectedDay!,
-        onAdd: (content, type) {
-          // Applied to the file as it is when saving, not as it was when
-          // the dialog opened: a sync landing meanwhile is kept.
-          dailyFileProvider
-              .updateDailyFile(
-                  dateString,
-                  (current) =>
-                      insertQuickAdd(current, content, type, themeProvider),
-                  template: themeProvider.dailyTemplate,
-                  shape: themeProvider.dayShape)
-              .catchError((Object e) {
-            if (context.mounted) _showSaveError(context, e);
-            return null; // the repair it never came to: the save itself failed
-          });
-        },
-      ),
+    // The dialogue and the wiring of its save live beside the dialogue now: the
+    // day's header is no longer the only thing that asks for a line - a
+    // start-up can arrive meaning to write one - and the chapter patterns, the
+    // template and the shape a missing file grows from are not a thing to say
+    // twice.
+    await showDayQuickAdd(
+      context,
+      dailyFileProvider: dailyFileProvider,
+      dateString: _formatDate(_selectedDay!),
+      day: _selectedDay!,
+      // The day's own button opens on an event, as it always has; the start-up
+      // verbs that ask for a log or a todo name their own type.
+      type: QuickAddType.event,
+      // The day's words for a file it cannot read: this is the screen that was
+      // looking at it.
+      onReadError: _showReadError,
     );
   }
 

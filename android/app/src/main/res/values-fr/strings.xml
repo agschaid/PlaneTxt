@@ -17,4 +17,17 @@
     <string name="notes_widget_description">Les dossiers ouverts par la tuile, avec leurs notes récentes</string>
     <string name="notes_widget_title">Notes</string>
     <string name="notes_widget_empty">Aucun dossier coché</string>
+    <!-- Raccourcis du lanceur : les verbes auxquels l’application répond sans
+         être ouverte. Le nom court est celui qu’un appui long sur l’icône
+         montre, le nom long celui qu’un lanceur qui a de la place montre. -->
+    <string name="shortcut_note_short">Note</string>
+    <string name="shortcut_note_long">Écrire ou chercher une note</string>
+    <string name="shortcut_todo_short">Tâche</string>
+    <string name="shortcut_todo_long">Une tâche pour aujourd\'hui</string>
+    <string name="shortcut_log_short">Journal</string>
+    <string name="shortcut_log_long">Une ligne pour aujourd\'hui</string>
+    <string name="shortcut_backlog_short">Note rapide</string>
+    <string name="shortcut_backlog_long">Quelque chose sans jour</string>
+    <string name="shortcut_folders_short">Dossiers</string>
+    <string name="shortcut_folders_long">Les dossiers à portée</string>
 </resources>

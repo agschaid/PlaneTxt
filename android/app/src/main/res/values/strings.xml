@@ -23,4 +23,18 @@
     <string name="notes_widget_description">The folders the tile opens, with their most recent notes</string>
     <string name="notes_widget_title">Notes</string>
     <string name="notes_widget_empty">No folder ticked yet</string>
+    <!-- The launcher's shortcuts: the verbs the app answers without being opened
+         first. A short label is what a long press on the icon shows, a long one
+         what a launcher with room shows; the pair whose words differ is a hint at
+         what the shortcut does, not another shortcut. -->
+    <string name="shortcut_note_short">Note</string>
+    <string name="shortcut_note_long">Write or find a note</string>
+    <string name="shortcut_todo_short">Add todo</string>
+    <string name="shortcut_todo_long">A todo for today</string>
+    <string name="shortcut_log_short">Add log</string>
+    <string name="shortcut_log_long">A log for today</string>
+    <string name="shortcut_backlog_short">Capture</string>
+    <string name="shortcut_backlog_long">Something with no day yet</string>
+    <string name="shortcut_folders_short">Folders</string>
+    <string name="shortcut_folders_long">The folders within reach</string>
 </resources>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The verbs the app answers without being opened first: a long press on the
+     launcher icon, and on some launchers a shortcut dragged onto a screen. Each
+     one is a launch of the app carrying the asking as an extra, which is the
+     same extra the Quick Settings tile carries - see `MainActivity.EXTRA_START_UP`
+     and, on the Dart side, `StartUpRequest`, whose names are what the values
+     below must spell.
+
+     A person with the app already open gets the verb in the window that is
+     there: the activity is `singleTop`, so the launch arrives as a new intent,
+     and the asking is spent once - by the screen that owns the tabs, once the
+     files have been read.
+
+     `targetPackage` is spelled out because a resource file knows nothing of the
+     build's `applicationId`: both are `fr.rvier.planetxt`, and an applicationId
+     changed without changing this file is a shortcut that opens nothing. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/shortcut_note_short"
+        android:shortcutLongLabel="@string/shortcut_note_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="fr.rvier.planetxt"
+            android:targetClass="fr.rvier.planetxt.MainActivity">
+            <extra
+                android:name="fr.rvier.planetxt.extra.START_UP"
+                android:value="note" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="addTodo"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_todo"
+        android:shortcutShortLabel="@string/shortcut_todo_short"
+        android:shortcutLongLabel="@string/shortcut_todo_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="fr.rvier.planetxt"
+            android:targetClass="fr.rvier.planetxt.MainActivity">
+            <extra
+                android:name="fr.rvier.planetxt.extra.START_UP"
+                android:value="addTodo" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="addLog"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_log"
+        android:shortcutShortLabel="@string/shortcut_log_short"
+        android:shortcutLongLabel="@string/shortcut_log_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="fr.rvier.planetxt"
+            android:targetClass="fr.rvier.planetxt.MainActivity">
+            <extra
+                android:name="fr.rvier.planetxt.extra.START_UP"
+                android:value="addLog" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="addBacklog"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_backlog"
+        android:shortcutShortLabel="@string/shortcut_backlog_short"
+        android:shortcutLongLabel="@string/shortcut_backlog_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="fr.rvier.planetxt"
+            android:targetClass="fr.rvier.planetxt.MainActivity">
+            <extra
+                android:name="fr.rvier.planetxt.extra.START_UP"
+                android:value="addBacklog" />
+        </intent>
+    </shortcut>
+    <!-- The folders within reach, which is what the shade's tile opens. Said
+         here as well because a shortcut is the only way to ask for that screen
+         without pulling the shade down. -->
+    <shortcut
+        android:shortcutId="notesShortcuts"
+        android:enabled="true"
+        android:icon="@drawable/ic_tile_notes"
+        android:shortcutShortLabel="@string/shortcut_folders_short"
+        android:shortcutLongLabel="@string/shortcut_folders_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="fr.rvier.planetxt"
+            android:targetClass="fr.rvier.planetxt.MainActivity">
+            <extra
+                android:name="fr.rvier.planetxt.extra.START_UP"
+                android:value="notesShortcuts" />
+        </intent>
+    </shortcut>
+</shortcuts>
