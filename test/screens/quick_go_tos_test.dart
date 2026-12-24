@@ -154,6 +154,15 @@ void main() {
     }
     // And back the other way: a verb with no icon is a verb nobody can press.
     expect(asked, containsAll(StartUpRequest.values.map((r) => r.name)));
+    // And the shortcut's own name is that word and not a prettier one, because
+    // `pm shortcut create fr.rvier.planetxt/shortcuts/addLog` - a verb run from a
+    // terminal or Tasker, which is what makes the phone answer a command as a
+    // desktop does a flag - is only writable by hand while the ids are predictable.
+    final named = RegExp(r'android:shortcutId="(\w+)"')
+        .allMatches(shortcuts)
+        .map((match) => match.group(1)!)
+        .toSet();
+    expect(named, equals(asked));
   });
 
   test('each verb belongs to the tab that can do it', () {

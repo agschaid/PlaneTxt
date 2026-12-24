@@ -621,9 +621,16 @@ every affordance that is not a text field is a tap.
     providers (`hideTodo`, `postponeTodo`, `insertQuickAdd`); what it must add is
     *which* row, which is what a pointer is holding when it taps.
 
+## Quick-add fields taking several lines, and so several items
+
+Asked for on 2026-12-23, in the words it was asked in: *allow all quick-add
+fields to take multiple lines for multiple item (Shift-Return on Desktop and just
+Return on Android)*.
+
 ## Quick-add for the backlog
 
-Asked for on 2026-12-19, not started.
+Asked for on 2026-12-19. Not started, except that reaching the pile's capture from
+outside the pile's tab is now built - see the start-ups entry.
 
 The pile has a capture button (`backlog_view.dart:142`): one field, the text
 appended to the end of the file as it stands (`BacklogProvider.append`,
@@ -640,13 +647,15 @@ line needs one; it says what went in.
   * marks (`- [ ]`, `- !`, `- &`) may be chosen beside the text, and then must be
     written as marks: `append` adds no prefix at all, so what is typed is what
     the parser reads back.
-  * reachable without opening the pile's tab - which is the next entry.
+  * reachable without opening the pile's tab - *built*: the capture is
+    `showBacklogCapture` now, the same function the tab's `+` calls, and a launcher
+    shortcut starts the app with it open.
 
 ## Start-ups that arrive somewhere specific
 
-Asked for on 2026-12-19. The asking is still all to do; **the rail it rides on is
-built**, by the Quick Settings tile that shipped for it, and is here the thing to
-reuse rather than to build again.
+Asked for on 2026-12-19 and **built** since, on the rail the Quick Settings tile
+left behind - which is why the second half arrived as four values of an enum and a
+manifest file rather than as a second way of arriving.
 
 Launching lands on the calendar whatever was meant. The ask is to start *at* a
 thing, as a verb rather than a screen:
@@ -655,34 +664,114 @@ thing, as a verb rather than a screen:
   * the notes, cursor already in the search field;
   * the pile's quick-add, open and focused.
 
-Half of it existed then, and the other half is now: a share already opens
-`QuickAddModal` at start-up with the shared text in it
-(`intent_handler_service.dart:168`), `MainScreen` can already move tabs
-(`_navigateToDate`, over an `IndexedStack` that is mounted from the start), and
-`StartUpProvider` (`start_up_provider.dart`) is the one named thing, held until
-storage is open and spent once by `MainScreen._spend`. So a new verb is one value
-of `StartUpRequest` and one case in `_spend`: the asking travels on a rail that has
-a tile's tap on the other end of it and is tested.
+**Built**, on the rail the tile left behind and with the launcher's long press as
+its handle: a long press on the icon offers a note, a todo, a log, a line for the
+pile and the folders within reach, and each lands with the cursor in the field and
+the keyboard asked for.
 
   * hold the request until storage is open, and spend it once - *built*: whoever
-    asks does not say what to do about it, and whoever can act spends it. An intent
-    already waits for `_performIncrementalRefresh()` (`main_screen.dart:90`) for
-    this reason; a start-up request polled or retried on resume is how a quick-add
+    asks does not say what to do about it, and whoever can act spends it. The
+    waiting is now said in `_initializeProviders` rather than in the share handler,
+    because a share is Android's own way of arriving and a shortcut has no share to
+    ride in on; a start-up request polled or retried on resume is how a quick-add
     dialogue turns up a second time when the window is refocused, which is why
     `take()` clears what it returns and why Android spends the extra as it answers.
-  * Android: launcher shortcuts with an `android:shortcutId`, read at start-up by
-    `getStartUpRequest` - the channel call the tile added, which reads the same
-    extra a shortcut's intent would carry, so the shortcut half is a manifest and an
-    XML file, not new plumbing; the manifest already answers `SEND` and `VIEW`.
-  * Desktop: arguments (`--quick-add`, `--search`, `--backlog-add`), read in
-    `main.dart` before the first frame, which makes a `.desktop` entry or a
-    window-manager keybinding an icon per verb. Decide what a second launch while
-    a window is open does: a second process is a second writer of the same days,
-    so it should ask the first window to do the verb. Not built: nothing on the
-    Dart side has ever read an argument.
-  * One named thing held on a provider - *built* as `enum StartUpRequest`, its one
-    value so far `notesShortcuts`. The three verbs above are values to add to it,
-    not mechanisms to build.
+  * One named thing held on a provider - *built*: `enum StartUpRequest` has the
+    verbs as values (`note`, `addLog`, `addTodo`, `addBacklog`) next to the tile's
+    `notesShortcuts`, and `MainScreen._spend` spends them. Which of the four tabs a
+    verb belongs to is `startUpTab`, one place saying an order kept in two.
+  * The dialogues reachable by name - *built*: `showDayQuickAdd` beside the dialogue
+    itself (the chapter patterns, the template and the shape a missing file grows
+    from, said once instead of once per caller), and `showBacklogCapture`, which the
+    pile's own `+` now opens through the same function a start-up opens.
+  * The notes' field reachable by name - *built*, over `GoToProvider`: the tabs are
+    all mounted at once, so the asking is said above them and spent by the screen
+    whose field it names (`takes`, which is what stops the first screen to look
+    spending an asking meant for another), and a field behind a tab that only just
+    came forward is focused on the next frame.
+  * Android: *built* as `res/xml/shortcuts.xml` and one `meta-data` line in the
+    manifest - no new plumbing, because `MainActivity.handleIntent` already read the
+    asking off any launch and `onNewIntent` covers the press that finds the app
+    open. The `<extra>` value is a `StartUpRequest` name, and a test reads the XML
+    back to check the two lists agree, in both directions.
+  * `askForKeyboard` (`utils/keyboard.dart`) - *built*: a cursor the person did not
+    put there themselves is not what makes a phone hand over its keyboard, so the
+    asking is said out loud, which means nothing on a machine with none to hand.
+
+Open still:
+
+  * Desktop: four flags that *open the UI in a place*, not four actions -
+    `--note-ui`, `--add-log-ui`, `--add-todo-ui`, `--add-backlog-ui`, two dashes
+    because one dash would read as a cluster of short options. The suffix is the
+    whole point: what a flag promises is a window with a cursor in it, which is
+    what the launcher shortcut does on the phone, and `notesShortcuts` is left out
+    because it is a place rather than a thing to do. Nothing on the Dart side has
+    ever read an argument, and arguments are the wrong door anyway: see the second
+    bullet. Not built, all of it.
+  * The reason not to read them in `main.dart` is that a second launch must not be
+    a second writer of the same day, and today it is: `my_application_new` asks for
+    `G_APPLICATION_NON_UNIQUE`, so the id is set - enough for the WM to match the
+    window to the `.desktop` file - but nothing is unique, and every launch has been
+    its own process with its own cache all along. So the runner is where this lives.
+    Drop that flag; handle `command_line`, which is what runs in a *remote* process
+    - `local_command_line`, the only one the template implements, is the one that
+    throws the arguments away with a bare `g_application_activate()`; parse them in
+    the header-only `start_up_request.h` a test can compile without GTK; and if
+    `g_application_id_is_remote`, call `org.planetxt.PlanetTxt.Ask(verb)` and exit
+    without touching a file. D-Bus rather than a socket or a file in `/tmp` because
+    GApplication owns a session-bus registration already, and because a queue in a
+    tmp-file is a write with no answer: nobody notices when it fails.
+  * Whether the window goes away afterwards is carried by the transport, not by the
+    flag - which is what keeps a `-ui` flag a promise about one thing. Parsed from
+    arguments means a cold start: the window stays, as it does on Android after a
+    shortcut. Arriving over `Ask` means a window was already open, because that is
+    the only way the method can be reached: the window hides when the verb has
+    landed. `gtk_window_present` presents on the workspace the person is standing
+    on, which is the whole reason this is worth doing at all - a shortcut that
+    landed on another desktop would be worse than no shortcut.
+  * Two details that bite. The main window must `g_application_hold()` itself:
+    GApplication quits when its last window closes, so a transient window closing
+    would take the app and any unsaved editor with it. And a D-Bus method arrives on
+    a worker thread, where GTK may not be touched - `g_main_context_invoke` to the
+    main one, the same reason Android's channel hops to the UI thread.
+  * Dart: `desktop_start_up_service.dart` beside `intent_handler_service.dart`, on
+    channel `fr.rvier.planetxt/desktop` - `fetchStartUpAsk()` for the cold start,
+    `answerStartUpAsks(callback)` for the launch that finds a window open, and
+    `hideWindow()`; `StartUpProvider.ask` takes a second source, which is the
+    contract it already documents for arguments. The hide rule is a function of the
+    verb there, so it is tested rather than drawn in C++.
+  * Tests: each flag names one verb, the last flag wins, an unknown one says
+    nothing and warns, `--help` says nothing; and the four flag strings in the header
+    are the four the Dart side knows, read off both files. The CLI is four flags to
+    five verbs, which is a one-directional check and therefore the place a stale flag
+    survives quietly.
+  * Stage 2, deliberately not now: a second window with *only* the field, rather
+    than the app raised and a dialogue over it. One process, two windows is possible
+    on this SDK - `WidgetsBinding.instance.windowingOwner`, Linux implementation in
+    `packages/flutter/lib/src/widgets/_window_linux.dart` - but it is off by default
+    (`--dart-define=FLUTTER_ENABLED_FEATURE_FLAGS=windowing`) and its own header says
+    *do not import this file in production applications... Flutter will make breaking
+    changes to this file, even in patch versions*. If it is ever built, it goes behind
+    one thin seam for exactly that reason. A native GTK quick-add instead needs no
+    flag and costs a second UI toolkit whose theme never quite agrees; not worth it
+    when the dialogue is already a widget.
+  * `.desktop` entries: `Actions=` calling these flags, which is the desktop's long
+    press. `planetxt-portable.desktop` is the one to extend; `planetxt.desktop` still
+    points its `Icon=` at `/home/brvier/Projects/PlaneTxt/planetxt.png`, a machine
+    that is nobody's.
+  * Android needs none of this and gets the same thing for free: `pm shortcut create
+    fr.rvier.planetxt/shortcuts/addLog` and Tasker or a terminal can run a verb the
+    way a flag does, because `handleIntent` already spends the extra as it answers.
+    That command is only writable by hand because each `shortcutId` is the enum name
+    rather than something shorter and prettier, which a test now insists on.
+  * `_spend`'s own switch is the one piece with no test. `MainScreen` has never been
+    mounted in one - it wants the whole provider stack and a folder to read - so
+    what is tested is either side of it: the tab mapping, and each dialogue opened by
+    the function that opens it. Of twelve mutations tried against the twelve tests,
+    ten fail; these two survive, and they are the same line - dropping the pile's
+    capture from the switch, and handing the log verb the todo type.
+  * On the phone: that the five shortcuts appear, and that the keyboard is up when
+    the note verb lands.
 
 ## Some support for todo.txt projects
 
