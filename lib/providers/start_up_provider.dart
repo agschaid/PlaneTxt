@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:planetxt/services/desktop_start_up_service.dart';
 import 'package:planetxt/services/intent_handler_service.dart';
 
 /// What this start-up was asked to do, as one value rather than as a per-platform
@@ -45,15 +46,21 @@ enum StartUpRequest {
 /// the person left turns up a second time. So whoever asks does not say what to do
 /// about it, and whoever can act spends it.
 ///
-/// It listens to Android as well as asks it, because the asking that matters most
-/// arrives while the app is already open: see
-/// [IntentHandlerService.answerStartUpAsks].
+/// It listens to the platforms as well as asks them, because the asking that
+/// matters most arrives while the app is already open: a tile tapped over a window
+/// that is already there, a command typed on another desktop. See
+/// [IntentHandlerService.answerStartUpAsks] and
+/// [DesktopStartUpService.answerStartUpAsks].
 class StartUpProvider extends ChangeNotifier {
   StartUpRequest? _request;
   bool _disposed = false;
 
   StartUpProvider() {
     IntentHandlerService.answerStartUpAsks(refresh);
+    // The desktop's asking is listened for rather than fetched, so it needs nobody
+    // to come round for it: a command typed while this app is open is heard at the
+    // moment it is typed.
+    DesktopStartUpService.answerStartUpAsks(this);
     // Whatever arrived on the way here: the tile was tapped, or a shortcut asked,
     // before this existed to be told.
     refresh();
@@ -61,8 +68,10 @@ class StartUpProvider extends ChangeNotifier {
 
   StartUpRequest? get request => _request;
 
-  /// Take note of a request that did not come over the rail from Android - from
-  /// a command-line argument, or from a test standing in for the tile.
+  /// Take note of a request that did not come over the rail from Android - from a
+  /// desktop's command line, or from a test standing in for the tile. Both say the
+  /// same word: `--add-log-ui` and a shortcut's `<extra>` are one asking at two
+  /// doors, and which door it came by is nobody's business but the app's.
   ///
   /// A later asking replaces an earlier one nobody spent: the last thing asked is
   /// the thing a person meant.
@@ -96,6 +105,7 @@ class StartUpProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     IntentHandlerService.stopAnsweringStartUpAsks();
+    DesktopStartUpService.stopAnsweringStartUpAsks();
     super.dispose();
   }
 }

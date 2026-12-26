@@ -9,6 +9,11 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
+  # Not compiled on their own - the asking a desktop launch carries, by way of the
+  # command line and by way of the bus, and the one part of the C++ with tests of its
+  # own: see `run_tests.sh` beside them. Listed so that the build notices changes.
+  "start_up_request.h"
+  "start_up_ask.h"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

@@ -233,6 +233,31 @@ A line you are done with but do not want to delete is put aside behind a `>`: `>
 - **Android**: [Google Play](https://play.google.com/store/apps/details?id=fr.rvier.planetxt), [F-Droid](https://f-droid.org/packages/fr.rvier.planetxt/), or the APKs attached to each [GitHub release](https://github.com/brvier/PlaneTxt/releases).
 - **Linux**: build from source, see below. Desktop entries are provided in `planetxt.desktop` and `planetxt-portable.desktop`. Omarchy users can also install the [PlaneTxtQuickShell](https://github.com/brvier/PlaneTxtQuickShell) bar plugin.
 
+The desktop entry has a menu of the four verbs the phone's icon long-presses to, and
+the app takes the same four as flags: `--add-log-ui`, `--add-todo-ui` and
+`--add-backlog-ui` open today's quick add on the logs, today's quick add on the todos
+and the pile's capture, and `--note-ui` opens the notes with the cursor in the field
+that searches and makes. They end in `-ui` because not one of them writes anything:
+they put the cursor somewhere and leave the words to you, which is the whole
+difference from `planetxt-cli` - a person at a terminal who can already write a line
+from it does not want a second and dumber way of writing one. One PlaneTxt writes your
+days, never two: with a window already open the asking is handed to that window rather
+than starting a second process with its own cache of the same files, and the window
+comes to the desktop you are standing on rather than staying on the one it was last on.
+None of them close the window once you have written: the window an ask arrives in is the
+one you were already using, so what is left in front of you is your own work - the day you
+had open, the note you were reading. A window that opened only to ask and closed when the
+ask was spent is a window the app cannot make yet: Flutter's multiple windows are still
+behind an experimental flag. `planetxt --help` says most of this again.
+
+Flags need a process to be typed at, so a keyboard shortcut or a bar plugin asks the
+running app directly instead, over one method on the session bus, under the app's own name:
+
+```sh
+dbus-send --type=method_call --dest=fr.rvier.planetxt \
+  /org/planetxt/PlanetTxt org.planetxt.PlanetTxt.Ask string:addLog
+```
+
 Android and Linux are the supported platforms. Other Flutter targets are not maintained: the web build cannot run (the app needs a real file system), and iOS, macOS and Windows are untested.
 
 ## Build from source

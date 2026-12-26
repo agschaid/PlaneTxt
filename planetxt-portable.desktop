@@ -8,3 +8,32 @@ Icon=planetxt
 Terminal=false
 Categories=Office;Productivity;
 StartupWMClass=planetxt
+# The same four verbs as the phone's long-press shortcuts, with the same words on
+# them, and the four flags below: a menu entry and a flag are one asking at two
+# doors. The names are Android's short labels, because a person who has the app on
+# both should not be learning a second vocabulary for the same four things.
+#
+# Each entry ends with the app still open, as it does on the phone: the words are
+# the person's to type, and the window they land in may be one they were already
+# using.
+Actions=add-log;add-todo;add-backlog;note;
+
+[Desktop Action add-log]
+Name=Add log
+Name[fr]=Journal
+Exec=planetxt --add-log-ui
+
+[Desktop Action add-todo]
+Name=Add todo
+Name[fr]=Tâche
+Exec=planetxt --add-todo-ui
+
+[Desktop Action add-backlog]
+Name=Capture
+Name[fr]=Note rapide
+Exec=planetxt --add-backlog-ui
+
+[Desktop Action note]
+Name=Note
+Name[fr]=Note
+Exec=planetxt --note-ui
