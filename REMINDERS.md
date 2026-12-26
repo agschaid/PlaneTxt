@@ -698,53 +698,91 @@ the keyboard asked for.
     put there themselves is not what makes a phone hand over its keyboard, so the
     asking is said out loud, which means nothing on a machine with none to hand.
 
+**Built on Linux since**, in the first of the two stages it was drawn in: the asking
+reaches the window that is already open, which is the half the flags were wanted for.
+
+  * the four flags, and the runner the only reader of them - *built*: `--note-ui`,
+    `--add-log-ui`, `--add-todo-ui`, `--add-backlog-ui` and `--help` become a verb in
+    `linux/runner/start_up_request.h`, header-only so that `linux/runner/run_tests.sh`
+    checks it with nothing but a C++ compiler - no display, no GTK, no Flutter. The last
+    flag wins; an unknown `--option` warns and launches anyway, because a flag nobody
+    thought of is no reason a day cannot be written; and `--add-log` or `--addLog` is
+    answered with the spelling that works, since the suffix is exactly the part a person
+    forgets and a refusal ending in `-ui` teaches nothing. The guess is made by spelling
+    the verb the flag's way and looking it up in the same table, so a fifth flag is
+    guessed at without a new sentence anywhere.
+  * one instance, not one per launch - *built*: `G_APPLICATION_NON_UNIQUE` is gone, so
+    launches are one PlaneTxt instead of one writer of the same day apiece. What was
+    predicted about the door was wrong: `command_line` is the *primary* instance's and a
+    remote process is finished inside `local_command_line`, so that is where argv gets
+    parsed and the verb forwarded - which suits the design better than the default
+    forwarding would, because what crosses is one word and not an argv the far side would
+    parse a second time.
+  * the asking crossing a bus - *built*: `org.planetxt.PlanetTxt.Ask(verb)`, on the name
+    the application id holds by being unique, spelled in `linux/runner/start_up_ask.h` and
+    exported by `my_application.cc`. A word that is not a verb is refused with the word in
+    the message, the caller being a program whose author has nothing else to read; and the
+    call waited on, briefly and with a timeout, because the forwarding process is on its way
+    out the moment its handler returns and a queued async call dies with it - which is a write
+    with no answer, the exact thing `/tmp` was refused for. Then
+    `gtk_window_present` does the thing the feature exists for: the window comes to the
+    workspace the command was typed on.
+  * a method arrives on a worker thread - *built*: `g_main_context_invoke` to the main one
+    before a window is touched, the same reason Android's channel hops to the UI thread.
+  * Dart: `desktop_start_up_service.dart` beside `intent_handler_service.dart`, on channel
+    `fr.rvier.planetxt/desktop` - *built*, and with one message where three were sketched,
+    because both doors end in the same place: `askStartUp(verb)` arrives, and
+    `getStartUpAsk` is asked once, by the Dart side, when it starts to listen. That
+    question is what a cold start's word waits for - the flag is in the arguments long
+    before there is a Dart to tell, and the channel does not queue - and it is why there is
+    no polling and no retry, which is how a quick-add turns up a second time on a refocus.
+    `StartUpProvider.ask` needed no second source: a word is the same spend-once material
+    a shortcut's `<extra>` is.
+  * nothing closes the window, a change of plan - *built*: a window that hides once the
+    verb lands is right for a window that opened only to ask and wrong for the only window
+    this stage has. An ask reaches the window the person was already using, so destroying
+    it after one line takes the day they were reading and ends the app with it - a
+    GtkApplication with no window has nothing left to be. So the `done` message, the
+    `g_application_hold` that was to outlive it, and the Dart rule about which verbs earn a
+    closed window are cut rather than left as a hook nothing could honour: near two hundred
+    lines across two languages that only a person at a desktop could have tested. What is
+    kept is one pointer to the window and a destroy handler that clears it, because
+    `activate` reads that pointer to decide between presenting a window and making one.
+    Stage 2's window is disposable enough to close, so the closing goes with it.
+  * `.desktop` - *built*: four `Actions=` in `planetxt-portable.desktop`, in the two
+    languages the app speaks, calling the flags rather than a `dbus-send` so that the menu
+    and the terminal ask the same question of the same code; and `planetxt.desktop`'s
+    `Icon=` says `planetxt` where it said `/home/brvier/Projects/PlaneTxt/planetxt.png`, a
+    path on a machine that is nobody's.
+  * tests - *built*: each flag names a verb and the last one wins, `-h` and `--help`, the
+    near miss, the usage text naming exactly the flags; the interface description is XML a
+    bus can read and says `Ask`, one string, called `verb`; every verb is believed at the
+    bus's door and nothing else is, each refusal naming the word it refused. And from Dart:
+    the four flag strings, the channel and its two messages, the `.desktop` Exec lines and
+    the README's `dbus-send` example, each read off the file it lives in and compared,
+    because a name renamed on one side of a platform channel is a flag that does nothing
+    with nothing anywhere to read.
+  * two of those checks were tautologies first, and the mutation battery is what said so:
+    the interface description was compared with the macros that generate it, so renaming
+    `Ask` or the object path left the test agreeing with itself while every keybinding that
+    spells the name by hand died. The README is what makes those names cost something to
+    change now: it is prose, it regenerates nothing, and a Dart test reads both sides.
+
+Two more things the tests found rather than the design:
+
+  * With no session bus to speak of, GLib's fallback makes registering always succeed,
+    tells every process it is the primary instance, and hands back no connection at all.
+    So `g_application_get_is_remote` is not to be trusted on its own - the connection is
+    the thing to check - and a machine without a bus is back to N processes writing the
+    same day quietly, which is worth knowing precisely because that is what every desktop
+    launch was until now. `start_up_ask_test.cc` was wrong in that exact shape before it
+    was made to skip honestly.
+  * `--help` is unreachable headless: GtkApplication wants a display before it looks at one
+    argument, so the usage prints on somebody's desktop and nowhere in a sandbox. The
+    header's tests call `planetxt_usage()` and read the same text back instead.
+
 Open still:
 
-  * Desktop: four flags that *open the UI in a place*, not four actions -
-    `--note-ui`, `--add-log-ui`, `--add-todo-ui`, `--add-backlog-ui`, two dashes
-    because one dash would read as a cluster of short options. The suffix is the
-    whole point: what a flag promises is a window with a cursor in it, which is
-    what the launcher shortcut does on the phone, and `notesShortcuts` is left out
-    because it is a place rather than a thing to do. Nothing on the Dart side has
-    ever read an argument, and arguments are the wrong door anyway: see the second
-    bullet. Not built, all of it.
-  * The reason not to read them in `main.dart` is that a second launch must not be
-    a second writer of the same day, and today it is: `my_application_new` asks for
-    `G_APPLICATION_NON_UNIQUE`, so the id is set - enough for the WM to match the
-    window to the `.desktop` file - but nothing is unique, and every launch has been
-    its own process with its own cache all along. So the runner is where this lives.
-    Drop that flag; handle `command_line`, which is what runs in a *remote* process
-    - `local_command_line`, the only one the template implements, is the one that
-    throws the arguments away with a bare `g_application_activate()`; parse them in
-    the header-only `start_up_request.h` a test can compile without GTK; and if
-    `g_application_id_is_remote`, call `org.planetxt.PlanetTxt.Ask(verb)` and exit
-    without touching a file. D-Bus rather than a socket or a file in `/tmp` because
-    GApplication owns a session-bus registration already, and because a queue in a
-    tmp-file is a write with no answer: nobody notices when it fails.
-  * Whether the window goes away afterwards is carried by the transport, not by the
-    flag - which is what keeps a `-ui` flag a promise about one thing. Parsed from
-    arguments means a cold start: the window stays, as it does on Android after a
-    shortcut. Arriving over `Ask` means a window was already open, because that is
-    the only way the method can be reached: the window hides when the verb has
-    landed. `gtk_window_present` presents on the workspace the person is standing
-    on, which is the whole reason this is worth doing at all - a shortcut that
-    landed on another desktop would be worse than no shortcut.
-  * Two details that bite. The main window must `g_application_hold()` itself:
-    GApplication quits when its last window closes, so a transient window closing
-    would take the app and any unsaved editor with it. And a D-Bus method arrives on
-    a worker thread, where GTK may not be touched - `g_main_context_invoke` to the
-    main one, the same reason Android's channel hops to the UI thread.
-  * Dart: `desktop_start_up_service.dart` beside `intent_handler_service.dart`, on
-    channel `fr.rvier.planetxt/desktop` - `fetchStartUpAsk()` for the cold start,
-    `answerStartUpAsks(callback)` for the launch that finds a window open, and
-    `hideWindow()`; `StartUpProvider.ask` takes a second source, which is the
-    contract it already documents for arguments. The hide rule is a function of the
-    verb there, so it is tested rather than drawn in C++.
-  * Tests: each flag names one verb, the last flag wins, an unknown one says
-    nothing and warns, `--help` says nothing; and the four flag strings in the header
-    are the four the Dart side knows, read off both files. The CLI is four flags to
-    five verbs, which is a one-directional check and therefore the place a stale flag
-    survives quietly.
   * Stage 2, deliberately not now: a second window with *only* the field, rather
     than the app raised and a dialogue over it. One process, two windows is possible
     on this SDK - `WidgetsBinding.instance.windowingOwner`, Linux implementation in
@@ -754,11 +792,18 @@ Open still:
     changes to this file, even in patch versions*. If it is ever built, it goes behind
     one thin seam for exactly that reason. A native GTK quick-add instead needs no
     flag and costs a second UI toolkit whose theme never quite agrees; not worth it
-    when the dialogue is already a widget.
-  * `.desktop` entries: `Actions=` calling these flags, which is the desktop's long
-    press. `planetxt-portable.desktop` is the one to extend; `planetxt.desktop` still
-    points its `Icon=` at `/home/brvier/Projects/PlaneTxt/planetxt.png`, a machine
-    that is nobody's.
+    when the dialogue is already a widget. It carries the closing with it: the window
+    that opened only to ask is the window that has earned its rest, so `done`, the hold
+    and the rule about which verbs hide a window come back here and nowhere else.
+  * The checks only a person at a desktop can do, in `run_tests.sh`'s own header: a cold
+    `planetxt --add-log-ui` opening with the dialogue up and the window staying; a second
+    launch finding the window on the workspace it was typed from rather than the one it was
+    left on, and leaving no second process behind; `planetxt --add-log` warning with the
+    spelling that works; `planetxt --palmtop-ui` warning and opening anyway. The bus round
+    trip has a smaller version of the same caveat: `start_up_ask_test.cc` runs it where a
+    session bus exists, and prints `SKIP` where one cannot be had, so the four names a
+    keybinding launcher spells by hand are checked from Dart instead - against the README,
+    which is prose and has to be moved on purpose.
   * Android needs none of this and gets the same thing for free: `pm shortcut create
     fr.rvier.planetxt/shortcuts/addLog` and Tasker or a terminal can run a verb the
     way a flag does, because `handleIntent` already spends the extra as it answers.
