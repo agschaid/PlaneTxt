@@ -1,3 +1,37 @@
+This fork holds many and multiple changes . . . that are most likely never going to be merged back. Need to tidy up lots of it still. But I am using it on my daily driver. Among the changes are:
+
+* semantic changes in dailies files:
+  * all elements can have bodies now
+  * bodies can have elements on their own
+  * there is a config that interprets rogue lines only as notes when they are in the `# Notes` chapter (diary moder)
+* body of all elements is shown in the UI (colapsed by default and can be exapnded)
+* location of dailies can be changed
+* support for sub-folders in daily names (yyy/mm/dd.md)
+* semantic config (daily layout, location of dailies, regex for daily elements) is checked in and travels with the repo
+* basic support for a backlog file
+  * collect todos that are not yet scheduled
+  * nag user about todos that that are unprocessed (not in propper TODO shape)
+* support for all-day events
+* desktop: file edits in a real terminal editor (vim by default)
+* logs can include a timestamp in quick add (I want this because my `# Events` section will be controlled/filled by an external script)
+* add a `planetxt-cli` programm that allows to
+  * extract structured data from a day
+  * append to a specfic section
+  * replace the content of a specific section
+* add support for non-markdown files in `notes` (read- and serach-only)
+* hide content (using `>> `)
+* postpone TODOs to a future date
+* when postponing or carrying over a TODO leave a "gravestone" line (commented via `>> ` that includes where the TODO went)
+* support for solarized theme
+* allow controling dark/light theme by monitoring a local file
+* make all calendars start on the same day and make that day configurable
+* allow and keep spaces in note names
+* special semantics for TODOs:
+  * `- [ ] ! text` : is important. Gets a red checkbox (all others are always green now)
+  * `- [ ] _ text` : what I am working on right now. Will always show on top of the list with bold font
+  * `- [ ] ? text` : blocked or waiting for something. Will always show on the bottom of the list with italic font
+
+
 # PlaneTxt
 
 Todo, agenda, journal and notes in plain Markdown files.
